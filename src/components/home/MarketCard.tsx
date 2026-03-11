@@ -30,7 +30,7 @@ const MarketCard = ({ market, index }: MarketCardProps) => (
     >
       <div className="relative h-48 overflow-hidden">
         <img
-          src={market.image}
+          src={marketImages[market.id] || market.image}
           alt={market.name}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
         />
