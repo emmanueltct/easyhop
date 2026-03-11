@@ -21,11 +21,27 @@ const productEmojis: Record<string, string> = {
 };
 
 const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
+  const { addToCart } = useCart();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
-  const lowestPrice = pricing
-    ? Math.min(...pricing.variations.map((v) => v.price))
-    : 0;
+  const lowestVariation = pricing
+    ? pricing.variations.reduce((min, v) => v.price < min.price ? v : min, pricing.variations[0])
+    : null;
+  const lowestPrice = lowestVariation?.price || 0;
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!lowestVariation || !pricing) return;
+    addToCart({
+      productId: product.id,
+      productName: product.name,
+      variationId: lowestVariation.id,
+      marketId: selectedMarket,
+      unitPrice: lowestVariation.price,
+      unit: lowestVariation.unit,
+      unitQuantity: lowestVariation.quantity,
+    });
+  };
 
   return (
     <motion.div
