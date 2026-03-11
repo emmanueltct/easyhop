@@ -32,6 +32,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <CartProvider>
+          <CartDrawer />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
