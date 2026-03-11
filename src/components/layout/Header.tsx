@@ -1,18 +1,26 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, Heart, User, Menu, X, MapPin, Search } from "lucide-react";
+import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, role, signOut } = useAuth();
 
   const navLinks = [
     { to: "/", label: "Home" },
     { to: "/markets", label: "Markets" },
     { to: "/products", label: "Products" },
   ];
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
 
   return (
     <header className="sticky top-0 z-50 glass border-b">
@@ -24,16 +32,13 @@ const Header = () => {
           <span className="text-xl font-bold text-foreground">SokoFresh</span>
         </Link>
 
-        {/* Desktop nav */}
         <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => (
             <Link
               key={link.to}
               to={link.to}
               className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-muted ${
-                location.pathname === link.to
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground"
+                location.pathname === link.to ? "bg-primary/10 text-primary" : "text-muted-foreground"
               }`}
             >
               {link.label}
@@ -41,7 +46,6 @@ const Header = () => {
           ))}
         </nav>
 
-        {/* Search bar */}
         <div className="hidden flex-1 max-w-md md:block">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -53,7 +57,6 @@ const Header = () => {
           </div>
         </div>
 
-        {/* Actions */}
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="relative hidden sm:flex">
             <Heart className="h-5 w-5" />
@@ -64,21 +67,32 @@ const Header = () => {
               0
             </span>
           </Button>
-          <Button variant="ghost" size="icon" className="hidden sm:flex">
-            <User className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen)}
-          >
+
+          {user ? (
+            <>
+              {role && role !== "buyer" && (
+                <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => navigate("/dashboard")}>
+                  <LayoutDashboard className="h-5 w-5" />
+                </Button>
+              )}
+              <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={handleSignOut}>
+                <LogOut className="h-5 w-5" />
+              </Button>
+            </>
+          ) : (
+            <Link to="/login">
+              <Button variant="ghost" size="icon" className="hidden sm:flex">
+                <User className="h-5 w-5" />
+              </Button>
+            </Link>
+          )}
+
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         </div>
       </div>
 
-      {/* Mobile menu */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -94,21 +108,34 @@ const Header = () => {
                   to={link.to}
                   onClick={() => setMobileOpen(false)}
                   className={`rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-                    location.pathname === link.to
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted"
+                    location.pathname === link.to ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
                   }`}
                 >
                   {link.label}
                 </Link>
               ))}
               <div className="mt-2 flex gap-2">
-                <Button variant="outline" className="flex-1" size="sm">
-                  <Heart className="mr-2 h-4 w-4" /> Wishlist
-                </Button>
-                <Button className="flex-1" size="sm">
-                  <User className="mr-2 h-4 w-4" /> Sign In
-                </Button>
+                {user ? (
+                  <>
+                    {role && role !== "buyer" && (
+                      <Button variant="outline" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate("/dashboard"); }}>
+                        <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
+                      </Button>
+                    )}
+                    <Button variant="destructive" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); handleSignOut(); }}>
+                      <LogOut className="mr-2 h-4 w-4" /> Sign Out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="outline" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate("/login"); }}>
+                      <Heart className="mr-2 h-4 w-4" /> Wishlist
+                    </Button>
+                    <Button className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate("/login"); }}>
+                      <User className="mr-2 h-4 w-4" /> Sign In
+                    </Button>
+                  </>
+                )}
               </div>
             </nav>
           </motion.div>
