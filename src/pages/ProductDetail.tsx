@@ -6,6 +6,7 @@ import { products, markets } from "@/lib/mock-data";
 import { motion } from "framer-motion";
 import { Star, Heart, ShoppingCart, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/contexts/CartContext";
 import { useState } from "react";
 
 const productEmojis: Record<string, string> = {
@@ -20,6 +21,7 @@ const productEmojis: Record<string, string> = {
 const ProductDetail = () => {
   const { id } = useParams();
   const product = products.find((p) => p.id === id);
+  const { addToCart } = useCart();
   const [selectedMarket, setSelectedMarket] = useState(product?.marketPrices[0]?.marketId || "");
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -151,7 +153,19 @@ const ProductDetail = () => {
                 </div>
 
                 <div className="mt-4 flex gap-3">
-                  <Button className="flex-1 rounded-xl" size="lg">
+                  <Button className="flex-1 rounded-xl" size="lg" onClick={() => {
+                    if (!variation) return;
+                    addToCart({
+                      productId: product.id,
+                      productName: product.name,
+                      variationId: variation.id,
+                      marketId: selectedMarket,
+                      unitPrice: variation.price,
+                      unit: variation.unit,
+                      unitQuantity: variation.quantity,
+                      quantity,
+                    });
+                  }}>
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
                   <Button variant="outline" size="lg" className="rounded-xl">

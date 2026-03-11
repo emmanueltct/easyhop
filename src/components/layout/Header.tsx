@@ -4,12 +4,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
 
 const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
+  const { itemCount, setIsOpen } = useCart();
 
   const navLinks = [
     { to: "/", label: "Home" },
@@ -61,11 +63,13 @@ const Header = () => {
           <Button variant="ghost" size="icon" className="relative hidden sm:flex">
             <Heart className="h-5 w-5" />
           </Button>
-          <Button variant="ghost" size="icon" className="relative">
+          <Button variant="ghost" size="icon" className="relative" onClick={() => setIsOpen(true)}>
             <ShoppingCart className="h-5 w-5" />
-            <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
-              0
-            </span>
+            {itemCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
+                {itemCount}
+              </span>
+            )}
           </Button>
 
           {user ? (

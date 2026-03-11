@@ -4,6 +4,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { CartProvider } from "@/contexts/CartContext";
+import CartDrawer from "@/components/cart/CartDrawer";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRedirect from "@/components/auth/RoleRedirect";
 import Index from "./pages/Index";
@@ -30,6 +32,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <CartProvider>
+          <CartDrawer />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
@@ -53,6 +57,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </CartProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
