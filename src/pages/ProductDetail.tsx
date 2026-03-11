@@ -21,6 +21,7 @@ const productEmojis: Record<string, string> = {
 const ProductDetail = () => {
   const { id } = useParams();
   const product = products.find((p) => p.id === id);
+  const { addToCart } = useCart();
   const [selectedMarket, setSelectedMarket] = useState(product?.marketPrices[0]?.marketId || "");
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
