@@ -2,6 +2,15 @@ import { motion } from "framer-motion";
 import { MapPin, Store, Package } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Market } from "@/lib/mock-data";
+import marketKigali from "@/assets/market-kigali.jpg";
+import marketKimironko from "@/assets/market-kimironko.jpg";
+import marketNyamata from "@/assets/market-nyamata.jpg";
+
+const marketImages: Record<string, string> = {
+  "kigali-modern": marketKigali,
+  "kimironko": marketKimironko,
+  "nyamata": marketNyamata,
+};
 
 interface MarketCardProps {
   market: Market;
