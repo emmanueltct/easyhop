@@ -1,0 +1,112 @@
+import Header from "@/components/layout/Header";
+import MobileNav from "@/components/layout/MobileNav";
+import Footer from "@/components/layout/Footer";
+import ProductCard from "@/components/home/ProductCard";
+import { products, categories, markets } from "@/lib/mock-data";
+import { motion } from "framer-motion";
+import { useState } from "react";
+
+const Products = () => {
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedMarket, setSelectedMarket] = useState("all");
+
+  let filtered = selectedCategory === "all"
+    ? products
+    : products.filter((p) => p.category === selectedCategory);
+
+  if (selectedMarket !== "all") {
+    filtered = filtered.filter((p) =>
+      p.marketPrices.some((mp) => mp.marketId === selectedMarket)
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container py-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <h1 className="text-3xl font-bold text-foreground md:text-4xl">All Products</h1>
+          <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
+        </motion.div>
+
+        {/* Filters */}
+        <div className="mt-6 space-y-3">
+          {/* Market filter */}
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            <button
+              onClick={() => setSelectedMarket("all")}
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                selectedMarket === "all"
+                  ? "bg-accent text-accent-foreground"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              All Markets
+            </button>
+            {markets.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setSelectedMarket(m.id)}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  selectedMarket === m.id
+                    ? "bg-accent text-accent-foreground"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Category filter */}
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            <button
+              onClick={() => setSelectedCategory("all")}
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                selectedCategory === "all"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              All Categories
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  selectedCategory === cat.id
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {cat.icon} {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {filtered.map((product, i) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              marketId={selectedMarket !== "all" ? selectedMarket : undefined}
+              index={i}
+            />
+          ))}
+        </div>
+
+        {filtered.length === 0 && (
+          <div className="py-16 text-center text-muted-foreground">
+            No products found matching your filters.
+          </div>
+        )}
+      </main>
+      <Footer />
+      <MobileNav />
+    </div>
+  );
+};
+
+export default Products;

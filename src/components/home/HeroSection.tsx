@@ -1,0 +1,66 @@
+import { motion } from "framer-motion";
+import { ArrowRight, MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import heroImage from "@/assets/hero-market.jpg";
+
+const HeroSection = () => (
+  <section className="relative overflow-hidden">
+    {/* Background image */}
+    <div className="absolute inset-0">
+      <img src={heroImage} alt="Vibrant local market" className="h-full w-full object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-r from-foreground/90 via-foreground/70 to-foreground/40" />
+    </div>
+
+    <div className="container relative z-10 py-20 md:py-32">
+      <div className="max-w-2xl">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent/20 px-4 py-1.5 text-sm font-medium text-accent">
+            <MapPin className="h-4 w-4" /> Fresh from local markets
+          </span>
+        </motion.div>
+
+        <motion.h1
+          className="mt-4 text-4xl font-extrabold leading-tight text-primary-foreground md:text-6xl"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.15 }}
+        >
+          Your Local Markets,{" "}
+          <span className="text-accent">Delivered Fresh</span>
+        </motion.h1>
+
+        <motion.p
+          className="mt-6 text-lg text-primary-foreground/80 md:text-xl"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.3 }}
+        >
+          Shop from Kigali's best markets — fresh produce, great prices, delivered to your door.
+        </motion.p>
+
+        <motion.div
+          className="mt-8 flex flex-wrap gap-4"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.45 }}
+        >
+          <Button asChild size="lg" className="rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 text-base font-semibold px-8">
+            <Link to="/markets">
+              Browse Markets <ArrowRight className="ml-2 h-5 w-5" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="lg" className="rounded-xl border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10 text-base px-8">
+            <Link to="/products">View Products</Link>
+          </Button>
+        </motion.div>
+      </div>
+    </div>
+  </section>
+);
+
+export default HeroSection;
