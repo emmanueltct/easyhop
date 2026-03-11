@@ -6,6 +6,7 @@ import { products, markets } from "@/lib/mock-data";
 import { motion } from "framer-motion";
 import { Star, Heart, ShoppingCart, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/contexts/CartContext";
 import { useState } from "react";
 
 const productEmojis: Record<string, string> = {
