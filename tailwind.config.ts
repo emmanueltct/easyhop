@@ -13,7 +13,18 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+      },
       colors: {
+        market: {
+          green: "hsl(var(--market-green))",
+          amber: "hsl(var(--market-amber))",
+          brown: "hsl(var(--market-brown))",
+          cream: "hsl(var(--market-cream))",
+          warm: "hsl(var(--market-warm))",
+          leaf: "hsl(var(--market-leaf))",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
