@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Star, Heart, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/contexts/CartContext";
 import type { Product } from "@/lib/mock-data";
 
 interface ProductCardProps {
