@@ -90,7 +90,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                 </span>
               )}
             </div>
-            <Button size="sm" className="rounded-xl h-9 w-9 p-0">
+            <Button size="sm" className="rounded-xl h-9 w-9 p-0" onClick={handleAddToCart}>
               <ShoppingCart className="h-4 w-4" />
             </Button>
           </div>
