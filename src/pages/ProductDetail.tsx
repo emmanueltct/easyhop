@@ -153,7 +153,19 @@ const ProductDetail = () => {
                 </div>
 
                 <div className="mt-4 flex gap-3">
-                  <Button className="flex-1 rounded-xl" size="lg">
+                  <Button className="flex-1 rounded-xl" size="lg" onClick={() => {
+                    if (!variation) return;
+                    addToCart({
+                      productId: product.id,
+                      productName: product.name,
+                      variationId: variation.id,
+                      marketId: selectedMarket,
+                      unitPrice: variation.price,
+                      unit: variation.unit,
+                      unitQuantity: variation.quantity,
+                      quantity,
+                    });
+                  }}>
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
                   <Button variant="outline" size="lg" className="rounded-xl">
