@@ -11,6 +11,7 @@ const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
+  const { itemCount, setIsOpen } = useCart();
 
   const navLinks = [
     { to: "/", label: "Home" },
