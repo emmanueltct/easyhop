@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity_logs: {
+        Row: {
+          action: string
+          admin_id: string
+          affected_user_id: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          reason: string | null
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          affected_user_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          reason?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          affected_user_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           cart_id: string
@@ -91,28 +121,37 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          blacklist_reason: string | null
           created_at: string
+          email: string | null
           full_name: string | null
           id: string
           phone: string | null
+          status: string
           updated_at: string
           user_id: string
         }
         Insert: {
           avatar_url?: string | null
+          blacklist_reason?: string | null
           created_at?: string
+          email?: string | null
           full_name?: string | null
           id?: string
           phone?: string | null
+          status?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           avatar_url?: string | null
+          blacklist_reason?: string | null
           created_at?: string
+          email?: string | null
           full_name?: string | null
           id?: string
           phone?: string | null
+          status?: string
           updated_at?: string
           user_id?: string
         }
