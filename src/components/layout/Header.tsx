@@ -5,6 +5,7 @@ import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashb
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
+import NotificationBell from "@/components/layout/NotificationBell";
 
 const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -60,6 +61,7 @@ const Header = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {user && <NotificationBell />}
           <Button variant="ghost" size="icon" className="relative hidden sm:flex">
             <Heart className="h-5 w-5" />
           </Button>

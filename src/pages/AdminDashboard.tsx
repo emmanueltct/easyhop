@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3 } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,24 +9,24 @@ import { motion } from "framer-motion";
 import AdminUserManagement from "@/components/admin/AdminUserManagement";
 import AdminCartManagement from "@/components/admin/AdminCartManagement";
 import AdminActivityLogs from "@/components/admin/AdminActivityLogs";
+import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
 import type { Database } from "@/integrations/supabase/types";
 
-type AppRole = Database["public"]["Enums"]["app_role"];
-
-type Tab = "users" | "carts" | "logs";
+type Tab = "users" | "carts" | "orders" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("users");
-  const [stats, setStats] = useState({ users: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0 });
+  const [stats, setStats] = useState({ users: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0 });
 
   useEffect(() => {
     const fetchStats = async () => {
-      const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }] = await Promise.all([
+      const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }, { data: orders }] = await Promise.all([
         supabase.from("profiles").select("status"),
         supabase.from("user_roles").select("role"),
         supabase.from("carts").select("id"),
         supabase.from("admin_activity_logs").select("id"),
+        supabase.from("orders").select("id"),
       ]);
       setStats({
         users: profiles?.length || 0,
@@ -35,6 +35,7 @@ const AdminDashboard = () => {
         admins: roles?.filter((r: any) => r.role === "admin").length || 0,
         blacklisted: profiles?.filter((p: any) => p.status === "blacklisted").length || 0,
         logs: logs?.length || 0,
+        orders: orders?.length || 0,
       });
     };
     fetchStats();
@@ -43,8 +44,8 @@ const AdminDashboard = () => {
   const statCards = [
     { label: "Total Users", value: stats.users, icon: Users, color: "text-primary" },
     { label: "Active Carts", value: stats.carts, icon: ShoppingCart, color: "text-accent-foreground" },
+    { label: "Orders", value: stats.orders, icon: Package, color: "text-primary" },
     { label: "Sellers", value: stats.sellers, icon: Store, color: "text-secondary-foreground" },
-    { label: "Admins", value: stats.admins, icon: Shield, color: "text-destructive" },
     { label: "Blacklisted", value: stats.blacklisted, icon: BarChart3, color: "text-destructive" },
     { label: "Log Entries", value: stats.logs, icon: ClipboardList, color: "text-muted-foreground" },
   ];
@@ -52,6 +53,7 @@ const AdminDashboard = () => {
   const tabs: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: "users", label: "Users", icon: Users },
     { key: "carts", label: "Carts", icon: ShoppingCart },
+    { key: "orders", label: "Orders", icon: Package },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
@@ -59,27 +61,19 @@ const AdminDashboard = () => {
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
       <main className="container flex-1 py-8">
-        {/* Header */}
         <div className="mb-8 flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
             <Shield className="h-6 w-6 text-primary" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Manage users, carts, and monitor activity</p>
+            <p className="text-sm text-muted-foreground">Manage users, carts, orders, and monitor activity</p>
           </div>
         </div>
 
-        {/* Stats */}
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-8">
           {statCards.map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="rounded-xl border bg-card p-4 shadow-sm"
-            >
+            <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-4 shadow-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
                 <stat.icon className={`h-4 w-4 ${stat.color}`} />
                 <span className="text-xs">{stat.label}</span>
@@ -89,23 +83,17 @@ const AdminDashboard = () => {
           ))}
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 mb-6 border-b pb-2">
+        <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
           {tabs.map(t => (
-            <Button
-              key={t.key}
-              variant={tab === t.key ? "default" : "ghost"}
-              onClick={() => setTab(t.key)}
-              className="rounded-xl"
-            >
+            <Button key={t.key} variant={tab === t.key ? "default" : "ghost"} onClick={() => setTab(t.key)} className="rounded-xl whitespace-nowrap">
               <t.icon className="mr-2 h-4 w-4" /> {t.label}
             </Button>
           ))}
         </div>
 
-        {/* Content */}
         {tab === "users" && <AdminUserManagement />}
         {tab === "carts" && <AdminCartManagement />}
+        {tab === "orders" && <AdminOrderManagement />}
         {tab === "logs" && <AdminActivityLogs />}
       </main>
       <Footer />
