@@ -2,25 +2,16 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, X, Check } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, Check, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Database } from "@/integrations/supabase/types";
@@ -65,13 +56,13 @@ export default function AdminUserManagement() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
 
-  // Dialogs
   const [deleteDialog, setDeleteDialog] = useState<UserRow | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
   const [blacklistDialog, setBlacklistDialog] = useState<UserRow | null>(null);
   const [blacklistReason, setBlacklistReason] = useState("");
   const [editDialog, setEditDialog] = useState<UserRow | null>(null);
   const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("buyer");
   const [editStatus, setEditStatus] = useState("active");
@@ -111,6 +102,10 @@ export default function AdminUserManagement() {
     });
   };
 
+  const sendNotification = async (userId: string, title: string, message: string) => {
+    await supabase.from("notifications").insert({ user_id: userId, title, message });
+  };
+
   const filtered = useMemo(() => {
     return users.filter(u => {
       const matchSearch = !search ||
@@ -129,18 +124,21 @@ export default function AdminUserManagement() {
 
   useEffect(() => { setPage(1); }, [search, roleFilter, statusFilter]);
 
+  // Inline role change directly from table dropdown
   const handleChangeRole = async (u: UserRow, newRole: AppRole) => {
     if (u.user_id === user?.id) { toast.error("Cannot change your own role"); return; }
+    if (newRole === u.role) return;
+    const oldRole = u.role;
     const { error } = await supabase.from("user_roles").update({ role: newRole }).eq("id", u.role_id);
     if (error) { toast.error("Failed to update role"); return; }
-    await logAction("role_change", u.user_id, undefined, { old_role: u.role, new_role: newRole });
+    await logAction("role_change", u.user_id, undefined, { old_role: oldRole, new_role: newRole });
+    await sendNotification(u.user_id, "Role Updated", `Your role has been changed from ${oldRole} to ${newRole}.`);
     toast.success(`Role updated to ${newRole}`);
     fetchUsers();
   };
 
   const handleDelete = async () => {
     if (!deleteDialog || !deleteReason.trim()) { toast.error("Please provide a reason"); return; }
-    // Delete profile (cascade will be handled by DB or we delete related data)
     await supabase.from("cart_items").delete().in("cart_id",
       (await supabase.from("carts").select("id").eq("user_id", deleteDialog.user_id)).data?.map(c => c.id) || []
     );
@@ -156,15 +154,24 @@ export default function AdminUserManagement() {
   };
 
   const handleBlacklist = async () => {
-    if (!blacklistDialog || !blacklistReason.trim()) { toast.error("Please provide a reason"); return; }
-    const newStatus = blacklistDialog.status === "blacklisted" ? "active" : "blacklisted";
+    if (!blacklistDialog) return;
+    const isUnblacklist = blacklistDialog.status === "blacklisted";
+    if (!isUnblacklist && !blacklistReason.trim()) { toast.error("Please provide a reason"); return; }
+    const newStatus = isUnblacklist ? "active" : "blacklisted";
     const { error } = await supabase.from("profiles").update({
       status: newStatus,
       blacklist_reason: newStatus === "blacklisted" ? blacklistReason : null,
     }).eq("user_id", blacklistDialog.user_id);
     if (error) { toast.error("Failed to update status"); return; }
-    await logAction(newStatus === "blacklisted" ? "user_blacklisted" : "user_unblacklisted", blacklistDialog.user_id, blacklistReason);
-    toast.success(newStatus === "blacklisted" ? "User blacklisted" : "User reactivated");
+    await logAction(isUnblacklist ? "user_unblacklisted" : "user_blacklisted", blacklistDialog.user_id, blacklistReason || "Reactivated");
+    await sendNotification(
+      blacklistDialog.user_id,
+      isUnblacklist ? "Account Reactivated" : "Account Blacklisted",
+      isUnblacklist
+        ? "Your account has been reactivated. You can now use the platform."
+        : `Your account has been blacklisted. Reason: ${blacklistReason}`
+    );
+    toast.success(isUnblacklist ? "User reactivated" : "User blacklisted");
     setBlacklistDialog(null);
     setBlacklistReason("");
     fetchUsers();
@@ -173,6 +180,7 @@ export default function AdminUserManagement() {
   const openEdit = (u: UserRow) => {
     setEditDialog(u);
     setEditName(u.full_name || "");
+    setEditEmail(u.email || "");
     setEditPhone(u.phone || "");
     setEditRole(u.role);
     setEditStatus(u.status);
@@ -180,7 +188,7 @@ export default function AdminUserManagement() {
 
   const handleEdit = async () => {
     if (!editDialog) return;
-    const updates: any = { full_name: editName, phone: editPhone, status: editStatus };
+    const updates: any = { full_name: editName, email: editEmail, phone: editPhone, status: editStatus };
     if (editStatus !== "blacklisted") updates.blacklist_reason = null;
     const { error: profileError } = await supabase.from("profiles").update(updates).eq("user_id", editDialog.user_id);
     if (profileError) { toast.error("Failed to update user"); return; }
@@ -189,7 +197,8 @@ export default function AdminUserManagement() {
       if (roleError) { toast.error("Failed to update role"); return; }
       await logAction("role_change", editDialog.user_id, undefined, { old_role: editDialog.role, new_role: editRole });
     }
-    await logAction("user_updated", editDialog.user_id, undefined, { name: editName, phone: editPhone, status: editStatus, role: editRole });
+    await logAction("user_updated", editDialog.user_id, undefined, { name: editName, email: editEmail, phone: editPhone, status: editStatus, role: editRole });
+    await sendNotification(editDialog.user_id, "Profile Updated", "Your profile information has been updated by an administrator.");
     toast.success("User updated");
     setEditDialog(null);
     fetchUsers();
@@ -209,12 +218,7 @@ export default function AdminUserManagement() {
       <div className="mb-4 flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by name, email, phone..."
-            className="pl-10"
-          />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, phone..." className="pl-10" />
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>
           <SelectTrigger className="w-[140px]">
@@ -223,9 +227,7 @@ export default function AdminUserManagement() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            {ROLES.map(r => (
-              <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>
-            ))}
+            {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -235,9 +237,7 @@ export default function AdminUserManagement() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            {STATUSES.map(s => (
-              <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
-            ))}
+            {STATUSES.map(s => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
           </SelectContent>
         </Select>
         <span className="text-sm text-muted-foreground">{filtered.length} user{filtered.length !== 1 ? "s" : ""}</span>
@@ -271,9 +271,27 @@ export default function AdminUserManagement() {
                   <td className="px-4 py-3 text-muted-foreground">{u.email || "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{u.phone || "—"}</td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className={roleBadgeColor[u.role] || ""}>
-                      {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
-                    </Badge>
+                    {u.user_id === user?.id ? (
+                      <Badge variant="outline" className={roleBadgeColor[u.role] || ""}>
+                        {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
+                      </Badge>
+                    ) : (
+                      <Select value={u.role} onValueChange={(v) => handleChangeRole(u, v as AppRole)}>
+                        <SelectTrigger className="h-7 w-[110px] text-xs border-dashed">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ROLES.map(r => (
+                            <SelectItem key={r} value={r}>
+                              <span className="flex items-center gap-1.5">
+                                <span className={`h-2 w-2 rounded-full ${r === 'admin' ? 'bg-destructive' : r === 'seller' ? 'bg-primary' : r === 'agent' ? 'bg-secondary-foreground' : r === 'driver' ? 'bg-muted-foreground' : 'bg-accent'}`} />
+                                {r.charAt(0).toUpperCase() + r.slice(1)}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[u.status] || "bg-muted text-muted-foreground"}`}>
@@ -289,12 +307,12 @@ export default function AdminUserManagement() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-8 w-8 text-amber-600 hover:text-amber-700"
+                        className={`h-8 w-8 ${u.status === "blacklisted" ? "text-primary hover:text-primary" : "text-amber-600 hover:text-amber-700"}`}
                         onClick={() => { setBlacklistDialog(u); setBlacklistReason(""); }}
                         disabled={u.user_id === user?.id}
                         title={u.status === "blacklisted" ? "Unblacklist" : "Blacklist"}
                       >
-                        <Ban className="h-4 w-4" />
+                        {u.status === "blacklisted" ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
                       </Button>
                       <Button
                         size="icon"
@@ -321,9 +339,7 @@ export default function AdminUserManagement() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
+          <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-4 w-4 mr-1" /> Previous
@@ -344,12 +360,7 @@ export default function AdminUserManagement() {
               This will permanently remove <strong>{deleteDialog?.full_name || "this user"}</strong> and all their data. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Reason for deletion (required)..."
-            value={deleteReason}
-            onChange={e => setDeleteReason(e.target.value)}
-            className="min-h-[80px]"
-          />
+          <Textarea placeholder="Reason for deletion (required)..." value={deleteReason} onChange={e => setDeleteReason(e.target.value)} className="min-h-[80px]" />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteDialog(null)}>Cancel</Button>
             <Button variant="destructive" onClick={handleDelete} disabled={!deleteReason.trim()}>
@@ -372,20 +383,17 @@ export default function AdminUserManagement() {
                 : `Blacklist ${blacklistDialog?.full_name || "this user"}. They will not be able to login or use the platform.`}
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Reason (required)..."
-            value={blacklistReason}
-            onChange={e => setBlacklistReason(e.target.value)}
-            className="min-h-[80px]"
-          />
+          {blacklistDialog?.status !== "blacklisted" && (
+            <Textarea placeholder="Reason for blacklisting (required)..." value={blacklistReason} onChange={e => setBlacklistReason(e.target.value)} className="min-h-[80px]" />
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setBlacklistDialog(null)}>Cancel</Button>
             <Button
               variant={blacklistDialog?.status === "blacklisted" ? "default" : "destructive"}
               onClick={handleBlacklist}
-              disabled={!blacklistReason.trim()}
+              disabled={blacklistDialog?.status !== "blacklisted" && !blacklistReason.trim()}
             >
-              <Ban className="mr-2 h-4 w-4" />
+              {blacklistDialog?.status === "blacklisted" ? <ShieldCheck className="mr-2 h-4 w-4" /> : <Ban className="mr-2 h-4 w-4" />}
               {blacklistDialog?.status === "blacklisted" ? "Reactivate" : "Blacklist"}
             </Button>
           </DialogFooter>
@@ -405,6 +413,10 @@ export default function AdminUserManagement() {
               <Input value={editName} onChange={e => setEditName(e.target.value)} />
             </div>
             <div>
+              <label className="text-sm font-medium text-foreground">Email</label>
+              <Input value={editEmail} onChange={e => setEditEmail(e.target.value)} type="email" />
+            </div>
+            <div>
               <label className="text-sm font-medium text-foreground">Phone</label>
               <Input value={editPhone} onChange={e => setEditPhone(e.target.value)} />
             </div>
@@ -413,9 +425,7 @@ export default function AdminUserManagement() {
               <Select value={editRole} onValueChange={v => setEditRole(v as AppRole)} disabled={editDialog?.user_id === user?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ROLES.map(r => (
-                    <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>
-                  ))}
+                  {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -424,9 +434,7 @@ export default function AdminUserManagement() {
               <Select value={editStatus} onValueChange={setEditStatus} disabled={editDialog?.user_id === user?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {STATUSES.map(s => (
-                    <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
-                  ))}
+                  {STATUSES.map(s => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
