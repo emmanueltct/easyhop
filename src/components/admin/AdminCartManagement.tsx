@@ -2,17 +2,13 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingCart, Trash2, Eye, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { ShoppingCart, Trash2, Eye, X, ChevronLeft, ChevronRight, Search, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -34,6 +30,7 @@ interface CartRow {
   updated_at: string;
   user_name: string;
   user_email: string;
+  user_phone: string;
   items: CartItem[];
   total: number;
 }
@@ -45,6 +42,7 @@ export default function AdminCartManagement() {
   const [carts, setCarts] = useState<CartRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [detailCart, setDetailCart] = useState<CartRow | null>(null);
   const [clearDialog, setClearDialog] = useState<CartRow | null>(null);
   const [clearReason, setClearReason] = useState("");
@@ -53,7 +51,7 @@ export default function AdminCartManagement() {
   const fetchCarts = async () => {
     setLoading(true);
     const { data: cartsData } = await supabase.from("carts").select("*");
-    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email");
+    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email, phone");
     if (!cartsData) { setLoading(false); return; }
 
     const cartsList: CartRow[] = [];
@@ -69,6 +67,7 @@ export default function AdminCartManagement() {
         updated_at: c.updated_at,
         user_name: profile?.full_name || "Unknown",
         user_email: profile?.email || "—",
+        user_phone: profile?.phone || "—",
         items: (items || []) as CartItem[],
         total: items?.reduce((s: number, i: any) => s + i.unit_price * i.quantity, 0) || 0,
       });
@@ -89,11 +88,16 @@ export default function AdminCartManagement() {
     });
   };
 
+  const sendNotification = async (userId: string, title: string, message: string) => {
+    await supabase.from("notifications").insert({ user_id: userId, title, message });
+  };
+
   const handleClearCart = async () => {
     if (!clearDialog || !clearReason.trim()) { toast.error("Please provide a reason"); return; }
     await supabase.from("cart_items").delete().eq("cart_id", clearDialog.id);
     await supabase.from("carts").delete().eq("id", clearDialog.id);
     await logAction("cart_cleared", clearDialog.user_id, clearReason, { cart_id: clearDialog.id, market_id: clearDialog.market_id });
+    await sendNotification(clearDialog.user_id, "Cart Cleared", `Your cart has been cleared by an administrator. Reason: ${clearReason}`);
     toast.success("Cart cleared");
     setClearDialog(null);
     setClearReason("");
@@ -109,17 +113,19 @@ export default function AdminCartManagement() {
     toast.success("Item removed");
     setRemoveItemDialog(null);
     fetchCarts();
-    // Refresh detail if open
     if (detailCart?.id === cart.id) {
-      const updated = carts.find(c => c.id === cart.id);
-      if (updated) {
-        setDetailCart({ ...updated, items: updated.items.filter(i => i.id !== item.id) });
-      }
+      setDetailCart(prev => prev ? { ...prev, items: prev.items.filter(i => i.id !== item.id), total: prev.total - item.unit_price * item.quantity } : null);
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(carts.length / PAGE_SIZE));
-  const paginated = carts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filtered = carts.filter(c => {
+    if (!search) return true;
+    const s = search.toLowerCase();
+    return c.user_name.toLowerCase().includes(s) || c.user_email.toLowerCase().includes(s) || c.market_id.toLowerCase().includes(s);
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   if (loading) {
     return (
@@ -131,8 +137,12 @@ export default function AdminCartManagement() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-sm text-muted-foreground">{carts.length} cart{carts.length !== 1 ? "s" : ""} total</span>
+      <div className="mb-4 flex flex-wrap gap-3 items-center">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search by user, email, market..." className="pl-10" />
+        </div>
+        <span className="text-sm text-muted-foreground">{filtered.length} cart{filtered.length !== 1 ? "s" : ""}</span>
       </div>
 
       <div className="overflow-x-auto rounded-xl border">
@@ -141,10 +151,10 @@ export default function AdminCartManagement() {
             <tr className="border-b bg-muted/50">
               <th className="px-4 py-3 text-left font-semibold text-foreground">User</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Email</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Phone</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Market</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Items</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Updated</th>
               <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
             </tr>
@@ -152,36 +162,20 @@ export default function AdminCartManagement() {
           <tbody>
             <AnimatePresence>
               {paginated.map(c => (
-                <motion.tr
-                  key={c.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="border-b hover:bg-muted/30 transition-colors"
-                >
+                <motion.tr key={c.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-medium text-foreground">{c.user_name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.user_email}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{c.user_phone}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.market_id}</td>
                   <td className="px-4 py-3 text-foreground">{c.items.length}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{c.total.toLocaleString()} RWF</td>
-                  <td className="px-4 py-3">
-                    <Badge variant="outline" className={c.status === "active" ? "bg-primary/10 text-primary border-primary/20" : "bg-muted text-muted-foreground"}>
-                      {c.status}
-                    </Badge>
-                  </td>
                   <td className="px-4 py-3 text-muted-foreground">{new Date(c.updated_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailCart(c)} title="View Details">
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => { setClearDialog(c); setClearReason(""); }}
-                        title="Clear Cart"
-                      >
+                      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => { setClearDialog(c); setClearReason(""); }} title="Clear Cart">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -215,9 +209,7 @@ export default function AdminCartManagement() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Cart Details</DialogTitle>
-            <DialogDescription>
-              {detailCart?.user_name} — {detailCart?.market_id}
-            </DialogDescription>
+            <DialogDescription>{detailCart?.user_name} — {detailCart?.user_email} — {detailCart?.market_id}</DialogDescription>
           </DialogHeader>
           {detailCart && (
             <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -228,18 +220,11 @@ export default function AdminCartManagement() {
                   <div key={item.id} className="flex items-center justify-between rounded-lg border p-3">
                     <div>
                       <p className="font-medium text-foreground">{item.product_name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.quantity} × {item.unit_price.toLocaleString()} RWF ({item.unit_quantity} {item.unit})
-                      </p>
+                      <p className="text-sm text-muted-foreground">{item.quantity} × {item.unit_price.toLocaleString()} RWF ({item.unit_quantity} {item.unit})</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground">{(item.quantity * item.unit_price).toLocaleString()} RWF</span>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-destructive"
-                        onClick={() => setRemoveItemDialog({ cart: detailCart, item })}
-                      >
+                      <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setRemoveItemDialog({ cart: detailCart, item })}>
                         <X className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -266,16 +251,9 @@ export default function AdminCartManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Clear Cart</DialogTitle>
-            <DialogDescription>
-              This will remove all items from {clearDialog?.user_name}'s cart. The user will be notified.
-            </DialogDescription>
+            <DialogDescription>This will remove all items from {clearDialog?.user_name}'s cart. The user will be notified.</DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Reason for clearing cart (required)..."
-            value={clearReason}
-            onChange={e => setClearReason(e.target.value)}
-            className="min-h-[80px]"
-          />
+          <Textarea placeholder="Reason for clearing cart (required)..." value={clearReason} onChange={e => setClearReason(e.target.value)} className="min-h-[80px]" />
           <DialogFooter>
             <Button variant="outline" onClick={() => setClearDialog(null)}>Cancel</Button>
             <Button variant="destructive" onClick={handleClearCart} disabled={!clearReason.trim()}>
@@ -290,9 +268,7 @@ export default function AdminCartManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remove Item</DialogTitle>
-            <DialogDescription>
-              Remove "{removeItemDialog?.item.product_name}" from this cart?
-            </DialogDescription>
+            <DialogDescription>Remove "{removeItemDialog?.item.product_name}" from this cart?</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveItemDialog(null)}>Cancel</Button>

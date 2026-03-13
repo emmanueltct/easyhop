@@ -1,0 +1,316 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { motion, AnimatePresence } from "framer-motion";
+
+interface OrderRow {
+  id: string;
+  user_id: string;
+  market_id: string;
+  status: string;
+  total: number;
+  payment_tx_id: string | null;
+  payment_amount: number | null;
+  assigned_agent_id: string | null;
+  cart_snapshot: any[];
+  created_at: string;
+  updated_at: string;
+  user_name: string;
+  user_email: string;
+  agent_name: string | null;
+}
+
+const PAGE_SIZE = 10;
+
+const statusColors: Record<string, string> = {
+  pending_payment: "bg-amber-100 text-amber-800",
+  payment_confirmed: "bg-blue-100 text-blue-800",
+  assigned_to_agent: "bg-secondary/20 text-secondary-foreground",
+  shopping: "bg-primary/10 text-primary",
+  packed: "bg-accent/10 text-accent-foreground",
+  in_delivery: "bg-purple-100 text-purple-800",
+  delivered: "bg-primary/20 text-primary",
+  cancelled: "bg-destructive/10 text-destructive",
+};
+
+const statusLabels: Record<string, string> = {
+  pending_payment: "Pending Payment",
+  payment_confirmed: "Payment Confirmed",
+  assigned_to_agent: "Assigned to Agent",
+  shopping: "Agent Shopping",
+  packed: "Packed",
+  in_delivery: "In Delivery",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+export default function AdminOrderManagement() {
+  const { user } = useAuth();
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [agents, setAgents] = useState<{ user_id: string; full_name: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [detailOrder, setDetailOrder] = useState<OrderRow | null>(null);
+  const [assignDialog, setAssignDialog] = useState<OrderRow | null>(null);
+  const [selectedAgent, setSelectedAgent] = useState("");
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    const { data: ordersData } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
+    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email");
+    const { data: roles } = await supabase.from("user_roles").select("user_id, role");
+
+    if (!ordersData) { setLoading(false); return; }
+
+    const agentUserIds = roles?.filter((r: any) => r.role === "agent").map((r: any) => r.user_id) || [];
+    const agentProfiles = profiles?.filter((p: any) => agentUserIds.includes(p.user_id)).map(p => ({ user_id: p.user_id, full_name: p.full_name || "Agent" })) || [];
+    setAgents(agentProfiles);
+
+    const enriched: OrderRow[] = ordersData.map((o: any) => {
+      const profile = profiles?.find((p: any) => p.user_id === o.user_id);
+      const agent = o.assigned_agent_id ? profiles?.find((p: any) => p.user_id === o.assigned_agent_id) : null;
+      return {
+        ...o,
+        cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
+        user_name: profile?.full_name || "Unknown",
+        user_email: profile?.email || "—",
+        agent_name: agent?.full_name || null,
+      };
+    });
+    setOrders(enriched);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchOrders(); }, []);
+
+  const logAction = async (action: string, affectedUserId: string, reason?: string, details?: any) => {
+    await supabase.from("admin_activity_logs").insert({
+      admin_id: user!.id, action, affected_user_id: affectedUserId, reason: reason || null, details: details || null,
+    });
+  };
+
+  const sendNotification = async (userId: string, title: string, message: string) => {
+    await supabase.from("notifications").insert({ user_id: userId, title, message });
+  };
+
+  const handleAssignAgent = async () => {
+    if (!assignDialog || !selectedAgent) { toast.error("Please select an agent"); return; }
+    const { error } = await supabase.from("orders").update({ assigned_agent_id: selectedAgent, status: "assigned_to_agent" }).eq("id", assignDialog.id);
+    if (error) { toast.error("Failed to assign agent"); return; }
+    const agentProfile = agents.find(a => a.user_id === selectedAgent);
+    await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent, agent_name: agentProfile?.full_name });
+    await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}. We'll start shopping for your items soon!`);
+    await sendNotification(selectedAgent, "New Order Assignment", `You have been assigned a new order #${assignDialog.id.slice(0, 8)} from ${assignDialog.market_id}.`);
+    toast.success("Agent assigned");
+    setAssignDialog(null);
+    setSelectedAgent("");
+    fetchOrders();
+  };
+
+  const handleUpdateStatus = async (order: OrderRow, newStatus: string) => {
+    const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", order.id);
+    if (error) { toast.error("Failed to update status"); return; }
+    await logAction("order_status_change", order.user_id, undefined, { order_id: order.id, old_status: order.status, new_status: newStatus });
+    await sendNotification(order.user_id, "Order Updated", `Your order status has been updated to: ${statusLabels[newStatus] || newStatus}`);
+    toast.success(`Order status updated to ${statusLabels[newStatus]}`);
+    fetchOrders();
+    if (detailOrder?.id === order.id) {
+      setDetailOrder(prev => prev ? { ...prev, status: newStatus } : null);
+    }
+  };
+
+  const filtered = orders.filter(o => {
+    if (!search) return true;
+    const s = search.toLowerCase();
+    return o.user_name.toLowerCase().includes(s) || o.user_email.toLowerCase().includes(s) || o.id.includes(s) || o.market_id.toLowerCase().includes(s) || o.status.includes(s);
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap gap-3 items-center">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search orders..." className="pl-10" />
+        </div>
+        <span className="text-sm text-muted-foreground">{filtered.length} order{filtered.length !== 1 ? "s" : ""}</span>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b bg-muted/50">
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Order ID</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Market</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Payment</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Agent</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
+              <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <AnimatePresence>
+              {paginated.map(o => (
+                <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3">
+                    <div>
+                      <p className="font-medium text-foreground">{o.user_name}</p>
+                      <p className="text-xs text-muted-foreground">{o.user_email}</p>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{o.market_id}</td>
+                  <td className="px-4 py-3 font-semibold text-foreground">{o.total.toLocaleString()} RWF</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{o.payment_tx_id || "—"}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
+                      {statusLabels[o.status] || o.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{o.agent_name || "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)} title="View">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      {!o.assigned_agent_id && o.status === "payment_confirmed" && (
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Assign Agent">
+                          <UserCheck className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </motion.tr>
+              ))}
+            </AnimatePresence>
+            {paginated.length === 0 && (
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No orders found</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+            </Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+              Next <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Order Detail Dialog */}
+      <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
+            <DialogDescription>{detailOrder?.user_name} — {detailOrder?.market_id}</DialogDescription>
+          </DialogHeader>
+          {detailOrder && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
+                <div><span className="text-muted-foreground">Paid:</span> <span className="text-foreground ml-1">{detailOrder.payment_amount?.toLocaleString() || "—"} RWF</span></div>
+                <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
+                <div><span className="text-muted-foreground">Date:</span> <span className="text-foreground ml-1">{new Date(detailOrder.created_at).toLocaleString()}</span></div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-foreground mb-2">Products</h4>
+                <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                  {detailOrder.cart_snapshot.map((item: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between rounded-lg border p-3">
+                      <div>
+                        <p className="font-medium text-foreground">{item.product_name}</p>
+                        <p className="text-sm text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                      </div>
+                      <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-foreground mb-2">Update Status</h4>
+                <Select value={detailOrder.status} onValueChange={(v) => handleUpdateStatus(detailOrder, v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(statusLabels).map(([k, v]) => (
+                      <SelectItem key={k} value={k}>{v}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
+            {detailOrder && !detailOrder.assigned_agent_id && detailOrder.status === "payment_confirmed" && (
+              <Button onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
+                <UserCheck className="mr-2 h-4 w-4" /> Assign Agent
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Agent Dialog */}
+      <Dialog open={!!assignDialog} onOpenChange={() => setAssignDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Agent</DialogTitle>
+            <DialogDescription>Select a market agent for order #{assignDialog?.id.slice(0, 8)}</DialogDescription>
+          </DialogHeader>
+          <Select value={selectedAgent} onValueChange={setSelectedAgent}>
+            <SelectTrigger><SelectValue placeholder="Select agent..." /></SelectTrigger>
+            <SelectContent>
+              {agents.map(a => (
+                <SelectItem key={a.user_id} value={a.user_id}>{a.full_name}</SelectItem>
+              ))}
+              {agents.length === 0 && <SelectItem value="" disabled>No agents available</SelectItem>}
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialog(null)}>Cancel</Button>
+            <Button onClick={handleAssignAgent} disabled={!selectedAgent}>
+              <UserCheck className="mr-2 h-4 w-4" /> Assign
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,10 +1,8 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { ClipboardList, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface LogEntry {
@@ -29,6 +27,8 @@ const actionLabel: Record<string, { label: string; color: string }> = {
   user_updated: { label: "User Updated", color: "bg-secondary/10 text-secondary-foreground" },
   cart_cleared: { label: "Cart Cleared", color: "bg-destructive/10 text-destructive" },
   cart_item_removed: { label: "Item Removed", color: "bg-muted text-muted-foreground" },
+  order_assigned: { label: "Order Assigned", color: "bg-primary/10 text-primary" },
+  order_status_change: { label: "Order Status", color: "bg-accent/10 text-accent-foreground" },
 };
 
 export default function AdminActivityLogs() {
@@ -39,13 +39,8 @@ export default function AdminActivityLogs() {
 
   const fetchLogs = async () => {
     setLoading(true);
-    const { data: logsData } = await supabase
-      .from("admin_activity_logs")
-      .select("*")
-      .order("created_at", { ascending: false });
-    
+    const { data: logsData } = await supabase.from("admin_activity_logs").select("*").order("created_at", { ascending: false });
     const { data: profiles } = await supabase.from("profiles").select("user_id, full_name");
-    
     if (!logsData) { setLoading(false); return; }
 
     const enriched: LogEntry[] = logsData.map((log: any) => ({
@@ -64,12 +59,7 @@ export default function AdminActivityLogs() {
   const filtered = logs.filter(l => {
     if (!search) return true;
     const s = search.toLowerCase();
-    return (
-      l.action.includes(s) ||
-      l.admin_name?.toLowerCase().includes(s) ||
-      l.affected_name?.toLowerCase().includes(s) ||
-      l.reason?.toLowerCase().includes(s)
-    );
+    return l.action.includes(s) || l.admin_name?.toLowerCase().includes(s) || l.affected_name?.toLowerCase().includes(s) || l.reason?.toLowerCase().includes(s);
   });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -110,27 +100,15 @@ export default function AdminActivityLogs() {
               {paginated.map(l => {
                 const actionInfo = actionLabel[l.action] || { label: l.action, color: "bg-muted text-muted-foreground" };
                 return (
-                  <motion.tr
-                    key={l.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="border-b hover:bg-muted/30 transition-colors"
-                  >
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {new Date(l.created_at).toLocaleString()}
-                    </td>
+                  <motion.tr key={l.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{new Date(l.created_at).toLocaleString()}</td>
                     <td className="px-4 py-3 font-medium text-foreground">{l.admin_name}</td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${actionInfo.color}`}>
-                        {actionInfo.label}
-                      </span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${actionInfo.color}`}>{actionInfo.label}</span>
                     </td>
                     <td className="px-4 py-3 text-foreground">{l.affected_name || "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">{l.reason || "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs max-w-[200px] truncate">
-                      {l.details ? JSON.stringify(l.details) : "—"}
-                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs max-w-[200px] truncate">{l.details ? JSON.stringify(l.details) : "—"}</td>
                   </motion.tr>
                 );
               })}
