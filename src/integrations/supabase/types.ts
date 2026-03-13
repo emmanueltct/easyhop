@@ -118,6 +118,75 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          read: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          read?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          assigned_agent_id: string | null
+          cart_snapshot: Json
+          created_at: string
+          id: string
+          market_id: string
+          payment_amount: number | null
+          payment_tx_id: string | null
+          status: string
+          total: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assigned_agent_id?: string | null
+          cart_snapshot?: Json
+          created_at?: string
+          id?: string
+          market_id: string
+          payment_amount?: number | null
+          payment_tx_id?: string | null
+          status?: string
+          total?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assigned_agent_id?: string | null
+          cart_snapshot?: Json
+          created_at?: string
+          id?: string
+          market_id?: string
+          payment_amount?: number | null
+          payment_tx_id?: string | null
+          status?: string
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
