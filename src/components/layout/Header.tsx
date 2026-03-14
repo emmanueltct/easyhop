@@ -89,8 +89,24 @@ const Header = () => {
 
           {user ? (
             <>
-              {role && role !== "buyer" && (
-                <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => navigate("/dashboard")}>
+              <div className="hidden sm:flex items-center gap-2 px-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+                  <User className="h-4 w-4 text-primary" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-medium text-foreground leading-tight">{profileName || "User"}</span>
+                  {role && (
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 capitalize">
+                      {role}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              {role && ["admin", "seller", "agent", "driver"].includes(role) && (
+                <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => {
+                  if (role === "admin") navigate("/admin");
+                  else navigate(`/${role}`);
+                }}>
                   <LayoutDashboard className="h-5 w-5" />
                 </Button>
               )}
