@@ -152,8 +152,13 @@ const Header = () => {
               <div className="mt-2 flex gap-2">
                 {user ? (
                   <>
-                    {role && role !== "buyer" && (
-                      <Button variant="outline" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate("/dashboard"); }}>
+                    <div className="flex items-center gap-2 px-2 py-1">
+                      <User className="h-4 w-4 text-primary" />
+                      <span className="text-sm font-medium">{profileName || "User"}</span>
+                      {role && <Badge variant="outline" className="text-[10px] capitalize">{role}</Badge>}
+                    </div>
+                    {role && ["admin", "seller", "agent", "driver"].includes(role) && (
+                      <Button variant="outline" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate(role === "admin" ? "/admin" : `/${role}`); }}>
                         <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
                       </Button>
                     )}
