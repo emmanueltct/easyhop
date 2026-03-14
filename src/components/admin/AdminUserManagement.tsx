@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, Check, ShieldCheck } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, Check, ShieldCheck, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ interface UserRow {
   status: string;
   blacklist_reason: string | null;
   created_at: string;
+  auth_provider: string;
   role: AppRole;
   role_id: string;
 }
@@ -55,6 +56,7 @@ export default function AdminUserManagement() {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [sortAsc, setSortAsc] = useState(false);
 
   const [deleteDialog, setDeleteDialog] = useState<UserRow | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
@@ -82,6 +84,7 @@ export default function AdminUserManagement() {
         status: p.status || "active",
         blacklist_reason: p.blacklist_reason,
         created_at: p.created_at,
+        auth_provider: p.auth_provider || "manual",
         role: (r?.role as AppRole) || "buyer",
         role_id: r?.id || "",
       };
@@ -107,24 +110,30 @@ export default function AdminUserManagement() {
   };
 
   const filtered = useMemo(() => {
-    return users.filter(u => {
+    let result = users.filter(u => {
       const matchSearch = !search ||
         u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
         u.email?.toLowerCase().includes(search.toLowerCase()) ||
         u.phone?.toLowerCase().includes(search.toLowerCase()) ||
+        u.user_id.toLowerCase().includes(search.toLowerCase()) ||
         u.role.includes(search.toLowerCase());
       const matchRole = roleFilter === "all" || u.role === roleFilter;
       const matchStatus = statusFilter === "all" || u.status === statusFilter;
       return matchSearch && matchRole && matchStatus;
     });
-  }, [users, search, roleFilter, statusFilter]);
+    result.sort((a, b) => {
+      const da = new Date(a.created_at).getTime();
+      const db = new Date(b.created_at).getTime();
+      return sortAsc ? da - db : db - da;
+    });
+    return result;
+  }, [users, search, roleFilter, statusFilter, sortAsc]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   useEffect(() => { setPage(1); }, [search, roleFilter, statusFilter]);
 
-  // Inline role change directly from table dropdown
   const handleChangeRole = async (u: UserRow, newRole: AppRole) => {
     if (u.user_id === user?.id) { toast.error("Cannot change your own role"); return; }
     if (newRole === u.role) return;
@@ -143,6 +152,7 @@ export default function AdminUserManagement() {
       (await supabase.from("carts").select("id").eq("user_id", deleteDialog.user_id)).data?.map(c => c.id) || []
     );
     await supabase.from("carts").delete().eq("user_id", deleteDialog.user_id);
+    await supabase.from("notifications").delete().eq("user_id", deleteDialog.user_id);
     await supabase.from("user_roles").delete().eq("user_id", deleteDialog.user_id);
     const { error } = await supabase.from("profiles").delete().eq("user_id", deleteDialog.user_id);
     if (error) { toast.error("Failed to delete user"); return; }
@@ -218,7 +228,7 @@ export default function AdminUserManagement() {
       <div className="mb-4 flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, phone..." className="pl-10" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, phone, ID..." className="pl-10" />
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>
           <SelectTrigger className="w-[140px]">
@@ -240,6 +250,10 @@ export default function AdminUserManagement() {
             {STATUSES.map(s => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Button variant="outline" size="sm" onClick={() => setSortAsc(!sortAsc)} className="gap-1.5">
+          <ArrowUpDown className="h-3.5 w-3.5" />
+          {sortAsc ? "Oldest first" : "Newest first"}
+        </Button>
         <span className="text-sm text-muted-foreground">{filtered.length} user{filtered.length !== 1 ? "s" : ""}</span>
       </div>
 
@@ -248,13 +262,15 @@ export default function AdminUserManagement() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50">
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Name</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Email</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Phone</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Role</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Registered</th>
-              <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground text-xs">User ID</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Name</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Email</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Phone</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Provider</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Role</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Status</th>
+              <th className="px-3 py-3 text-left font-semibold text-foreground">Registered</th>
+              <th className="px-3 py-3 text-right font-semibold text-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -267,10 +283,18 @@ export default function AdminUserManagement() {
                   exit={{ opacity: 0 }}
                   className="border-b hover:bg-muted/30 transition-colors"
                 >
-                  <td className="px-4 py-3 font-medium text-foreground">{u.full_name || "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{u.email || "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{u.phone || "—"}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 text-muted-foreground font-mono text-xs max-w-[100px] truncate" title={u.user_id}>
+                    {u.user_id.slice(0, 8)}…
+                  </td>
+                  <td className="px-3 py-3 font-medium text-foreground">{u.full_name || "—"}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{u.email || "—"}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{u.phone || "—"}</td>
+                  <td className="px-3 py-3">
+                    <Badge variant="outline" className={u.auth_provider === "google" ? "bg-primary/5 text-primary border-primary/20" : "bg-muted text-muted-foreground border-border"}>
+                      {u.auth_provider === "google" ? "Google" : "Manual"}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-3">
                     {u.user_id === user?.id ? (
                       <Badge variant="outline" className={roleBadgeColor[u.role] || ""}>
                         {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
@@ -293,13 +317,13 @@ export default function AdminUserManagement() {
                       </Select>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[u.status] || "bg-muted text-muted-foreground"}`}>
                       {u.status.charAt(0).toUpperCase() + u.status.slice(1)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">{new Date(u.created_at).toLocaleDateString()}</td>
+                  <td className="px-3 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(u)} title="Edit">
                         <Edit2 className="h-4 w-4" />
@@ -330,7 +354,7 @@ export default function AdminUserManagement() {
               ))}
             </AnimatePresence>
             {paginated.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No users found</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No users found</td></tr>
             )}
           </tbody>
         </table>

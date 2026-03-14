@@ -189,6 +189,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          auth_provider: string
           avatar_url: string | null
           blacklist_reason: string | null
           created_at: string
@@ -201,6 +202,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          auth_provider?: string
           avatar_url?: string | null
           blacklist_reason?: string | null
           created_at?: string
@@ -213,6 +215,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          auth_provider?: string
           avatar_url?: string | null
           blacklist_reason?: string | null
           created_at?: string

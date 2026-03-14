@@ -38,15 +38,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setRole((data?.role as AppRole) ?? null);
   };
 
+  const checkBlacklisted = async (userId: string): Promise<boolean> => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("status")
+      .eq("user_id", userId)
+      .single();
+    if (data?.status === "blacklisted") {
+      await supabase.auth.signOut();
+      return true;
+    }
+    return false;
+  };
+
   useEffect(() => {
-    // Set up auth listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          // Use setTimeout to avoid Supabase client deadlock
-          setTimeout(() => fetchRole(session.user.id), 0);
+          setTimeout(async () => {
+            const blocked = await checkBlacklisted(session.user.id);
+            if (!blocked) {
+              fetchRole(session.user.id);
+            } else {
+              setUser(null);
+              setSession(null);
+              setRole(null);
+            }
+          }, 0);
         } else {
           setRole(null);
         }
@@ -54,12 +74,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     );
 
-    // THEN check existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchRole(session.user.id);
+        checkBlacklisted(session.user.id).then(blocked => {
+          if (!blocked) {
+            fetchRole(session.user.id);
+          } else {
+            setUser(null);
+            setSession(null);
+            setRole(null);
+          }
+        });
       }
       setLoading(false);
     });
@@ -80,8 +107,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error };
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error };
+    // Check blacklist after successful auth
+    if (data.user) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("status")
+        .eq("user_id", data.user.id)
+        .single();
+      if (profile?.status === "blacklisted") {
+        await supabase.auth.signOut();
+        return { error: { message: "Your account has been blacklisted. Please contact support." } };
+      }
+    }
+    return { error: null };
   };
 
   const signOut = async () => {
