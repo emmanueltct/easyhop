@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,14 +10,13 @@ import AdminUserManagement from "@/components/admin/AdminUserManagement";
 import AdminCartManagement from "@/components/admin/AdminCartManagement";
 import AdminActivityLogs from "@/components/admin/AdminActivityLogs";
 import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
-import type { Database } from "@/integrations/supabase/types";
 
 type Tab = "users" | "carts" | "orders" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("users");
-  const [stats, setStats] = useState({ users: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0 });
+  const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0 });
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -30,6 +29,7 @@ const AdminDashboard = () => {
       ]);
       setStats({
         users: profiles?.length || 0,
+        active: profiles?.filter((p: any) => p.status === "active").length || 0,
         carts: carts?.length || 0,
         sellers: roles?.filter((r: any) => r.role === "seller").length || 0,
         admins: roles?.filter((r: any) => r.role === "admin").length || 0,
@@ -43,9 +43,9 @@ const AdminDashboard = () => {
 
   const statCards = [
     { label: "Total Users", value: stats.users, icon: Users, color: "text-primary" },
+    { label: "Active Users", value: stats.active, icon: UserCheck, color: "text-primary" },
     { label: "Active Carts", value: stats.carts, icon: ShoppingCart, color: "text-accent-foreground" },
     { label: "Orders", value: stats.orders, icon: Package, color: "text-primary" },
-    { label: "Sellers", value: stats.sellers, icon: Store, color: "text-secondary-foreground" },
     { label: "Blacklisted", value: stats.blacklisted, icon: BarChart3, color: "text-destructive" },
     { label: "Log Entries", value: stats.logs, icon: ClipboardList, color: "text-muted-foreground" },
   ];
