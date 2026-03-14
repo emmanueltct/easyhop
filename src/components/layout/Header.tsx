@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
+import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
 
 const Header = () => {
@@ -13,6 +15,17 @@ const Header = () => {
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
   const { itemCount, setIsOpen } = useCart();
+  const [profileName, setProfileName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      supabase.from("profiles").select("full_name").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+        setProfileName(data?.full_name || user.user_metadata?.full_name || user.email?.split("@")[0] || null);
+      });
+    } else {
+      setProfileName(null);
+    }
+  }, [user]);
 
   const navLinks = [
     { to: "/", label: "Home" },
