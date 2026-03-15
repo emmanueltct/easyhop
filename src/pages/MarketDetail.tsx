@@ -1,4 +1,5 @@
-import { useParams, useState } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { useState } from "react";
 import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
@@ -7,7 +8,6 @@ import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 import { MapPin, Store, Package } from "lucide-react";
-import { useState as useS } from "react";
 
 const MarketDetail = () => {
   const { id } = useParams();
