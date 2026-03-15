@@ -2,23 +2,21 @@ import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
-import { products, categories, markets } from "@/lib/mock-data";
+import { useProducts, useCategories } from "@/hooks/useProducts";
+import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
 const Products = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedMarket, setSelectedMarket] = useState("all");
+  const { products, loading: productsLoading } = useProducts(selectedMarket !== "all" ? selectedMarket : undefined);
+  const { categories } = useCategories();
+  const { markets } = useMarkets();
 
-  let filtered = selectedCategory === "all"
+  const filtered = selectedCategory === "all"
     ? products
-    : products.filter((p) => p.category === selectedCategory);
-
-  if (selectedMarket !== "all") {
-    filtered = filtered.filter((p) =>
-      p.marketPrices.some((mp) => mp.marketId === selectedMarket)
-    );
-  }
+    : products.filter((p) => p.categoryId === selectedCategory);
 
   return (
     <div className="min-h-screen bg-background">
@@ -86,18 +84,22 @@ const Products = () => {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((product, i) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              marketId={selectedMarket !== "all" ? selectedMarket : undefined}
-              index={i}
-            />
-          ))}
-        </div>
+        {productsLoading ? (
+          <div className="py-16 text-center text-muted-foreground">Loading products...</div>
+        ) : (
+          <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {filtered.map((product, i) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                marketId={selectedMarket !== "all" ? selectedMarket : undefined}
+                index={i}
+              />
+            ))}
+          </div>
+        )}
 
-        {filtered.length === 0 && (
+        {!productsLoading && filtered.length === 0 && (
           <div className="py-16 text-center text-muted-foreground">
             No products found matching your filters.
           </div>

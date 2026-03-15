@@ -1,35 +1,40 @@
 import { motion } from "framer-motion";
-import { categories } from "@/lib/mock-data";
+import { useCategories } from "@/hooks/useProducts";
 
-const CategoriesSection = () => (
-  <section className="container py-12">
-    <motion.h2
-      className="mb-8 text-2xl font-bold text-foreground md:text-3xl"
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-    >
-      Shop by Category
-    </motion.h2>
+const CategoriesSection = () => {
+  const { categories, loading } = useCategories();
 
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-      {categories.map((cat, i) => (
-        <motion.button
-          key={cat.id}
-          className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 transition-all hover:shadow-card-hover hover:border-primary/30"
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.3, delay: i * 0.05 }}
-          whileHover={{ y: -4 }}
-        >
-          <span className="text-3xl">{cat.icon}</span>
-          <span className="text-xs font-semibold text-card-foreground">{cat.name}</span>
-          <span className="text-[10px] text-muted-foreground">{cat.count} items</span>
-        </motion.button>
-      ))}
-    </div>
-  </section>
-);
+  if (loading) return null;
+
+  return (
+    <section className="container py-12">
+      <motion.h2
+        className="mb-8 text-2xl font-bold text-foreground md:text-3xl"
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+      >
+        Shop by Category
+      </motion.h2>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        {categories.map((cat, i) => (
+          <motion.button
+            key={cat.id}
+            className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 transition-all hover:shadow-card-hover hover:border-primary/30"
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.3, delay: i * 0.05 }}
+            whileHover={{ y: -4 }}
+          >
+            <span className="text-3xl">{cat.icon}</span>
+            <span className="text-xs font-semibold text-card-foreground">{cat.name}</span>
+          </motion.button>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 export default CategoriesSection;
