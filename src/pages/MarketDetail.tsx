@@ -15,7 +15,7 @@ const MarketDetail = () => {
   const market = markets.find((m) => m.id === id);
   const { products, loading: productsLoading } = useProducts(id);
   const { categories } = useCategories();
-  const [selectedCategory, setSelectedCategory] = useS("all");
+  const [selectedCategory, setSelectedCategory] = useState("all");
 
   if (marketsLoading) {
     return (
