@@ -1,37 +1,30 @@
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart } from "lucide-react";
+import { Star, Heart, ShoppingCart, Banknote } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
-import type { Product } from "@/lib/mock-data";
+import type { DbProduct } from "@/hooks/useProducts";
 
 interface ProductCardProps {
-  product: Product;
+  product: DbProduct;
   marketId?: string;
   index: number;
 }
-
-const productEmojis: Record<string, string> = {
-  "Fresh Tomatoes": "🍅",
-  "Sweet Bananas": "🍌",
-  "Ripe Avocados": "🥑",
-  "Farm Eggs": "🥚",
-  "Irish Potatoes": "🥔",
-  "Red Onions": "🧅",
-};
 
 const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { addToCart } = useCart();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
-  const lowestVariation = pricing
-    ? pricing.variations.reduce((min, v) => v.price < min.price ? v : min, pricing.variations[0])
+  const activeVariations = pricing?.variations || [];
+  const lowestVariation = activeVariations.length > 0
+    ? activeVariations.reduce((min, v) => v.price < min.price ? v : min, activeVariations[0])
     : null;
   const lowestPrice = lowestVariation?.price || 0;
+  const isAvailable = pricing?.status === "active";
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!lowestVariation || !pricing) return;
+    if (!lowestVariation || !pricing || !selectedMarket) return;
     addToCart({
       productId: product.id,
       productName: product.name,
@@ -52,14 +45,21 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     >
       <div className="group overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover">
         <Link to={`/products/${product.id}`} className="relative block h-44 overflow-hidden bg-muted">
-          <div className="flex h-full items-center justify-center text-7xl">
-            {productEmojis[product.name] || "🛒"}
-          </div>
-          {!product.inStock && (
+          {product.image_url ? (
+            <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full items-center justify-center text-7xl">🛒</div>
+          )}
+          {pricing && !isAvailable && (
             <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
               <span className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
-                Out of Stock
+                {pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
               </span>
+            </div>
+          )}
+          {product.allowAmountRequest && (
+            <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+              <Banknote className="h-3 w-3" /> By Amount
             </div>
           )}
           <button className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:text-destructive">
@@ -73,26 +73,30 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <span className="text-xs font-medium text-primary">{product.category}</span>
               <h3 className="mt-0.5 font-bold text-card-foreground">{product.name}</h3>
             </div>
-            <div className="flex items-center gap-1 text-xs text-market-amber">
-              <Star className="h-3.5 w-3.5 fill-current" />
-              <span className="font-semibold">{product.rating}</span>
-            </div>
           </div>
 
-          <p className="mt-1 text-xs text-muted-foreground">{product.seller}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{pricing?.sellerName || ""}</p>
 
           <div className="mt-3 flex items-center justify-between">
             <div>
-              <span className="text-lg font-extrabold text-foreground">{lowestPrice.toLocaleString()} RWF</span>
-              {pricing && pricing.variations.length > 1 && (
-                <span className="ml-1 text-xs text-muted-foreground">
-                  / {pricing.variations[0].quantity} {pricing.variations[0].unit}
-                </span>
+              {lowestPrice > 0 ? (
+                <>
+                  <span className="text-lg font-extrabold text-foreground">{lowestPrice.toLocaleString()} RWF</span>
+                  {activeVariations.length > 0 && (
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      / {activeVariations[0].quantity} {activeVariations[0].unit}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-sm text-muted-foreground">No pricing</span>
               )}
             </div>
-            <Button size="sm" className="rounded-xl h-9 w-9 p-0" onClick={handleAddToCart}>
-              <ShoppingCart className="h-4 w-4" />
-            </Button>
+            {isAvailable && lowestVariation && (
+              <Button size="sm" className="rounded-xl h-9 w-9 p-0" onClick={handleAddToCart}>
+                <ShoppingCart className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
       </div>

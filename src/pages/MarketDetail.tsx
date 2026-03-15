@@ -1,26 +1,30 @@
 import { useParams } from "react-router-dom";
+import { useState } from "react";
 import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
-import { markets, products, categories } from "@/lib/mock-data";
+import { useProducts, useCategories } from "@/hooks/useProducts";
+import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 import { MapPin, Store, Package } from "lucide-react";
-import { useState } from "react";
-import marketKigali from "@/assets/market-kigali.jpg";
-import marketKimironko from "@/assets/market-kimironko.jpg";
-import marketNyamata from "@/assets/market-nyamata.jpg";
-
-const marketImages: Record<string, string> = {
-  "kigali-modern": marketKigali,
-  kimironko: marketKimironko,
-  nyamata: marketNyamata,
-};
 
 const MarketDetail = () => {
   const { id } = useParams();
+  const { markets, loading: marketsLoading } = useMarkets();
   const market = markets.find((m) => m.id === id);
+  const { products, loading: productsLoading } = useProducts(id);
+  const { categories } = useCategories();
   const [selectedCategory, setSelectedCategory] = useState("all");
+
+  if (marketsLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container py-20 text-center text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
 
   if (!market) {
     return (
@@ -33,14 +37,12 @@ const MarketDetail = () => {
     );
   }
 
-  const marketProducts = products.filter((p) =>
-    p.marketPrices.some((mp) => mp.marketId === market.id)
-  );
+  const filtered = selectedCategory === "all"
+    ? products
+    : products.filter((p) => p.categoryId === selectedCategory);
 
-  const filtered =
-    selectedCategory === "all"
-      ? marketProducts
-      : marketProducts.filter((p) => p.category === selectedCategory);
+  // Get unique sellers count
+  const sellerIds = new Set(products.flatMap(p => p.marketPrices.map(mp => mp.sellerId)));
 
   return (
     <div className="min-h-screen bg-background">
@@ -48,11 +50,11 @@ const MarketDetail = () => {
       <main>
         {/* Hero */}
         <div className="relative h-64 md:h-80 overflow-hidden">
-          <img
-            src={marketImages[market.id]}
-            alt={market.name}
-            className="h-full w-full object-cover"
-          />
+          {market.image_url ? (
+            <img src={market.image_url} alt={market.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-muted text-8xl">🏪</div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-foreground/80 to-foreground/20" />
           <div className="absolute bottom-0 left-0 right-0 container pb-6">
             <motion.h1
@@ -65,14 +67,16 @@ const MarketDetail = () => {
             <p className="mt-2 text-primary-foreground/80">{market.description}</p>
             <div className="mt-3 flex gap-4 text-sm text-primary-foreground/70">
               <span className="flex items-center gap-1">
-                <Package className="h-4 w-4" /> {market.productCount} Products
+                <Package className="h-4 w-4" /> {products.length} Products
               </span>
               <span className="flex items-center gap-1">
-                <Store className="h-4 w-4" /> {market.sellerCount} Sellers
+                <Store className="h-4 w-4" /> {sellerIds.size} Sellers
               </span>
-              <span className="flex items-center gap-1">
-                <MapPin className="h-4 w-4" /> {market.lat.toFixed(2)}, {market.lng.toFixed(2)}
-              </span>
+              {market.address && (
+                <span className="flex items-center gap-1">
+                  <MapPin className="h-4 w-4" /> {market.nearest_street || market.address}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -91,7 +95,7 @@ const MarketDetail = () => {
               All Products
             </button>
             {categories
-              .filter((c) => marketProducts.some((p) => p.category === c.id))
+              .filter((c) => products.some((p) => p.categoryId === c.id))
               .map((cat) => (
                 <button
                   key={cat.id}
@@ -108,13 +112,17 @@ const MarketDetail = () => {
           </div>
 
           {/* Products grid */}
-          <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {filtered.map((product, i) => (
-              <ProductCard key={product.id} product={product} marketId={market.id} index={i} />
-            ))}
-          </div>
+          {productsLoading ? (
+            <div className="py-16 text-center text-muted-foreground">Loading products...</div>
+          ) : (
+            <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {filtered.map((product, i) => (
+                <ProductCard key={product.id} product={product} marketId={market.id} index={i} />
+              ))}
+            </div>
+          )}
 
-          {filtered.length === 0 && (
+          {!productsLoading && filtered.length === 0 && (
             <div className="py-16 text-center text-muted-foreground">
               No products found in this category.
             </div>

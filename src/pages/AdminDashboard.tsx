@@ -10,22 +10,26 @@ import AdminUserManagement from "@/components/admin/AdminUserManagement";
 import AdminCartManagement from "@/components/admin/AdminCartManagement";
 import AdminActivityLogs from "@/components/admin/AdminActivityLogs";
 import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
+import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
+import AdminProductManagement from "@/components/admin/AdminProductManagement";
 
-type Tab = "users" | "carts" | "orders" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("users");
-  const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0 });
+  const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
 
   useEffect(() => {
     const fetchStats = async () => {
-      const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }, { data: orders }] = await Promise.all([
+      const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }, { data: orders }, { data: mkts }, { data: prods }] = await Promise.all([
         supabase.from("profiles").select("status"),
         supabase.from("user_roles").select("role"),
         supabase.from("carts").select("id"),
         supabase.from("admin_activity_logs").select("id"),
         supabase.from("orders").select("id"),
+        supabase.from("markets").select("id"),
+        supabase.from("products").select("id"),
       ]);
       setStats({
         users: profiles?.length || 0,
@@ -36,6 +40,8 @@ const AdminDashboard = () => {
         blacklisted: profiles?.filter((p: any) => p.status === "blacklisted").length || 0,
         logs: logs?.length || 0,
         orders: orders?.length || 0,
+        markets: mkts?.length || 0,
+        products: prods?.length || 0,
       });
     };
     fetchStats();
@@ -44,16 +50,18 @@ const AdminDashboard = () => {
   const statCards = [
     { label: "Total Users", value: stats.users, icon: Users, color: "text-primary" },
     { label: "Active Users", value: stats.active, icon: UserCheck, color: "text-primary" },
-    { label: "Active Carts", value: stats.carts, icon: ShoppingCart, color: "text-accent-foreground" },
-    { label: "Orders", value: stats.orders, icon: Package, color: "text-primary" },
+    { label: "Markets", value: stats.markets, icon: Store, color: "text-accent-foreground" },
+    { label: "Products", value: stats.products, icon: Package, color: "text-primary" },
+    { label: "Orders", value: stats.orders, icon: ShoppingCart, color: "text-primary" },
     { label: "Blacklisted", value: stats.blacklisted, icon: BarChart3, color: "text-destructive" },
-    { label: "Log Entries", value: stats.logs, icon: ClipboardList, color: "text-muted-foreground" },
   ];
 
   const tabs: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: "users", label: "Users", icon: Users },
+    { key: "markets", label: "Markets", icon: Store },
+    { key: "products", label: "Products", icon: Package },
     { key: "carts", label: "Carts", icon: ShoppingCart },
-    { key: "orders", label: "Orders", icon: Package },
+    { key: "orders", label: "Orders", icon: ClipboardList },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
@@ -67,7 +75,7 @@ const AdminDashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Manage users, carts, orders, and monitor activity</p>
+            <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
           </div>
         </div>
 
@@ -92,6 +100,8 @@ const AdminDashboard = () => {
         </div>
 
         {tab === "users" && <AdminUserManagement />}
+        {tab === "markets" && <AdminMarketManagement />}
+        {tab === "products" && <AdminProductManagement />}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
         {tab === "logs" && <AdminActivityLogs />}
