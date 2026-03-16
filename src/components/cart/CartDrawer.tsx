@@ -107,8 +107,8 @@ const CartDrawer = () => {
               <ShoppingBag className="h-5 w-5 text-primary" />
               Your Cart ({itemCount})
             </SheetTitle>
-            {market && (
-              <p className="text-xs text-muted-foreground">Shopping from {market.name}</p>
+            {marketName && (
+              <p className="text-xs text-muted-foreground">Shopping from {marketName}</p>
             )}
           </SheetHeader>
 
