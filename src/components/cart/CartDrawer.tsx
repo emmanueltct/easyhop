@@ -73,10 +73,12 @@ const CartDrawer = () => {
         user_id: user.id,
         market_id: cart.market_id,
         status: "payment_confirmed",
-        total,
+        total: grandTotal,
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
+        platform_fee: serviceFee,
+        transport_fee: estimatedTransport,
       });
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
