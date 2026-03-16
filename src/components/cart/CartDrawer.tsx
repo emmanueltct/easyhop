@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { markets } from "@/lib/mock-data";
 import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -16,7 +15,27 @@ import { toast } from "sonner";
 const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
-  const market = cart ? markets.find(m => m.id === cart.market_id) : null;
+
+  const [fees, setFees] = useState({ client_fee_percent: 0, transport_fee_per_km: 0 });
+  const [marketName, setMarketName] = useState("");
+
+  useEffect(() => {
+    supabase.from("platform_fees").select("client_fee_percent, transport_fee_per_km").limit(1).single().then(({ data }) => {
+      if (data) setFees({ client_fee_percent: Number(data.client_fee_percent), transport_fee_per_km: data.transport_fee_per_km });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (cart?.market_id) {
+      supabase.from("markets").select("name").eq("id", cart.market_id).maybeSingle().then(({ data }) => {
+        setMarketName(data?.name || cart.market_id);
+      });
+    }
+  }, [cart?.market_id]);
+
+  const serviceFee = Math.round(total * fees.client_fee_percent / 100);
+  const estimatedTransport = fees.transport_fee_per_km * 5; // estimate 5km
+  const grandTotal = total + serviceFee + estimatedTransport;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
