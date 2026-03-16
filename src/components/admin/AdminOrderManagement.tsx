@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck } from "lucide-react";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,10 @@ interface OrderRow {
   payment_tx_id: string | null;
   payment_amount: number | null;
   assigned_agent_id: string | null;
+  driver_id: string | null;
+  transport_fee: number;
+  agent_commission: number;
+  platform_fee: number;
   cart_snapshot: any[];
   created_at: string;
   updated_at: string;
@@ -58,7 +62,7 @@ const statusLabels: Record<string, string> = {
 export default function AdminOrderManagement() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<OrderRow[]>([]);
-  const [agents, setAgents] = useState<{ user_id: string; full_name: string }[]>([]);
+  const [agents, setAgents] = useState<{ user_id: string; full_name: string; has_active_order: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -68,14 +72,29 @@ export default function AdminOrderManagement() {
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data: ordersData } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
-    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email");
-    const { data: roles } = await supabase.from("user_roles").select("user_id, role");
+    const [{ data: ordersData }, { data: profiles }, { data: roles }] = await Promise.all([
+      supabase.from("orders").select("*").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("user_id, full_name, email"),
+      supabase.from("user_roles").select("user_id, role"),
+    ]);
 
     if (!ordersData) { setLoading(false); return; }
 
     const agentUserIds = roles?.filter((r: any) => r.role === "agent").map((r: any) => r.user_id) || [];
-    const agentProfiles = profiles?.filter((p: any) => agentUserIds.includes(p.user_id)).map(p => ({ user_id: p.user_id, full_name: p.full_name || "Agent" })) || [];
+    
+    // Check which agents have active orders (not in_delivery, delivered, or cancelled)
+    const activeStatuses = ["assigned_to_agent", "shopping", "packed"];
+    const agentProfiles = agentUserIds.map(uid => {
+      const profile = profiles?.find((p: any) => p.user_id === uid);
+      const hasActive = ordersData.some((o: any) => 
+        o.assigned_agent_id === uid && activeStatuses.includes(o.status)
+      );
+      return { 
+        user_id: uid, 
+        full_name: profile?.full_name || "Agent",
+        has_active_order: hasActive
+      };
+    });
     setAgents(agentProfiles);
 
     const enriched: OrderRow[] = ordersData.map((o: any) => {
@@ -107,12 +126,31 @@ export default function AdminOrderManagement() {
 
   const handleAssignAgent = async () => {
     if (!assignDialog || !selectedAgent) { toast.error("Please select an agent"); return; }
-    const { error } = await supabase.from("orders").update({ assigned_agent_id: selectedAgent, status: "assigned_to_agent" }).eq("id", assignDialog.id);
+    
+    const agent = agents.find(a => a.user_id === selectedAgent);
+    if (agent?.has_active_order) {
+      toast.error("This agent has an active order. They must complete or move it to delivery first.");
+      return;
+    }
+
+    // Calculate fees
+    const { data: fees } = await supabase.from("platform_fees").select("*").limit(1).single();
+    const agentCommission = fees ? Math.round(assignDialog.total * Number(fees.agent_commission_percent) / 100) : 0;
+    const platformFee = fees ? Math.round(assignDialog.total * Number(fees.client_fee_percent) / 100) : 0;
+
+    const { error } = await supabase.from("orders").update({ 
+      assigned_agent_id: selectedAgent, 
+      status: "assigned_to_agent",
+      agent_commission: agentCommission,
+      platform_fee: platformFee,
+    }).eq("id", assignDialog.id);
+
     if (error) { toast.error("Failed to assign agent"); return; }
+
     const agentProfile = agents.find(a => a.user_id === selectedAgent);
     await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent, agent_name: agentProfile?.full_name });
     await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}. We'll start shopping for your items soon!`);
-    await sendNotification(selectedAgent, "New Order Assignment", `You have been assigned a new order #${assignDialog.id.slice(0, 8)} from ${assignDialog.market_id}.`);
+    await sendNotification(selectedAgent, "New Order Assignment", `You have been assigned order #${assignDialog.id.slice(0, 8)}. Total: ${assignDialog.total.toLocaleString()} RWF. Commission: ${agentCommission.toLocaleString()} RWF.`);
     toast.success("Agent assigned");
     setAssignDialog(null);
     setSelectedAgent("");
@@ -164,9 +202,8 @@ export default function AdminOrderManagement() {
             <tr className="border-b bg-muted/50">
               <th className="px-4 py-3 text-left font-semibold text-foreground">Order ID</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Market</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
-              <th className="px-4 py-3 text-left font-semibold text-foreground">Payment</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Fees</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Agent</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
@@ -184,9 +221,13 @@ export default function AdminOrderManagement() {
                       <p className="text-xs text-muted-foreground">{o.user_email}</p>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{o.market_id}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total.toLocaleString()} RWF</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">{o.payment_tx_id || "—"}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    {o.platform_fee > 0 && <div>Platform: {o.platform_fee.toLocaleString()}</div>}
+                    {o.agent_commission > 0 && <div>Agent: {o.agent_commission.toLocaleString()}</div>}
+                    {o.transport_fee > 0 && <div>Transport: {o.transport_fee.toLocaleString()}</div>}
+                    {o.platform_fee === 0 && o.agent_commission === 0 && o.transport_fee === 0 && "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
                       {statusLabels[o.status] || o.status}
@@ -210,7 +251,7 @@ export default function AdminOrderManagement() {
               ))}
             </AnimatePresence>
             {paginated.length === 0 && (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No orders found</td></tr>
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">No orders found</td></tr>
             )}
           </tbody>
         </table>
@@ -242,8 +283,10 @@ export default function AdminOrderManagement() {
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{detailOrder.platform_fee.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{detailOrder.agent_commission.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
-                <div><span className="text-muted-foreground">Paid:</span> <span className="text-foreground ml-1">{detailOrder.payment_amount?.toLocaleString() || "—"} RWF</span></div>
                 <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 <div><span className="text-muted-foreground">Date:</span> <span className="text-foreground ml-1">{new Date(detailOrder.created_at).toLocaleString()}</span></div>
               </div>
@@ -292,20 +335,28 @@ export default function AdminOrderManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Assign Agent</DialogTitle>
-            <DialogDescription>Select a market agent for order #{assignDialog?.id.slice(0, 8)}</DialogDescription>
+            <DialogDescription>Select a market agent for order #{assignDialog?.id.slice(0, 8)}. Agents with active orders are disabled.</DialogDescription>
           </DialogHeader>
           <Select value={selectedAgent} onValueChange={setSelectedAgent}>
             <SelectTrigger><SelectValue placeholder="Select agent..." /></SelectTrigger>
             <SelectContent>
               {agents.map(a => (
-                <SelectItem key={a.user_id} value={a.user_id}>{a.full_name}</SelectItem>
+                <SelectItem key={a.user_id} value={a.user_id} disabled={a.has_active_order}>
+                  {a.full_name} {a.has_active_order ? "(busy)" : ""}
+                </SelectItem>
               ))}
               {agents.length === 0 && <SelectItem value="" disabled>No agents available</SelectItem>}
             </SelectContent>
           </Select>
+          {selectedAgent && agents.find(a => a.user_id === selectedAgent)?.has_active_order && (
+            <div className="flex items-center gap-2 text-sm text-amber-600">
+              <AlertTriangle className="h-4 w-4" />
+              This agent has an active order and cannot be assigned a new one.
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssignDialog(null)}>Cancel</Button>
-            <Button onClick={handleAssignAgent} disabled={!selectedAgent}>
+            <Button onClick={handleAssignAgent} disabled={!selectedAgent || agents.find(a => a.user_id === selectedAgent)?.has_active_order}>
               <UserCheck className="mr-2 h-4 w-4" /> Assign
             </Button>
           </DialogFooter>
