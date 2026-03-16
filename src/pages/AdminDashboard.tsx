@@ -12,8 +12,9 @@ import AdminActivityLogs from "@/components/admin/AdminActivityLogs";
 import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
 import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
+import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
