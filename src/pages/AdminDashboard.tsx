@@ -106,6 +106,7 @@ const AdminDashboard = () => {
         {tab === "products" && <AdminProductManagement />}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
+        {tab === "fees" && <AdminFeeConfiguration />}
         {tab === "logs" && <AdminActivityLogs />}
       </main>
       <Footer />
