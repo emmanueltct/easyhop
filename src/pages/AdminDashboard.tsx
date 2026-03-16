@@ -12,8 +12,9 @@ import AdminActivityLogs from "@/components/admin/AdminActivityLogs";
 import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
 import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
+import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -62,6 +63,7 @@ const AdminDashboard = () => {
     { key: "products", label: "Products", icon: Package },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
+    { key: "fees", label: "Fees", icon: BarChart3 },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
@@ -104,6 +106,7 @@ const AdminDashboard = () => {
         {tab === "products" && <AdminProductManagement />}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
+        {tab === "fees" && <AdminFeeConfiguration />}
         {tab === "logs" && <AdminActivityLogs />}
       </main>
       <Footer />

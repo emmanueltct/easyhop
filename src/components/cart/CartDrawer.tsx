@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { markets } from "@/lib/mock-data";
 import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -16,7 +15,27 @@ import { toast } from "sonner";
 const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
-  const market = cart ? markets.find(m => m.id === cart.market_id) : null;
+
+  const [fees, setFees] = useState({ client_fee_percent: 0, transport_fee_per_km: 0 });
+  const [marketName, setMarketName] = useState("");
+
+  useEffect(() => {
+    supabase.from("platform_fees").select("client_fee_percent, transport_fee_per_km").limit(1).single().then(({ data }) => {
+      if (data) setFees({ client_fee_percent: Number(data.client_fee_percent), transport_fee_per_km: data.transport_fee_per_km });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (cart?.market_id) {
+      supabase.from("markets").select("name").eq("id", cart.market_id).maybeSingle().then(({ data }) => {
+        setMarketName(data?.name || cart.market_id);
+      });
+    }
+  }, [cart?.market_id]);
+
+  const serviceFee = Math.round(total * fees.client_fee_percent / 100);
+  const estimatedTransport = fees.transport_fee_per_km * 5; // estimate 5km
+  const grandTotal = total + serviceFee + estimatedTransport;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
@@ -54,10 +73,12 @@ const CartDrawer = () => {
         user_id: user.id,
         market_id: cart.market_id,
         status: "payment_confirmed",
-        total,
+        total: grandTotal,
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
+        platform_fee: serviceFee,
+        transport_fee: estimatedTransport,
       });
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
@@ -66,7 +87,7 @@ const CartDrawer = () => {
       await supabase.from("notifications").insert({
         user_id: user.id,
         title: "Order Placed",
-        message: `Your order of ${total.toLocaleString()} RWF from ${market?.name || cart.market_id} has been placed successfully. Transaction ID: ${paymentTxId.trim()}`,
+        message: `Your order of ${grandTotal.toLocaleString()} RWF from ${marketName || cart.market_id} has been placed successfully. Transaction ID: ${paymentTxId.trim()}`,
       });
 
       // Clear the cart
@@ -88,8 +109,8 @@ const CartDrawer = () => {
               <ShoppingBag className="h-5 w-5 text-primary" />
               Your Cart ({itemCount})
             </SheetTitle>
-            {market && (
-              <p className="text-xs text-muted-foreground">Shopping from {market.name}</p>
+            {marketName && (
+              <p className="text-xs text-muted-foreground">Shopping from {marketName}</p>
             )}
           </SheetHeader>
 
@@ -149,9 +170,25 @@ const CartDrawer = () => {
               </div>
 
               <div className="border-t pt-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <span>Subtotal</span>
+                  <span>{total.toLocaleString()} RWF</span>
+                </div>
+                {serviceFee > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Service Fee ({fees.client_fee_percent}%)</span>
+                    <span>{serviceFee.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                {estimatedTransport > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Transport (est. 5km)</span>
+                    <span>{estimatedTransport.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t pt-2">
                   <span className="text-lg font-bold text-foreground">Total</span>
-                  <span className="text-xl font-extrabold text-primary">{total.toLocaleString()} RWF</span>
+                  <span className="text-xl font-extrabold text-primary">{grandTotal.toLocaleString()} RWF</span>
                 </div>
                 <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}>
                   <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
