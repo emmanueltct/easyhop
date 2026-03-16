@@ -85,7 +85,7 @@ const CartDrawer = () => {
       await supabase.from("notifications").insert({
         user_id: user.id,
         title: "Order Placed",
-        message: `Your order of ${total.toLocaleString()} RWF from ${market?.name || cart.market_id} has been placed successfully. Transaction ID: ${paymentTxId.trim()}`,
+        message: `Your order of ${grandTotal.toLocaleString()} RWF from ${marketName || cart.market_id} has been placed successfully. Transaction ID: ${paymentTxId.trim()}`,
       });
 
       // Clear the cart
