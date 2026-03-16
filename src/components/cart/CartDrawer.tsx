@@ -168,9 +168,25 @@ const CartDrawer = () => {
               </div>
 
               <div className="border-t pt-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <span>Subtotal</span>
+                  <span>{total.toLocaleString()} RWF</span>
+                </div>
+                {serviceFee > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Service Fee ({fees.client_fee_percent}%)</span>
+                    <span>{serviceFee.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                {estimatedTransport > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Transport (est. 5km)</span>
+                    <span>{estimatedTransport.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t pt-2">
                   <span className="text-lg font-bold text-foreground">Total</span>
-                  <span className="text-xl font-extrabold text-primary">{total.toLocaleString()} RWF</span>
+                  <span className="text-xl font-extrabold text-primary">{grandTotal.toLocaleString()} RWF</span>
                 </div>
                 <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}>
                   <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
