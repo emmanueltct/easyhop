@@ -139,6 +139,33 @@ export type Database = {
         }
         Relationships: []
       }
+      drivers: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          registered_by: string
+          vehicle_plate: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          phone: string
+          registered_by: string
+          vehicle_plate: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          registered_by?: string
+          vehicle_plate?: string
+        }
+        Relationships: []
+      }
       markets: {
         Row: {
           address: string | null
@@ -207,43 +234,93 @@ export type Database = {
       }
       orders: {
         Row: {
+          agent_commission: number
           assigned_agent_id: string | null
           cart_snapshot: Json
           created_at: string
+          driver_id: string | null
           id: string
           market_id: string
           payment_amount: number | null
           payment_tx_id: string | null
+          platform_fee: number
           status: string
           total: number
+          transport_fee: number
           updated_at: string
           user_id: string
         }
         Insert: {
+          agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           created_at?: string
+          driver_id?: string | null
           id?: string
           market_id: string
           payment_amount?: number | null
           payment_tx_id?: string | null
+          platform_fee?: number
           status?: string
           total?: number
+          transport_fee?: number
           updated_at?: string
           user_id: string
         }
         Update: {
+          agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           created_at?: string
+          driver_id?: string | null
           id?: string
           market_id?: string
           payment_amount?: number | null
           payment_tx_id?: string | null
+          platform_fee?: number
           status?: string
           total?: number
+          transport_fee?: number
           updated_at?: string
           user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_fees: {
+        Row: {
+          agent_commission_percent: number
+          client_fee_percent: number
+          created_at: string
+          id: string
+          seller_fee_percent: number
+          transport_fee_per_km: number
+          updated_at: string
+        }
+        Insert: {
+          agent_commission_percent?: number
+          client_fee_percent?: number
+          created_at?: string
+          id?: string
+          seller_fee_percent?: number
+          transport_fee_per_km?: number
+          updated_at?: string
+        }
+        Update: {
+          agent_commission_percent?: number
+          client_fee_percent?: number
+          created_at?: string
+          id?: string
+          seller_fee_percent?: number
+          transport_fee_per_km?: number
+          updated_at?: string
         }
         Relationships: []
       }
