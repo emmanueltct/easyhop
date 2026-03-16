@@ -63,6 +63,7 @@ const AdminDashboard = () => {
     { key: "products", label: "Products", icon: Package },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
+    { key: "fees", label: "Fees", icon: BarChart3 },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
