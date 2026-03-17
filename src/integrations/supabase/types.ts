@@ -142,26 +142,32 @@ export type Database = {
       drivers: {
         Row: {
           created_at: string
+          email: string | null
           id: string
           name: string
           phone: string
           registered_by: string
+          user_id: string | null
           vehicle_plate: string
         }
         Insert: {
           created_at?: string
+          email?: string | null
           id?: string
           name: string
           phone: string
           registered_by: string
+          user_id?: string | null
           vehicle_plate: string
         }
         Update: {
           created_at?: string
+          email?: string | null
           id?: string
           name?: string
           phone?: string
           registered_by?: string
+          user_id?: string | null
           vehicle_plate?: string
         }
         Relationships: []
@@ -238,6 +244,10 @@ export type Database = {
           assigned_agent_id: string | null
           cart_snapshot: Json
           created_at: string
+          delivery_address: string | null
+          delivery_distance_km: number | null
+          delivery_lat: number | null
+          delivery_lng: number | null
           driver_id: string | null
           id: string
           market_id: string
@@ -255,6 +265,10 @@ export type Database = {
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           created_at?: string
+          delivery_address?: string | null
+          delivery_distance_km?: number | null
+          delivery_lat?: number | null
+          delivery_lng?: number | null
           driver_id?: string | null
           id?: string
           market_id: string
@@ -272,6 +286,10 @@ export type Database = {
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           created_at?: string
+          delivery_address?: string | null
+          delivery_distance_km?: number | null
+          delivery_lat?: number | null
+          delivery_lng?: number | null
           driver_id?: string | null
           id?: string
           market_id?: string
