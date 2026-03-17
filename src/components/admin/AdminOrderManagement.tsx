@@ -56,6 +56,7 @@ const statusLabels: Record<string, string> = {
   packed: "Packed",
   in_delivery: "In Delivery",
   delivered: "Delivered",
+  buyer_confirmed: "Buyer Confirmed",
   cancelled: "Cancelled",
 };
 
