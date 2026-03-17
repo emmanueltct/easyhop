@@ -12,11 +12,12 @@ import {
 import { motion } from "framer-motion";
 
 const statusLabels: Record<string, string> = {
-  in_delivery: "In Delivery", delivered: "Delivered", cancelled: "Cancelled",
+  in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Buyer Confirmed", cancelled: "Cancelled",
 };
 const statusColors: Record<string, string> = {
   in_delivery: "bg-purple-100 text-purple-800",
   delivered: "bg-primary/20 text-primary",
+  buyer_confirmed: "bg-primary/30 text-primary",
   cancelled: "bg-destructive/10 text-destructive",
 };
 
@@ -33,15 +34,35 @@ const DriverDashboard = () => {
     if (!user) return;
     setLoading(true);
 
-    // Get all drivers registered by this user or where user_id matches (for users with driver role)
-    const { data: allDrivers } = await supabase.from("drivers").select("id");
-    const { data: allOrders } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
-    
-    // For a driver-role user, show orders assigned to any driver record they own
-    // For simplicity, show all orders that have a driver_id and status in_delivery or delivered
-    const driverOrders = (allOrders || []).filter((o: any) => o.driver_id && ["in_delivery", "delivered", "cancelled"].includes(o.status));
+    // Find driver record linked to this user
+    const { data: myDriver } = await supabase.from("drivers").select("id").eq("user_id", user.id);
+    const driverIds = (myDriver || []).map((d: any) => d.id);
 
-    const enriched = driverOrders.map((o: any) => ({
+    if (driverIds.length === 0) {
+      // Also check by email match
+      const { data: profile } = await supabase.from("profiles").select("email").eq("user_id", user.id).single();
+      if (profile?.email) {
+        const { data: byEmail } = await supabase.from("drivers").select("id").eq("email", profile.email);
+        if (byEmail?.length) {
+          // Link this driver to user
+          for (const d of byEmail) {
+            await supabase.from("drivers").update({ user_id: user.id }).eq("id", d.id);
+            driverIds.push(d.id);
+          }
+        }
+      }
+    }
+
+    if (driverIds.length === 0) {
+      setOrders([]);
+      setStats({ pending: 0, delivered: 0, totalCollected: 0, transportCommission: 0 });
+      setLoading(false);
+      return;
+    }
+
+    const { data: allOrders } = await supabase.from("orders").select("*").in("driver_id", driverIds).order("created_at", { ascending: false });
+
+    const enriched = (allOrders || []).map((o: any) => ({
       ...o,
       cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
     }));
@@ -49,9 +70,9 @@ const DriverDashboard = () => {
 
     setStats({
       pending: enriched.filter(o => o.status === "in_delivery").length,
-      delivered: enriched.filter(o => o.status === "delivered").length,
-      totalCollected: enriched.filter(o => o.status === "delivered").reduce((s: number, o: any) => s + (o.total || 0), 0),
-      transportCommission: enriched.filter(o => o.status === "delivered").reduce((s: number, o: any) => s + (o.transport_fee || 0), 0),
+      delivered: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).length,
+      totalCollected: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).reduce((s: number, o: any) => s + (o.total || 0), 0),
+      transportCommission: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).reduce((s: number, o: any) => s + (o.transport_fee || 0), 0),
     });
     setLoading(false);
   };
@@ -63,7 +84,7 @@ const DriverDashboard = () => {
     if (error) { toast.error("Failed to update"); return; }
     await supabase.from("notifications").insert({
       user_id: order.user_id, title: "Order Delivered",
-      message: `Your order #${order.id.slice(0, 8)} has been delivered. Thank you!`,
+      message: `Your order #${order.id.slice(0, 8)} has been delivered. Please confirm receipt.`,
     });
     toast.success("Order marked as delivered");
     fetchOrders();
@@ -125,8 +146,8 @@ const DriverDashboard = () => {
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Transport Fee</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Delivery</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
-                <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
                 <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
@@ -136,12 +157,14 @@ const DriverDashboard = () => {
                   <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.transport_fee || 0).toLocaleString()} RWF</td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs max-w-[150px] truncate" title={o.delivery_address || ""}>
+                    {o.delivery_address ? <><MapPin className="inline h-3 w-3 mr-1" />{o.delivery_address.slice(0, 40)}...</> : "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
                       {statusLabels[o.status] || o.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
@@ -157,7 +180,7 @@ const DriverDashboard = () => {
                 </tr>
               ))}
               {paginated.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet. Make sure your account email matches the driver record.</td></tr>
               )}
             </tbody>
           </table>
@@ -187,6 +210,16 @@ const DriverDashboard = () => {
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
               </div>
+              {detailOrder.delivery_address && (
+                <div className="flex items-start gap-2 rounded-lg border p-3">
+                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Deliver to</p>
+                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
+                    {detailOrder.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{detailOrder.delivery_distance_km}km distance</p>}
+                  </div>
+                </div>
+              )}
               <h4 className="font-semibold text-foreground">Items</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
                 {detailOrder.cart_snapshot.map((item: any, i: number) => (
