@@ -56,6 +56,7 @@ const statusLabels: Record<string, string> = {
   packed: "Packed",
   in_delivery: "In Delivery",
   delivered: "Delivered",
+  buyer_confirmed: "Buyer Confirmed",
   cancelled: "Cancelled",
 };
 
@@ -290,6 +291,17 @@ export default function AdminOrderManagement() {
                 <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 <div><span className="text-muted-foreground">Date:</span> <span className="text-foreground ml-1">{new Date(detailOrder.created_at).toLocaleString()}</span></div>
               </div>
+
+              {(detailOrder as any).delivery_address && (
+                <div className="flex items-start gap-2 rounded-lg border p-3">
+                  <span className="text-primary font-bold">📍</span>
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
+                    <p className="text-sm text-foreground">{(detailOrder as any).delivery_address}</p>
+                    {(detailOrder as any).delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{(detailOrder as any).delivery_distance_km}km from market</p>}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <h4 className="font-semibold text-foreground mb-2">Products</h4>

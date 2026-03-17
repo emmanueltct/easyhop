@@ -4,9 +4,11 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -17,7 +19,7 @@ import { motion } from "framer-motion";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
-  in_delivery: "In Delivery", delivered: "Delivered", cancelled: "Cancelled",
+  in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Confirmed", cancelled: "Cancelled",
 };
 const statusColors: Record<string, string> = {
   assigned_to_agent: "bg-blue-100 text-blue-800",
@@ -25,10 +27,11 @@ const statusColors: Record<string, string> = {
   packed: "bg-accent/10 text-accent-foreground",
   in_delivery: "bg-purple-100 text-purple-800",
   delivered: "bg-primary/20 text-primary",
+  buyer_confirmed: "bg-primary/30 text-primary",
   cancelled: "bg-destructive/10 text-destructive",
 };
 
-// Agent can only move through: assigned_to_agent -> shopping -> packed
+// Agent workflow: assigned -> shopping -> packed, then agent assigns driver -> in_delivery
 const agentNextStatus: Record<string, string> = {
   assigned_to_agent: "shopping",
   shopping: "packed",
@@ -44,18 +47,28 @@ const AgentDashboard = () => {
 
   const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0 });
 
+  // Driver assignment
+  const [driverDialog, setDriverDialog] = useState<any>(null);
+  const [driverForm, setDriverForm] = useState({ name: "", phone: "", email: "", plate: "", driver_id: "" });
+  const [existingDrivers, setExistingDrivers] = useState<any[]>([]);
+  const [useExisting, setUseExisting] = useState(false);
+
   const fetchOrders = async () => {
     if (!user) return;
     setLoading(true);
-    const { data } = await supabase.from("orders").select("*").eq("assigned_agent_id", user.id).order("created_at", { ascending: false });
+    const [{ data }, { data: driversData }] = await Promise.all([
+      supabase.from("orders").select("*").eq("assigned_agent_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("drivers").select("*"),
+    ]);
     const enriched = (data || []).map((o: any) => ({ ...o, cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [] }));
     setOrders(enriched);
+    setExistingDrivers(driversData || []);
 
     const today = new Date().toISOString().split("T")[0];
     const todayDelivered = enriched.filter(o => o.status === "delivered" && o.updated_at?.startsWith(today));
     setStats({
       assigned: enriched.filter(o => ["assigned_to_agent", "shopping", "packed"].includes(o.status)).length,
-      completed: enriched.filter(o => o.status === "delivered").length,
+      completed: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).length,
       todayMoney: todayDelivered.reduce((s: number, o: any) => s + (o.total || 0), 0),
       todayCommission: todayDelivered.reduce((s: number, o: any) => s + (o.agent_commission || 0), 0),
     });
@@ -81,8 +94,45 @@ const AgentDashboard = () => {
     if (detailOrder?.id === order.id) setDetailOrder(null);
   };
 
+  const handleAssignDriver = async () => {
+    if (!driverDialog || !user) return;
+    let driverId = "";
+
+    if (useExisting && driverForm.driver_id) {
+      driverId = driverForm.driver_id;
+    } else if (!useExisting) {
+      if (!driverForm.name.trim() || !driverForm.phone.trim() || !driverForm.plate.trim()) {
+        toast.error("Please fill all driver details"); return;
+      }
+      const { data, error } = await supabase.from("drivers").insert({
+        name: driverForm.name.trim(), phone: driverForm.phone.trim(),
+        vehicle_plate: driverForm.plate.trim(), registered_by: user.id,
+        email: driverForm.email.trim() || null,
+      }).select().single();
+      if (error || !data) { toast.error("Failed to register driver"); return; }
+      driverId = data.id;
+    } else {
+      toast.error("Please select or register a driver"); return;
+    }
+
+    const { error } = await supabase.from("orders").update({
+      driver_id: driverId, status: "in_delivery"
+    }).eq("id", driverDialog.id);
+    if (error) { toast.error("Failed to assign driver"); return; }
+
+    await supabase.from("notifications").insert({
+      user_id: driverDialog.user_id, title: "Order In Delivery",
+      message: `Your order #${driverDialog.id.slice(0, 8)} is now being delivered.`,
+    });
+
+    toast.success("Driver assigned, order is in delivery");
+    setDriverDialog(null);
+    setDriverForm({ name: "", phone: "", email: "", plate: "", driver_id: "" });
+    fetchOrders();
+  };
+
   const activeOrders = orders.filter(o => ["assigned_to_agent", "shopping", "packed"].includes(o.status));
-  const completedOrders = orders.filter(o => ["delivered", "in_delivery", "cancelled"].includes(o.status));
+  const completedOrders = orders.filter(o => ["delivered", "in_delivery", "buyer_confirmed", "cancelled"].includes(o.status));
   const allOrders = [...activeOrders, ...completedOrders];
 
   const totalPages = Math.max(1, Math.ceil(allOrders.length / PAGE_SIZE));
@@ -117,7 +167,7 @@ const AgentDashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Agent Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Process assigned orders</p>
+            <p className="text-sm text-muted-foreground">Process assigned orders & assign drivers</p>
           </div>
         </div>
 
@@ -148,6 +198,16 @@ const AgentDashboard = () => {
                     {statusLabels[o.status]}
                   </span>
                 </div>
+                {o.delivery_address && (
+                  <div className="flex items-start gap-2 mb-3 rounded-lg border bg-background p-3">
+                    <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
+                      <p className="text-sm text-foreground">{o.delivery_address}</p>
+                      {o.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{o.delivery_distance_km}km from market</p>}
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-2 mb-4">
                   {o.cart_snapshot.map((item: any, i: number) => (
                     <div key={i} className="flex justify-between text-sm">
@@ -156,13 +216,20 @@ const AgentDashboard = () => {
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-sm text-muted-foreground">Commission: <span className="font-bold text-primary">{(o.agent_commission || 0).toLocaleString()} RWF</span></p>
-                  {agentNextStatus[o.status] && (
-                    <Button onClick={() => handleProgressOrder(o)} className="rounded-xl">
-                      Move to {statusLabels[agentNextStatus[o.status]]} <ArrowRight className="ml-2 h-4 w-4" />
-                    </Button>
-                  )}
+                  <div className="flex gap-2">
+                    {agentNextStatus[o.status] && (
+                      <Button onClick={() => handleProgressOrder(o)} className="rounded-xl">
+                        Move to {statusLabels[agentNextStatus[o.status]]} <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    )}
+                    {o.status === "packed" && !o.driver_id && (
+                      <Button variant="outline" onClick={() => { setDriverDialog(o); setDriverForm({ name: "", phone: "", email: "", plate: "", driver_id: "" }); setUseExisting(false); }} className="rounded-xl">
+                        <Truck className="mr-2 h-4 w-4" /> Assign Driver
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -204,6 +271,11 @@ const AgentDashboard = () => {
                           <ArrowRight className="h-3 w-3 mr-1" /> {statusLabels[agentNextStatus[o.status]]}
                         </Button>
                       )}
+                      {o.status === "packed" && !o.driver_id && (
+                        <Button size="sm" variant="default" className="h-8 text-xs" onClick={() => { setDriverDialog(o); setDriverForm({ name: "", phone: "", email: "", plate: "", driver_id: "" }); setUseExisting(false); }}>
+                          <Truck className="h-3 w-3 mr-1" /> Driver
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -240,6 +312,15 @@ const AgentDashboard = () => {
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
               </div>
+              {detailOrder.delivery_address && (
+                <div className="flex items-start gap-2 rounded-lg border p-3">
+                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Delivery to</p>
+                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
+                  </div>
+                </div>
+              )}
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
                 {detailOrder.cart_snapshot.map((item: any, i: number) => (
@@ -261,6 +342,62 @@ const AgentDashboard = () => {
                 <ArrowRight className="mr-2 h-4 w-4" /> Move to {statusLabels[agentNextStatus[detailOrder.status]]}
               </Button>
             )}
+            {detailOrder?.status === "packed" && !detailOrder?.driver_id && (
+              <Button variant="default" onClick={() => { setDriverDialog(detailOrder); setDriverForm({ name: "", phone: "", email: "", plate: "", driver_id: "" }); setUseExisting(false); setDetailOrder(null); }}>
+                <Truck className="mr-2 h-4 w-4" /> Assign Driver
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Driver Dialog */}
+      <Dialog open={!!driverDialog} onOpenChange={() => setDriverDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Driver</DialogTitle>
+            <DialogDescription>Assign a driver for order #{driverDialog?.id.slice(0, 8)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Button variant={!useExisting ? "default" : "outline"} size="sm" onClick={() => setUseExisting(false)}>New Driver</Button>
+              <Button variant={useExisting ? "default" : "outline"} size="sm" onClick={() => setUseExisting(true)}>Existing Driver</Button>
+            </div>
+            {useExisting ? (
+              <Select value={driverForm.driver_id} onValueChange={v => setDriverForm(f => ({ ...f, driver_id: v }))}>
+                <SelectTrigger><SelectValue placeholder="Select driver..." /></SelectTrigger>
+                <SelectContent>
+                  {existingDrivers.map(d => (
+                    <SelectItem key={d.id} value={d.id}>{d.name} — {d.vehicle_plate}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <Label>Driver Name</Label>
+                  <Input value={driverForm.name} onChange={e => setDriverForm(f => ({ ...f, name: e.target.value }))} className="mt-1" />
+                </div>
+                <div>
+                  <Label>Phone Number</Label>
+                  <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" />
+                </div>
+                <div>
+                  <Label>Email (for driver login)</Label>
+                  <Input type="email" value={driverForm.email} onChange={e => setDriverForm(f => ({ ...f, email: e.target.value }))} className="mt-1" placeholder="driver@email.com" />
+                </div>
+                <div>
+                  <Label>Vehicle Plate</Label>
+                  <Input value={driverForm.plate} onChange={e => setDriverForm(f => ({ ...f, plate: e.target.value }))} className="mt-1" />
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDriverDialog(null)}>Cancel</Button>
+            <Button onClick={handleAssignDriver}>
+              <Truck className="mr-2 h-4 w-4" /> Assign & Start Delivery
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard } from "lucide-react";
+import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -102,6 +102,11 @@ const Header = () => {
                   )}
                 </div>
               </div>
+              {user && (
+                <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => navigate("/my-orders")} title="My Orders">
+                  <ClipboardList className="h-5 w-5" />
+                </Button>
+              )}
               {role && ["admin", "seller", "agent", "driver"].includes(role) && (
                 <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => {
                   if (role === "admin") navigate("/admin");

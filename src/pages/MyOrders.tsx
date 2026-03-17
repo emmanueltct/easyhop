@@ -1,0 +1,193 @@
+import { useState, useEffect } from "react";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
+import { motion } from "framer-motion";
+
+const statusLabels: Record<string, string> = {
+  pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
+  assigned_to_agent: "Assigned to Agent", shopping: "Agent Shopping",
+  packed: "Packed", in_delivery: "In Delivery", delivered: "Delivered",
+  buyer_confirmed: "Received ✓", cancelled: "Cancelled",
+};
+const statusColors: Record<string, string> = {
+  pending_payment: "bg-amber-100 text-amber-800",
+  payment_confirmed: "bg-blue-100 text-blue-800",
+  assigned_to_agent: "bg-secondary/20 text-secondary-foreground",
+  shopping: "bg-primary/10 text-primary",
+  packed: "bg-accent/10 text-accent-foreground",
+  in_delivery: "bg-purple-100 text-purple-800",
+  delivered: "bg-primary/20 text-primary",
+  buyer_confirmed: "bg-primary/30 text-primary",
+  cancelled: "bg-destructive/10 text-destructive",
+};
+
+const MyOrders = () => {
+  const { user } = useAuth();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [detailOrder, setDetailOrder] = useState<any>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  const fetchOrders = async () => {
+    if (!user) return;
+    setLoading(true);
+    const { data } = await supabase.from("orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
+    setOrders((data || []).map((o: any) => ({ ...o, cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [] })));
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchOrders(); }, [user]);
+
+  const handleConfirmReceipt = async (order: any) => {
+    const { error } = await supabase.from("orders").update({ status: "buyer_confirmed" }).eq("id", order.id);
+    if (error) { toast.error("Failed to confirm"); return; }
+    toast.success("Order receipt confirmed! Thank you.");
+    fetchOrders();
+    if (detailOrder?.id === order.id) setDetailOrder(null);
+  };
+
+  const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
+  const paginated = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <Header />
+        <main className="container flex-1 py-8 flex items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <Header />
+      <main className="container flex-1 py-8">
+        <div className="mb-8 flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+            <ShoppingBag className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">My Orders</h1>
+            <p className="text-sm text-muted-foreground">Track and confirm your orders</p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
+                <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginated.map(o => (
+                <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
+                      {statusLabels[o.status] || o.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      {o.status === "delivered" && (
+                        <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
+                          <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </motion.tr>
+              ))}
+              {paginated.length === 0 && (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No orders yet</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        )}
+      </main>
+      <Footer />
+
+      <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
+            <DialogDescription>Placed on {detailOrder && new Date(detailOrder.created_at).toLocaleString()}</DialogDescription>
+          </DialogHeader>
+          {detailOrder && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                <div><span className="text-muted-foreground">Service Fee:</span> <span className="ml-1">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
+              </div>
+              {detailOrder.delivery_address && (
+                <div className="flex items-start gap-2 rounded-lg border p-3">
+                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
+                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
+                  </div>
+                </div>
+              )}
+              <h4 className="font-semibold text-foreground">Products</h4>
+              <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                {detailOrder.cart_snapshot.map((item: any, i: number) => (
+                  <div key={i} className="flex justify-between rounded-lg border p-3">
+                    <div>
+                      <p className="font-medium text-foreground">{item.product_name}</p>
+                      <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                    </div>
+                    <span className="font-semibold">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
+            {detailOrder?.status === "delivered" && (
+              <Button onClick={() => handleConfirmReceipt(detailOrder)}>
+                <CheckCircle className="mr-2 h-4 w-4" /> Confirm Received
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default MyOrders;
