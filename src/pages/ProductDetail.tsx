@@ -290,7 +290,7 @@ const ProductDetail = () => {
                           <div className="flex flex-wrap gap-2">
                             {mp.variations.map((v) => (
                               <span key={v.id} className="rounded-lg bg-muted px-3 py-1 text-xs">
-                                {v.quantity} {v.unit}: <strong>{v.price.toLocaleString()} RWF</strong>
+                                {v.quantity} {v.unit}: <strong>{applyCommission(v.price).toLocaleString()} RWF</strong>
                               </span>
                             ))}
                           </div>

@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,9 +14,10 @@ import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
+import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -66,6 +67,7 @@ const AdminDashboard = () => {
     { key: "markets", label: "Markets", icon: Store },
     { key: "products", label: "Products", icon: Package },
     { key: "discounts", label: "Discounts", icon: Tag },
+    { key: "commission", label: "Commission", icon: DollarSign },
     { key: "analytics", label: "Analytics", icon: TrendingUp },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
@@ -111,6 +113,7 @@ const AdminDashboard = () => {
         {tab === "markets" && <AdminMarketManagement />}
         {tab === "products" && <AdminProductManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
+        {tab === "commission" && <AdminCommissionDashboard />}
         {tab === "analytics" && (
           <EarningsChart
             orders={allOrders}
