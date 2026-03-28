@@ -149,9 +149,10 @@ const DriverDashboard = () => {
 
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
-            <thead>
+             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Transport Fee</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Delivery</th>
@@ -163,6 +164,12 @@ const DriverDashboard = () => {
               {paginated.map(o => (
                 <tr key={o.id} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3">
+                    <div>
+                      <p className="font-medium text-foreground">{o.buyer_name}</p>
+                      <p className="text-xs text-muted-foreground">{o.buyer_phone}</p>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.transport_fee || 0).toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs max-w-[150px] truncate" title={o.delivery_address || ""}>
@@ -188,7 +195,7 @@ const DriverDashboard = () => {
                 </tr>
               ))}
               {paginated.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet. Make sure your account email matches the driver record.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet. Make sure your account is linked.</td></tr>
               )}
             </tbody>
           </table>
