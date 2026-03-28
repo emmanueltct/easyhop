@@ -475,8 +475,6 @@ const CartDrawer = () => {
                   <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : "5km"}</p>
                 </div>
               )}
-                </div>
-              )}
             </div>
 
             {/* Payment */}
