@@ -45,7 +45,6 @@ const DriverDashboard = () => {
       if (profile?.email) {
         const { data: byEmail } = await supabase.from("drivers").select("id").eq("email", profile.email);
         if (byEmail?.length) {
-          // Link this driver to user
           for (const d of byEmail) {
             await supabase.from("drivers").update({ user_id: user.id }).eq("id", d.id);
             driverIds.push(d.id);
@@ -61,12 +60,20 @@ const DriverDashboard = () => {
       return;
     }
 
-    const { data: allOrders } = await supabase.from("orders").select("*").in("driver_id", driverIds).order("created_at", { ascending: false });
+    const [{ data: allOrders }, { data: profiles }] = await Promise.all([
+      supabase.from("orders").select("*").in("driver_id", driverIds).order("created_at", { ascending: false }),
+      supabase.from("profiles").select("user_id, full_name, phone"),
+    ]);
 
-    const enriched = (allOrders || []).map((o: any) => ({
-      ...o,
-      cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
-    }));
+    const enriched = (allOrders || []).map((o: any) => {
+      const buyerProfile = profiles?.find((p: any) => p.user_id === o.user_id);
+      return {
+        ...o,
+        cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
+        buyer_name: buyerProfile?.full_name || "Unknown",
+        buyer_phone: buyerProfile?.phone || "—",
+      };
+    });
     setOrders(enriched);
 
     setStats({
