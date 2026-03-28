@@ -75,7 +75,7 @@ const Header = () => {
 
         <div className="flex items-center gap-2">
           {user && <NotificationBell />}
-          <Button variant="ghost" size="icon" className="relative hidden sm:flex">
+          <Button variant="ghost" size="icon" className="relative hidden sm:flex" onClick={() => navigate("/wishlist")}>
             <Heart className="h-5 w-5" />
           </Button>
           <Button variant="ghost" size="icon" className="relative" onClick={() => setIsOpen(true)}>
