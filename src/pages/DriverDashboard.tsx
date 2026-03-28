@@ -196,6 +196,16 @@ const DriverDashboard = () => {
             </div>
           </div>
         )}
+
+        <div className="mt-8">
+          <EarningsChart
+            orders={orders}
+            earningsField="transport_fee"
+            earningsLabel="Transport Earnings"
+            secondaryField="total"
+            secondaryLabel="Order Value"
+          />
+        </div>
       </main>
       <Footer />
 

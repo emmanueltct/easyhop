@@ -381,6 +381,16 @@ const AgentDashboard = () => {
             </div>
           </div>
         )}
+
+        <div className="mt-8">
+          <EarningsChart
+            orders={orders}
+            earningsField="agent_commission"
+            earningsLabel="Commission"
+            secondaryField="total"
+            secondaryLabel="Order Value"
+          />
+        </div>
       </main>
       <Footer />
 
