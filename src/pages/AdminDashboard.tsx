@@ -1,7 +1,8 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
+import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,15 +15,32 @@ import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
+import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("users");
   const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
   const [allOrders, setAllOrders] = useState<any[]>([]);
+  const [generatingData, setGeneratingData] = useState(false);
+
+  const handleGenerateDummyData = async () => {
+    setGeneratingData(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-dummy-data");
+      if (error) throw error;
+      toast.success("Dummy data generated successfully!");
+      console.log("Results:", data);
+      // Refresh stats
+      window.location.reload();
+    } catch (err: any) {
+      toast.error("Failed to generate dummy data: " + (err.message || "Unknown error"));
+    }
+    setGeneratingData(false);
+  };
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -66,6 +84,7 @@ const AdminDashboard = () => {
     { key: "markets", label: "Markets", icon: Store },
     { key: "products", label: "Products", icon: Package },
     { key: "discounts", label: "Discounts", icon: Tag },
+    { key: "commission", label: "Commission", icon: DollarSign },
     { key: "analytics", label: "Analytics", icon: TrendingUp },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
@@ -77,14 +96,19 @@ const AdminDashboard = () => {
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
       <main className="container flex-1 py-8">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Shield className="h-6 w-6 text-primary" />
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <Shield className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
-          </div>
+          <Button variant="outline" onClick={handleGenerateDummyData} disabled={generatingData} className="rounded-xl">
+            {generatingData ? "Generating..." : "🧪 Generate Dummy Data"}
+          </Button>
         </div>
 
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-8">
@@ -111,6 +135,7 @@ const AdminDashboard = () => {
         {tab === "markets" && <AdminMarketManagement />}
         {tab === "products" && <AdminProductManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
+        {tab === "commission" && <AdminCommissionDashboard />}
         {tab === "analytics" && (
           <EarningsChart
             orders={allOrders}

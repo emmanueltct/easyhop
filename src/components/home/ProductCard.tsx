@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useDiscounts } from "@/hooks/useDiscounts";
+import { usePlatformFees } from "@/hooks/usePlatformFees";
 import type { DbProduct } from "@/hooks/useProducts";
 
 interface ProductCardProps {
@@ -17,13 +18,16 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { getDiscountedPrice } = useDiscounts();
+  const { applyCommission } = usePlatformFees();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
   const lowestVariation = activeVariations.length > 0
     ? activeVariations.reduce((min, v) => v.price < min.price ? v : min, activeVariations[0])
     : null;
-  const lowestPrice = lowestVariation?.price || 0;
+  // Apply embedded commission to the displayed price
+  const rawPrice = lowestVariation?.price || 0;
+  const lowestPrice = applyCommission(rawPrice);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
 
@@ -40,7 +44,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       productName: product.name,
       variationId: lowestVariation.id,
       marketId: selectedMarket,
-      unitPrice: discountInfo.finalPrice,
+      unitPrice: discountInfo.hasDiscount ? discountInfo.finalPrice : lowestPrice,
       unit: lowestVariation.unit,
       unitQuantity: lowestVariation.quantity,
     });

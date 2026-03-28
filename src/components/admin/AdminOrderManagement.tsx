@@ -241,8 +241,15 @@ export default function AdminOrderManagement() {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)} title="View">
                         <Eye className="h-4 w-4" />
                       </Button>
+                      {/* Show assign button if payment_confirmed and no agent */}
                       {!o.assigned_agent_id && o.status === "payment_confirmed" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Assign Agent">
+                          <UserCheck className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {/* Show reassign button if agent assigned but shopping hasn't started */}
+                      {o.assigned_agent_id && o.status === "assigned_to_agent" && (
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Reassign Agent">
                           <UserCheck className="h-4 w-4" />
                         </Button>
                       )}
@@ -336,6 +343,11 @@ export default function AdminOrderManagement() {
             {detailOrder && !detailOrder.assigned_agent_id && detailOrder.status === "payment_confirmed" && (
               <Button onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
                 <UserCheck className="mr-2 h-4 w-4" /> Assign Agent
+              </Button>
+            )}
+            {detailOrder && detailOrder.assigned_agent_id && detailOrder.status === "assigned_to_agent" && (
+              <Button variant="secondary" onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
+                <UserCheck className="mr-2 h-4 w-4" /> Reassign Agent
               </Button>
             )}
           </DialogFooter>

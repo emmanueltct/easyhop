@@ -3,6 +3,7 @@ import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import { useProduct } from "@/hooks/useProducts";
+import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide-react";
@@ -17,6 +18,7 @@ const ProductDetail = () => {
   const { product, loading } = useProduct(id);
   const { markets } = useMarkets();
   const { addToCart } = useCart();
+  const { applyCommission } = usePlatformFees();
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -49,7 +51,9 @@ const ProductDetail = () => {
   }
 
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
-  const variation = pricing?.variations[selectedVariation];
+  const rawVariation = pricing?.variations[selectedVariation];
+  // Create a version with commission-applied price for display
+  const variation = rawVariation ? { ...rawVariation, price: applyCommission(rawVariation.price) } : null;
   const market = markets.find((m) => m.id === selectedMarket);
 
   const handleAddByAmount = () => {
@@ -135,19 +139,22 @@ const ProductDetail = () => {
               <div className="mt-4">
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
-                  {pricing.variations.map((v, i) => (
-                    <button
-                      key={v.id}
-                      onClick={() => setSelectedVariation(i)}
-                      className={`rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
-                        selectedVariation === i
-                          ? "border-accent bg-accent/10 text-accent-foreground"
-                          : "border-border text-muted-foreground hover:border-accent/40"
-                      }`}
-                    >
-                      {v.quantity} {v.unit} — {v.price.toLocaleString()} RWF
-                    </button>
-                  ))}
+                  {pricing.variations.map((v, i) => {
+                    const displayPrice = applyCommission(v.price);
+                    return (
+                      <button
+                        key={v.id}
+                        onClick={() => setSelectedVariation(i)}
+                        className={`rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                          selectedVariation === i
+                            ? "border-accent bg-accent/10 text-accent-foreground"
+                            : "border-border text-muted-foreground hover:border-accent/40"
+                        }`}
+                      >
+                        {v.quantity} {v.unit} — {displayPrice.toLocaleString()} RWF
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -283,7 +290,7 @@ const ProductDetail = () => {
                           <div className="flex flex-wrap gap-2">
                             {mp.variations.map((v) => (
                               <span key={v.id} className="rounded-lg bg-muted px-3 py-1 text-xs">
-                                {v.quantity} {v.unit}: <strong>{v.price.toLocaleString()} RWF</strong>
+                                {v.quantity} {v.unit}: <strong>{applyCommission(v.price).toLocaleString()} RWF</strong>
                               </span>
                             ))}
                           </div>

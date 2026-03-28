@@ -60,19 +60,31 @@ const SellerDashboard = () => {
     setLoading(true);
 
     const [{ data: myListings }, { data: ordersData }, { data: profiles }] = await Promise.all([
-      supabase.from("product_market_listings").select("*, products(name, image_url, allow_amount_request), markets(name)").eq("seller_id", user.id),
+      supabase.from("product_market_listings").select("*, products(id, name, image_url, allow_amount_request), markets(name)").eq("seller_id", user.id),
       supabase.from("orders").select("*").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id, full_name, email"),
     ]);
 
     setListings(myListings || []);
 
+    // Get seller's product IDs for filtering cart snapshots
+    const myProductIds = new Set((myListings || []).map((l: any) => l.product_id?.toString()));
     const myMarketIds = (myListings || []).map((l: any) => l.market_id?.toString());
-    const sellerOrders = (ordersData || []).filter((o: any) => myMarketIds.includes(o.market_id?.toString()));
+
+    // Filter orders from seller's markets AND filter cart_snapshot to only show seller's products
+    const sellerOrders = (ordersData || [])
+      .filter((o: any) => myMarketIds.includes(o.market_id?.toString()))
+      .map((o: any) => {
+        const allItems = Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [];
+        // Only show items that belong to this seller's products
+        const sellerItems = allItems.filter((item: any) => myProductIds.has(item.product_id?.toString()));
+        return { ...o, cart_snapshot: sellerItems };
+      })
+      .filter((o: any) => o.cart_snapshot.length > 0); // Only show orders that have seller's products
 
     const enrichedOrders = sellerOrders.map((o: any) => {
       const profile = profiles?.find((p: any) => p.user_id === o.user_id);
-      return { ...o, cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [], buyer_name: profile?.full_name || "Unknown" };
+      return { ...o, buyer_name: profile?.full_name || "Unknown" };
     });
     setOrders(enrichedOrders);
 
@@ -283,20 +295,27 @@ const SellerDashboard = () => {
           {detailOrder && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Buyer:</span> <span className="font-bold ml-1">{detailOrder.buyer_name}</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                <div><span className="text-muted-foreground">Date:</span> <span className="ml-1">{new Date(detailOrder.created_at).toLocaleDateString()}</span></div>
+                <div><span className="text-muted-foreground">Order Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
               </div>
-              <h4 className="font-semibold text-foreground">Products in Cart</h4>
+              <h4 className="font-semibold text-foreground">Your Products in This Order</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
                 {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                  <div key={i} className="flex justify-between rounded-lg border p-3">
-                    <div>
-                      <p className="font-medium text-foreground">{item.product_name}</p>
-                      <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                  <div key={i} className="rounded-lg border p-3">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="font-medium text-foreground">{item.product_name}</p>
+                        <p className="text-xs text-muted-foreground">Qty: {item.quantity} × {item.unit_price?.toLocaleString()} RWF / {item.unit_quantity || 1} {item.unit}</p>
+                      </div>
+                      <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                     </div>
-                    <span className="font-semibold">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                   </div>
                 ))}
+              </div>
+              <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+                <p>You are only seeing products that belong to you in this order.</p>
               </div>
             </div>
           )}
