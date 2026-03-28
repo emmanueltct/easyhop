@@ -55,7 +55,6 @@ const ProductDetail = () => {
   // Create a version with commission-applied price for display
   const variation = rawVariation ? { ...rawVariation, price: applyCommission(rawVariation.price) } : null;
   const market = markets.find((m) => m.id === selectedMarket);
-  const market = markets.find((m) => m.id === selectedMarket);
 
   const handleAddByAmount = () => {
     const amount = parseFloat(amountValue);
