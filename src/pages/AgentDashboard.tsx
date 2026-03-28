@@ -179,13 +179,26 @@ const AgentDashboard = () => {
       if (!driverForm.name.trim() || !driverForm.phone.trim() || !driverForm.plate.trim()) {
         toast.error("Please fill all driver details"); return;
       }
-      const { data, error } = await supabase.from("drivers").insert({
-        name: driverForm.name.trim(), phone: driverForm.phone.trim(),
-        vehicle_plate: driverForm.plate.trim(), registered_by: user.id,
-        email: driverForm.email.trim() || null,
-      }).select().single();
-      if (error || !data) { toast.error("Failed to register driver"); return; }
-      driverId = data.id;
+
+      // Use edge function to register driver with auth account
+      const { data, error: fnError } = await supabase.functions.invoke("register-driver", {
+        body: {
+          name: driverForm.name.trim(),
+          phone: driverForm.phone.trim(),
+          plate: driverForm.plate.trim(),
+          agent_id: user.id,
+        },
+      });
+
+      if (fnError || data?.error) {
+        toast.error(data?.error || fnError?.message || "Failed to register driver");
+        return;
+      }
+
+      driverId = data.driver_id;
+
+      // Show credentials to agent
+      toast.success(`Driver registered! Login: phone ${data.login_phone}, password: ${data.login_password}`, { duration: 10000 });
     } else {
       toast.error("Please select or register a driver"); return;
     }
