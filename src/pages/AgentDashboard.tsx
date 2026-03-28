@@ -546,15 +546,12 @@ const AgentDashboard = () => {
                 </div>
                 <div>
                   <Label>Phone Number</Label>
-                  <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" />
-                </div>
-                <div>
-                  <Label>Email (for driver login)</Label>
-                  <Input type="email" value={driverForm.email} onChange={e => setDriverForm(f => ({ ...f, email: e.target.value }))} className="mt-1" placeholder="driver@email.com" />
+                  <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" placeholder="0788123456" />
+                  <p className="text-xs text-muted-foreground mt-1">Default password will be the last 6 digits of the phone number</p>
                 </div>
                 <div>
                   <Label>Vehicle Plate</Label>
-                  <Input value={driverForm.plate} onChange={e => setDriverForm(f => ({ ...f, plate: e.target.value }))} className="mt-1" />
+                  <Input value={driverForm.plate} onChange={e => setDriverForm(f => ({ ...f, plate: e.target.value }))} className="mt-1" placeholder="RAD 123A" />
                 </div>
               </div>
             )}
