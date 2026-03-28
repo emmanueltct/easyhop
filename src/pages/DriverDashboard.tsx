@@ -235,6 +235,14 @@ const DriverDashboard = () => {
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
               </div>
+              {/* Buyer info */}
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Buyer Information</p>
+                <p className="text-sm font-semibold text-foreground">{detailOrder.buyer_name}</p>
+                <p className="text-sm text-foreground flex items-center gap-1">
+                  <Phone className="h-3 w-3" /> {detailOrder.buyer_phone}
+                </p>
+              </div>
               {detailOrder.delivery_address && (
                 <div className="flex items-start gap-2 rounded-lg border p-3">
                   <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
