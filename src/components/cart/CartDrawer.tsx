@@ -3,16 +3,26 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+interface SavedAddress {
+  id: string;
+  label: string;
+  address: string;
+  description: string;
+  lat: number;
+  lng: number;
+}
 
 function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
