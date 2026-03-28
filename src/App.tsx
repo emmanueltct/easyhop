@@ -21,6 +21,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import SellerDashboard from "./pages/SellerDashboard";
 import AgentDashboard from "./pages/AgentDashboard";
 import DriverDashboard from "./pages/DriverDashboard";
+import DriverLogin from "./pages/DriverLogin";
 import MyOrders from "./pages/MyOrders";
 import Wishlist from "./pages/Wishlist";
 import NotFound from "./pages/NotFound";
@@ -44,6 +45,7 @@ const App = () => (
             <Route path="/products" element={<Products />} />
             <Route path="/products/:id" element={<ProductDetail />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/driver-login" element={<DriverLogin />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
