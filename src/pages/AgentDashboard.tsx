@@ -16,6 +16,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
+import EarningsChart from "@/components/dashboard/EarningsChart";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
