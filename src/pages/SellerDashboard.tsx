@@ -295,20 +295,27 @@ const SellerDashboard = () => {
           {detailOrder && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Buyer:</span> <span className="font-bold ml-1">{detailOrder.buyer_name}</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                <div><span className="text-muted-foreground">Date:</span> <span className="ml-1">{new Date(detailOrder.created_at).toLocaleDateString()}</span></div>
+                <div><span className="text-muted-foreground">Order Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
               </div>
-              <h4 className="font-semibold text-foreground">Products in Cart</h4>
+              <h4 className="font-semibold text-foreground">Your Products in This Order</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
                 {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                  <div key={i} className="flex justify-between rounded-lg border p-3">
-                    <div>
-                      <p className="font-medium text-foreground">{item.product_name}</p>
-                      <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                  <div key={i} className="rounded-lg border p-3">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="font-medium text-foreground">{item.product_name}</p>
+                        <p className="text-xs text-muted-foreground">Qty: {item.quantity} × {item.unit_price?.toLocaleString()} RWF / {item.unit_quantity || 1} {item.unit}</p>
+                      </div>
+                      <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                     </div>
-                    <span className="font-semibold">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                   </div>
                 ))}
+              </div>
+              <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+                <p>You are only seeing products that belong to you in this order.</p>
               </div>
             </div>
           )}
