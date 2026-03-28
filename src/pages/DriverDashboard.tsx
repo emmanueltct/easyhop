@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Truck, MapPin, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import { Truck, MapPin, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -45,7 +45,6 @@ const DriverDashboard = () => {
       if (profile?.email) {
         const { data: byEmail } = await supabase.from("drivers").select("id").eq("email", profile.email);
         if (byEmail?.length) {
-          // Link this driver to user
           for (const d of byEmail) {
             await supabase.from("drivers").update({ user_id: user.id }).eq("id", d.id);
             driverIds.push(d.id);
@@ -61,12 +60,20 @@ const DriverDashboard = () => {
       return;
     }
 
-    const { data: allOrders } = await supabase.from("orders").select("*").in("driver_id", driverIds).order("created_at", { ascending: false });
+    const [{ data: allOrders }, { data: profiles }] = await Promise.all([
+      supabase.from("orders").select("*").in("driver_id", driverIds).order("created_at", { ascending: false }),
+      supabase.from("profiles").select("user_id, full_name, phone"),
+    ]);
 
-    const enriched = (allOrders || []).map((o: any) => ({
-      ...o,
-      cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
-    }));
+    const enriched = (allOrders || []).map((o: any) => {
+      const buyerProfile = profiles?.find((p: any) => p.user_id === o.user_id);
+      return {
+        ...o,
+        cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
+        buyer_name: buyerProfile?.full_name || "Unknown",
+        buyer_phone: buyerProfile?.phone || "—",
+      };
+    });
     setOrders(enriched);
 
     setStats({
@@ -142,9 +149,10 @@ const DriverDashboard = () => {
 
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
-            <thead>
+             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Transport Fee</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Delivery</th>
@@ -156,6 +164,12 @@ const DriverDashboard = () => {
               {paginated.map(o => (
                 <tr key={o.id} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3">
+                    <div>
+                      <p className="font-medium text-foreground">{o.buyer_name}</p>
+                      <p className="text-xs text-muted-foreground">{o.buyer_phone}</p>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.transport_fee || 0).toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs max-w-[150px] truncate" title={o.delivery_address || ""}>
@@ -181,7 +195,7 @@ const DriverDashboard = () => {
                 </tr>
               ))}
               {paginated.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet. Make sure your account email matches the driver record.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No deliveries yet. Make sure your account is linked.</td></tr>
               )}
             </tbody>
           </table>
@@ -220,6 +234,14 @@ const DriverDashboard = () => {
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+              </div>
+              {/* Buyer info */}
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Buyer Information</p>
+                <p className="text-sm font-semibold text-foreground">{detailOrder.buyer_name}</p>
+                <p className="text-sm text-foreground flex items-center gap-1">
+                  <Phone className="h-3 w-3" /> {detailOrder.buyer_phone}
+                </p>
               </div>
               {detailOrder.delivery_address && (
                 <div className="flex items-start gap-2 rounded-lg border p-3">

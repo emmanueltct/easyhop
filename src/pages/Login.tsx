@@ -206,6 +206,11 @@ const Login = () => {
               Create one free
             </Link>
           </p>
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            <Link to="/driver-login" className="font-semibold text-muted-foreground hover:text-foreground transition-colors">
+              🚛 Driver Login
+            </Link>
+          </p>
         </motion.div>
       </div>
     </div>

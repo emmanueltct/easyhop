@@ -179,13 +179,26 @@ const AgentDashboard = () => {
       if (!driverForm.name.trim() || !driverForm.phone.trim() || !driverForm.plate.trim()) {
         toast.error("Please fill all driver details"); return;
       }
-      const { data, error } = await supabase.from("drivers").insert({
-        name: driverForm.name.trim(), phone: driverForm.phone.trim(),
-        vehicle_plate: driverForm.plate.trim(), registered_by: user.id,
-        email: driverForm.email.trim() || null,
-      }).select().single();
-      if (error || !data) { toast.error("Failed to register driver"); return; }
-      driverId = data.id;
+
+      // Use edge function to register driver with auth account
+      const { data, error: fnError } = await supabase.functions.invoke("register-driver", {
+        body: {
+          name: driverForm.name.trim(),
+          phone: driverForm.phone.trim(),
+          plate: driverForm.plate.trim(),
+          agent_id: user.id,
+        },
+      });
+
+      if (fnError || data?.error) {
+        toast.error(data?.error || fnError?.message || "Failed to register driver");
+        return;
+      }
+
+      driverId = data.driver_id;
+
+      // Show credentials to agent
+      toast.success(`Driver registered! Login: phone ${data.login_phone}, password: ${data.login_password}`, { duration: 10000 });
     } else {
       toast.error("Please select or register a driver"); return;
     }
@@ -533,15 +546,12 @@ const AgentDashboard = () => {
                 </div>
                 <div>
                   <Label>Phone Number</Label>
-                  <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" />
-                </div>
-                <div>
-                  <Label>Email (for driver login)</Label>
-                  <Input type="email" value={driverForm.email} onChange={e => setDriverForm(f => ({ ...f, email: e.target.value }))} className="mt-1" placeholder="driver@email.com" />
+                  <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" placeholder="0788123456" />
+                  <p className="text-xs text-muted-foreground mt-1">Default password will be the last 6 digits of the phone number</p>
                 </div>
                 <div>
                   <Label>Vehicle Plate</Label>
-                  <Input value={driverForm.plate} onChange={e => setDriverForm(f => ({ ...f, plate: e.target.value }))} className="mt-1" />
+                  <Input value={driverForm.plate} onChange={e => setDriverForm(f => ({ ...f, plate: e.target.value }))} className="mt-1" placeholder="RAD 123A" />
                 </div>
               </div>
             )}

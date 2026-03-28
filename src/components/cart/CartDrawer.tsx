@@ -3,16 +3,26 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+interface SavedAddress {
+  id: string;
+  label: string;
+  address: string;
+  description: string;
+  lat: number;
+  lng: number;
+}
 
 function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
@@ -36,12 +46,17 @@ const CartDrawer = () => {
   const [marketLat, setMarketLat] = useState(0);
   const [marketLng, setMarketLng] = useState(0);
 
-  const [deliveryMode, setDeliveryMode] = useState<"current" | "manual">("current");
+  const [deliveryMode, setDeliveryMode] = useState<"saved" | "current" | "new">("saved");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryDescription, setDeliveryDescription] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [distanceKm, setDistanceKm] = useState(0);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedSavedAddress, setSelectedSavedAddress] = useState<string>("");
+  const [newAddressLabel, setNewAddressLabel] = useState("");
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   useEffect(() => {
     supabase.from("platform_fees").select("*").limit(1).single().then(({ data }) => {
@@ -67,6 +82,14 @@ const CartDrawer = () => {
       });
     }
   }, [cart?.market_id]);
+
+  // Fetch saved addresses
+  useEffect(() => {
+    if (user) {
+      supabase.from("delivery_addresses").select("*").eq("user_id", user.id).order("created_at", { ascending: false })
+        .then(({ data }) => setSavedAddresses((data as any) || []));
+    }
+  }, [user]);
 
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
@@ -110,7 +133,7 @@ const CartDrawer = () => {
       setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
     } catch {
       toast.error("Could not get your location. Please enter it manually.");
-      setDeliveryMode("manual");
+      setDeliveryMode("new");
     }
     setGettingLocation(false);
   };
@@ -122,10 +145,13 @@ const CartDrawer = () => {
       toast.error(`Minimum order amount is ${fees.min_order_amount.toLocaleString()} RWF`);
       return;
     }
-    setDeliveryMode("current");
+    setDeliveryMode(savedAddresses.length > 0 ? "saved" : "current");
     setDeliveryAddress("");
+    setDeliveryDescription("");
     setDeliveryLat(null);
     setDeliveryLng(null);
+    setSelectedSavedAddress("");
+    setNewAddressLabel("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -153,10 +179,22 @@ const CartDrawer = () => {
       let finalLat = deliveryLat;
       let finalLng = deliveryLng;
       let finalDistance = distanceKm;
-      if (deliveryMode === "manual" && !deliveryLat) {
+      if (deliveryMode === "new" && !deliveryLat) {
         finalLat = marketLat + 0.045;
         finalLng = marketLng + 0.045;
         finalDistance = 5;
+      }
+
+      // Save new address if requested
+      if (deliveryMode === "new" && saveNewAddress && deliveryAddress.trim() && user) {
+        await supabase.from("delivery_addresses").insert({
+          user_id: user.id,
+          label: newAddressLabel.trim() || "My Address",
+          address: deliveryAddress.trim(),
+          description: deliveryDescription.trim(),
+          lat: finalLat || 0,
+          lng: finalLng || 0,
+        });
       }
 
       const finalTransport = fees.delivery_mode === "negotiable" ? 0 : (
@@ -346,21 +384,52 @@ const CartDrawer = () => {
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
               </h4>
-              <RadioGroup value={deliveryMode} onValueChange={(v: "current" | "manual") => {
+              <RadioGroup value={deliveryMode} onValueChange={(v: "saved" | "current" | "new") => {
                 setDeliveryMode(v);
-                setDeliveryAddress("");
-                setDeliveryLat(null);
-                setDeliveryLng(null);
+                if (v !== "saved") { setSelectedSavedAddress(""); }
+                if (v === "saved" && selectedSavedAddress) {
+                  const addr = savedAddresses.find(a => a.id === selectedSavedAddress);
+                  if (addr) { setDeliveryAddress(addr.description ? `${addr.address} — ${addr.description}` : addr.address); setDeliveryLat(addr.lat); setDeliveryLng(addr.lng); }
+                } else {
+                  setDeliveryAddress(""); setDeliveryLat(null); setDeliveryLng(null);
+                }
               }}>
+                {savedAddresses.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="saved" id="loc-saved" />
+                    <Label htmlFor="loc-saved" className="text-sm">Saved address</Label>
+                  </div>
+                )}
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="current" id="loc-current" />
-                  <Label htmlFor="loc-current" className="text-sm">Deliver to my current location</Label>
+                  <Label htmlFor="loc-current" className="text-sm">Use my current location</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="manual" id="loc-manual" />
-                  <Label htmlFor="loc-manual" className="text-sm">Deliver to a different location</Label>
+                  <RadioGroupItem value="new" id="loc-new" />
+                  <Label htmlFor="loc-new" className="text-sm">Add a new address</Label>
                 </div>
               </RadioGroup>
+
+              {deliveryMode === "saved" && savedAddresses.length > 0 && (
+                <div className="space-y-2 max-h-[200px] overflow-y-auto">
+                  {savedAddresses.map(addr => (
+                    <button key={addr.id} type="button" onClick={() => {
+                      setSelectedSavedAddress(addr.id);
+                      setDeliveryAddress(addr.description ? `${addr.address} — ${addr.description}` : addr.address);
+                      setDeliveryLat(addr.lat); setDeliveryLng(addr.lng);
+                    }} className={`w-full text-left rounded-lg border p-3 transition-all ${selectedSavedAddress === addr.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
+                      <div className="flex items-start gap-2">
+                        <Star className={`h-4 w-4 mt-0.5 shrink-0 ${selectedSavedAddress === addr.id ? "text-primary fill-primary" : "text-muted-foreground"}`} />
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{addr.label || "Saved Address"}</p>
+                          <p className="text-xs text-muted-foreground">{addr.address}</p>
+                          {addr.description && <p className="text-xs text-primary mt-0.5">📍 {addr.description}</p>}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {deliveryMode === "current" && (
                 <div>
@@ -382,16 +451,28 @@ const CartDrawer = () => {
                 </div>
               )}
 
-              {deliveryMode === "manual" && (
-                <div>
-                  <Label className="text-xs">Full delivery address</Label>
-                  <Input
-                    value={deliveryAddress}
-                    onChange={e => setDeliveryAddress(e.target.value)}
-                    placeholder="Enter street, neighborhood, city..."
-                    className="mt-1"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">Transport fee will be estimated at 5km for manual addresses</p>
+              {deliveryMode === "new" && (
+                <div className="space-y-3">
+                  <div>
+                    <Label className="text-xs">Address label (e.g. "Home", "Office")</Label>
+                    <Input value={newAddressLabel} onChange={e => setNewAddressLabel(e.target.value)} placeholder="Home" className="mt-1" />
+                  </div>
+                  <div>
+                    <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full mb-2">
+                      {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
+                      Pick location from map
+                    </Button>
+                    {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
+                  </div>
+                  <div>
+                    <Label className="text-xs">Location description (helps drivers find you)</Label>
+                    <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
+                    <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : "5km"}</p>
                 </div>
               )}
             </div>
