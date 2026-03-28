@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,13 +14,15 @@ import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
+import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("users");
   const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
+  const [allOrders, setAllOrders] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -29,10 +31,11 @@ const AdminDashboard = () => {
         supabase.from("user_roles").select("role"),
         supabase.from("carts").select("id"),
         supabase.from("admin_activity_logs").select("id"),
-        supabase.from("orders").select("id"),
+        supabase.from("orders").select("*").order("created_at", { ascending: false }),
         supabase.from("markets").select("id"),
         supabase.from("products").select("id"),
       ]);
+      setAllOrders(orders || []);
       setStats({
         users: profiles?.length || 0,
         active: profiles?.filter((p: any) => p.status === "active").length || 0,
@@ -63,6 +66,7 @@ const AdminDashboard = () => {
     { key: "markets", label: "Markets", icon: Store },
     { key: "products", label: "Products", icon: Package },
     { key: "discounts", label: "Discounts", icon: Tag },
+    { key: "analytics", label: "Analytics", icon: TrendingUp },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
     { key: "fees", label: "Fees", icon: BarChart3 },
@@ -107,6 +111,16 @@ const AdminDashboard = () => {
         {tab === "markets" && <AdminMarketManagement />}
         {tab === "products" && <AdminProductManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
+        {tab === "analytics" && (
+          <EarningsChart
+            orders={allOrders}
+            earningsField="total"
+            earningsLabel="Revenue"
+            secondaryField="platform_fee"
+            secondaryLabel="Platform Fees"
+            completedStatuses={["delivered", "buyer_confirmed", "packed", "in_delivery"]}
+          />
+        )}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
         {tab === "fees" && <AdminFeeConfiguration />}
