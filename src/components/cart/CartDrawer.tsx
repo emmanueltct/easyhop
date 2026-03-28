@@ -89,7 +89,7 @@ const CartDrawer = () => {
       supabase.from("delivery_addresses").select("*").eq("user_id", user.id).order("created_at", { ascending: false })
         .then(({ data }) => setSavedAddresses((data as any) || []));
     }
-  }, [user, checkoutOpen]);
+  }, [user]);
 
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
