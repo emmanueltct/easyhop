@@ -9,6 +9,7 @@ export interface DbVariation {
 }
 
 export interface DbMarketPrice {
+  listingId: string;
   marketId: string;
   sellerId: string;
   sellerName: string;
@@ -90,6 +91,7 @@ export const useProducts = (marketId?: string) => {
       const result: DbProduct[] = prods.map((p: any) => {
         const pListings = (allListings || []).filter((l: any) => l.product_id === p.id);
         const marketPrices: DbMarketPrice[] = pListings.map((l: any) => ({
+          listingId: l.id,
           marketId: l.market_id,
           sellerId: l.seller_id,
           sellerName: sellerMap[l.seller_id] || "Unknown",
@@ -155,6 +157,7 @@ export const useProduct = (productId: string | undefined) => {
       }
 
       const marketPrices: DbMarketPrice[] = (listingsData || []).map((l: any) => ({
+        listingId: l.id,
         marketId: l.market_id,
         sellerId: l.seller_id,
         sellerName: sellerMap[l.seller_id] || "Unknown",

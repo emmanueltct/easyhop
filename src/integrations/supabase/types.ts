@@ -238,6 +238,48 @@ export type Database = {
         }
         Relationships: []
       }
+      order_item_statuses: {
+        Row: {
+          created_at: string
+          id: string
+          order_id: string
+          product_name: string
+          quantity: number
+          refund_amount: number
+          status: string
+          unit: string
+          unit_price: number
+          updated_at: string
+          variation_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          order_id: string
+          product_name: string
+          quantity?: number
+          refund_amount?: number
+          status?: string
+          unit?: string
+          unit_price?: number
+          updated_at?: string
+          variation_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          product_name?: string
+          quantity?: number
+          refund_amount?: number
+          status?: string
+          unit?: string
+          unit_price?: number
+          updated_at?: string
+          variation_id?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           agent_commission: number
@@ -254,6 +296,7 @@ export type Database = {
           payment_amount: number | null
           payment_tx_id: string | null
           platform_fee: number
+          refund_amount: number
           status: string
           total: number
           transport_fee: number
@@ -275,6 +318,7 @@ export type Database = {
           payment_amount?: number | null
           payment_tx_id?: string | null
           platform_fee?: number
+          refund_amount?: number
           status?: string
           total?: number
           transport_fee?: number
@@ -296,6 +340,7 @@ export type Database = {
           payment_amount?: number | null
           payment_tx_id?: string | null
           platform_fee?: number
+          refund_amount?: number
           status?: string
           total?: number
           transport_fee?: number
@@ -316,8 +361,16 @@ export type Database = {
         Row: {
           agent_commission_percent: number
           client_fee_percent: number
+          commission_buyer_share: number
+          commission_mode: string
+          commission_seller_share: number
           created_at: string
+          delivery_base_km: number
+          delivery_base_price: number
+          delivery_extra_per_km: number
+          delivery_mode: string
           id: string
+          min_order_amount: number
           seller_fee_percent: number
           transport_fee_per_km: number
           updated_at: string
@@ -325,8 +378,16 @@ export type Database = {
         Insert: {
           agent_commission_percent?: number
           client_fee_percent?: number
+          commission_buyer_share?: number
+          commission_mode?: string
+          commission_seller_share?: number
           created_at?: string
+          delivery_base_km?: number
+          delivery_base_price?: number
+          delivery_extra_per_km?: number
+          delivery_mode?: string
           id?: string
+          min_order_amount?: number
           seller_fee_percent?: number
           transport_fee_per_km?: number
           updated_at?: string
@@ -334,13 +395,62 @@ export type Database = {
         Update: {
           agent_commission_percent?: number
           client_fee_percent?: number
+          commission_buyer_share?: number
+          commission_mode?: string
+          commission_seller_share?: number
           created_at?: string
+          delivery_base_km?: number
+          delivery_base_price?: number
+          delivery_extra_per_km?: number
+          delivery_mode?: string
           id?: string
+          min_order_amount?: number
           seller_fee_percent?: number
           transport_fee_per_km?: number
           updated_at?: string
         }
         Relationships: []
+      }
+      product_discounts: {
+        Row: {
+          active: boolean
+          created_at: string
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          listing_id: string
+          starts_at: string | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          listing_id: string
+          starts_at?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          listing_id?: string
+          starts_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_discounts_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "product_market_listings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       product_market_listings: {
         Row: {
@@ -522,6 +632,27 @@ export type Database = {
         Update: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wishlists: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
           user_id?: string
         }
         Relationships: []

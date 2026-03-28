@@ -26,12 +26,16 @@ const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
 
-  const [fees, setFees] = useState({ client_fee_percent: 0, transport_fee_per_km: 0 });
+  const [fees, setFees] = useState<any>({
+    client_fee_percent: 0, transport_fee_per_km: 0,
+    commission_mode: "buyer", delivery_mode: "calculated",
+    delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
+    min_order_amount: 0,
+  });
   const [marketName, setMarketName] = useState("");
   const [marketLat, setMarketLat] = useState(0);
   const [marketLng, setMarketLng] = useState(0);
 
-  // Delivery address state
   const [deliveryMode, setDeliveryMode] = useState<"current" | "manual">("current");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
@@ -40,8 +44,17 @@ const CartDrawer = () => {
   const [distanceKm, setDistanceKm] = useState(0);
 
   useEffect(() => {
-    supabase.from("platform_fees").select("client_fee_percent, transport_fee_per_km").limit(1).single().then(({ data }) => {
-      if (data) setFees({ client_fee_percent: Number(data.client_fee_percent), transport_fee_per_km: data.transport_fee_per_km });
+    supabase.from("platform_fees").select("*").limit(1).single().then(({ data }) => {
+      if (data) setFees({
+        client_fee_percent: Number(data.client_fee_percent),
+        transport_fee_per_km: data.transport_fee_per_km,
+        commission_mode: (data as any).commission_mode || "buyer",
+        delivery_mode: (data as any).delivery_mode || "calculated",
+        delivery_base_price: (data as any).delivery_base_price || 1500,
+        delivery_base_km: Number((data as any).delivery_base_km || 3),
+        delivery_extra_per_km: (data as any).delivery_extra_per_km || 300,
+        min_order_amount: (data as any).min_order_amount || 0,
+      });
     });
   }, []);
 
@@ -55,7 +68,6 @@ const CartDrawer = () => {
     }
   }, [cart?.market_id]);
 
-  // Calculate distance when delivery location changes
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
       const d = haversineDistance(marketLat, marketLng, deliveryLat, deliveryLng);
@@ -65,8 +77,18 @@ const CartDrawer = () => {
     }
   }, [deliveryLat, deliveryLng, marketLat, marketLng]);
 
-  const serviceFee = Math.round(total * fees.client_fee_percent / 100);
-  const transportFee = Math.round(distanceKm * fees.transport_fee_per_km);
+  // Calculate transport based on delivery mode
+  const calculateTransport = () => {
+    if (fees.delivery_mode === "negotiable") return 0;
+    if (distanceKm <= 0) return 0;
+    const baseKm = Number(fees.delivery_base_km);
+    if (distanceKm <= baseKm) return fees.delivery_base_price;
+    return fees.delivery_base_price + Math.round((distanceKm - baseKm) * fees.delivery_extra_per_km);
+  };
+
+  const serviceFee = fees.commission_mode === "buyer" || fees.commission_mode === "shared"
+    ? Math.round(total * fees.client_fee_percent / 100) : 0;
+  const transportFee = calculateTransport();
   const grandTotal = total + serviceFee + transportFee;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -83,7 +105,6 @@ const CartDrawer = () => {
       );
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
-      // Reverse geocode
       const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
       const data = await res.json();
       setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
@@ -97,7 +118,10 @@ const CartDrawer = () => {
   const handleCheckout = () => {
     if (!user) { toast.error("Please sign in to checkout"); return; }
     if (!cart || cart.items.length === 0) return;
-    // Reset delivery state
+    if (fees.min_order_amount > 0 && total < fees.min_order_amount) {
+      toast.error(`Minimum order amount is ${fees.min_order_amount.toLocaleString()} RWF`);
+      return;
+    }
     setDeliveryMode("current");
     setDeliveryAddress("");
     setDeliveryLat(null);
@@ -125,20 +149,36 @@ const CartDrawer = () => {
         unit_quantity: item.unit_quantity,
       }));
 
+      // For manual mode without GPS, estimate 5km
+      let finalLat = deliveryLat;
+      let finalLng = deliveryLng;
+      let finalDistance = distanceKm;
+      if (deliveryMode === "manual" && !deliveryLat) {
+        finalLat = marketLat + 0.045;
+        finalLng = marketLng + 0.045;
+        finalDistance = 5;
+      }
+
+      const finalTransport = fees.delivery_mode === "negotiable" ? 0 : (
+        finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
+        fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
+      );
+      const finalGrand = total + serviceFee + finalTransport;
+
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
         market_id: cart.market_id,
         status: "payment_confirmed",
-        total: grandTotal,
+        total: finalGrand,
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
         platform_fee: serviceFee,
-        transport_fee: transportFee,
+        transport_fee: finalTransport,
         delivery_address: deliveryAddress,
-        delivery_lat: deliveryLat,
-        delivery_lng: deliveryLng,
-        delivery_distance_km: distanceKm,
+        delivery_lat: finalLat,
+        delivery_lng: finalLng,
+        delivery_distance_km: finalDistance,
       });
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
@@ -146,7 +186,7 @@ const CartDrawer = () => {
       await supabase.from("notifications").insert({
         user_id: user.id,
         title: "Order Placed",
-        message: `Your order of ${grandTotal.toLocaleString()} RWF from ${marketName} has been placed. Delivery to: ${deliveryAddress.slice(0, 60)}...`,
+        message: `Your order of ${finalGrand.toLocaleString()} RWF from ${marketName} has been placed.`,
       });
 
       await clearCart();
@@ -238,15 +278,26 @@ const CartDrawer = () => {
                     <span>{serviceFee.toLocaleString()} RWF</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
-                  <span>{transportFee.toLocaleString()} RWF</span>
-                </div>
+                {fees.delivery_mode === "calculated" ? (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
+                    <span>{transportFee.toLocaleString()} RWF</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between text-sm text-amber-600">
+                    <span>Transport</span>
+                    <span className="text-xs">Paid on delivery</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between border-t pt-2">
                   <span className="text-lg font-bold text-foreground">Total</span>
                   <span className="text-xl font-extrabold text-primary">{grandTotal.toLocaleString()} RWF</span>
                 </div>
-                <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}>
+                {fees.min_order_amount > 0 && total < fees.min_order_amount && (
+                  <p className="text-xs text-destructive">Minimum order: {fees.min_order_amount.toLocaleString()} RWF</p>
+                )}
+                <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}
+                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}>
                   <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
                 </Button>
                 <Button variant="outline" className="w-full rounded-xl" size="sm" onClick={clearCart}>
@@ -258,7 +309,7 @@ const CartDrawer = () => {
         </SheetContent>
       </Sheet>
 
-      {/* Checkout Dialog with delivery address + payment */}
+      {/* Checkout Dialog */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -275,13 +326,17 @@ const CartDrawer = () => {
               {cart?.items.map(item => (
                 <div key={item.id} className="flex justify-between text-sm">
                   <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                  <span className="font-medium">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
+                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
                 </div>
               ))}
               <div className="border-t pt-2 mt-2 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                <div className="flex justify-between text-muted-foreground"><span>Service Fee ({fees.client_fee_percent}%)</span><span>{serviceFee.toLocaleString()} RWF</span></div>
-                <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                {serviceFee > 0 && <div className="flex justify-between text-muted-foreground"><span>Service Fee ({fees.client_fee_percent}%)</span><span>{serviceFee.toLocaleString()} RWF</span></div>}
+                {fees.delivery_mode === "calculated" ? (
+                  <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                ) : (
+                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
+                )}
                 <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
               </div>
             </div>
@@ -359,14 +414,7 @@ const CartDrawer = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-            <Button onClick={() => {
-              // For manual mode without GPS, estimate 5km
-              if (deliveryMode === "manual" && !deliveryLat) {
-                setDeliveryLat(marketLat + 0.045);
-                setDeliveryLng(marketLng + 0.045);
-              }
-              handleConfirmPayment();
-            }} disabled={submitting || !paymentTxId.trim() || !deliveryAddress.trim()}>
+            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim() || !deliveryAddress.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (

@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, Banknote } from "lucide-react";
+import { Heart, ShoppingCart, Banknote } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
+import { useWishlist } from "@/hooks/useWishlist";
+import { useDiscounts } from "@/hooks/useDiscounts";
 import type { DbProduct } from "@/hooks/useProducts";
 
 interface ProductCardProps {
@@ -13,6 +15,8 @@ interface ProductCardProps {
 
 const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { addToCart } = useCart();
+  const { toggleWishlist, isWishlisted } = useWishlist();
+  const { getDiscountedPrice } = useDiscounts();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
@@ -21,6 +25,12 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     : null;
   const lowestPrice = lowestVariation?.price || 0;
   const isAvailable = pricing?.status === "active";
+  const wishlisted = isWishlisted(product.id);
+
+  // Check discount
+  const discountInfo = pricing?.listingId
+    ? getDiscountedPrice(pricing.listingId, lowestPrice)
+    : { finalPrice: lowestPrice, hasDiscount: false, discountPercent: 0, originalPrice: lowestPrice };
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -30,7 +40,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       productName: product.name,
       variationId: lowestVariation.id,
       marketId: selectedMarket,
-      unitPrice: lowestVariation.price,
+      unitPrice: discountInfo.finalPrice,
       unit: lowestVariation.unit,
       unitQuantity: lowestVariation.quantity,
     });
@@ -57,13 +67,25 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </span>
             </div>
           )}
-          {product.allowAmountRequest && (
+          {discountInfo.hasDiscount && (
+            <div className="absolute left-2 top-2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
+              -{discountInfo.discountPercent}%
+            </div>
+          )}
+          {product.allowAmountRequest && !discountInfo.hasDiscount && (
             <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
               <Banknote className="h-3 w-3" /> By Amount
             </div>
           )}
-          <button className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:text-destructive">
-            <Heart className="h-4 w-4" />
+          <button
+            onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
+            className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full transition-all ${
+              wishlisted
+                ? "bg-destructive/90 text-destructive-foreground"
+                : "bg-background/80 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"
+            }`}
+          >
+            <Heart className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`} />
           </button>
         </Link>
 
@@ -81,7 +103,14 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             <div>
               {lowestPrice > 0 ? (
                 <>
-                  <span className="text-lg font-extrabold text-foreground">{lowestPrice.toLocaleString()} RWF</span>
+                  {discountInfo.hasDiscount ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-extrabold text-foreground">{discountInfo.finalPrice.toLocaleString()} RWF</span>
+                      <span className="text-sm text-muted-foreground line-through">{discountInfo.originalPrice.toLocaleString()}</span>
+                    </div>
+                  ) : (
+                    <span className="text-lg font-extrabold text-foreground">{lowestPrice.toLocaleString()} RWF</span>
+                  )}
                   {activeVariations.length > 0 && (
                     <span className="ml-1 text-xs text-muted-foreground">
                       / {activeVariations[0].quantity} {activeVariations[0].unit}

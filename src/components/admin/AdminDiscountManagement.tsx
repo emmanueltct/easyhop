@@ -1,0 +1,162 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Tag, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+
+export default function AdminDiscountManagement() {
+  const [discounts, setDiscounts] = useState<any[]>([]);
+  const [listings, setListings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({
+    listing_id: "",
+    discount_type: "percentage",
+    discount_value: 10,
+    active: true,
+  });
+
+  const fetchData = async () => {
+    setLoading(true);
+    const [{ data: d }, { data: l }] = await Promise.all([
+      supabase.from("product_discounts").select("*, product_market_listings(product_id, products(name), markets(name), seller_id, profiles:seller_id(full_name))"),
+      supabase.from("product_market_listings").select("id, product_id, products(name), markets(name)"),
+    ]);
+    setDiscounts(d || []);
+    setListings(l || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchData(); }, []);
+
+  const handleAdd = async () => {
+    if (!form.listing_id) { toast.error("Select a product listing"); return; }
+    const { error } = await supabase.from("product_discounts").insert({
+      listing_id: form.listing_id,
+      discount_type: form.discount_type,
+      discount_value: form.discount_value,
+      active: form.active,
+    });
+    if (error) { toast.error("Failed to add discount"); return; }
+    toast.success("Discount added");
+    setAddOpen(false);
+    fetchData();
+  };
+
+  const handleToggle = async (id: string, active: boolean) => {
+    await supabase.from("product_discounts").update({ active } as any).eq("id", id);
+    fetchData();
+  };
+
+  const handleDelete = async (id: string) => {
+    await supabase.from("product_discounts").delete().eq("id", id);
+    toast.success("Discount removed");
+    fetchData();
+  };
+
+  if (loading) {
+    return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Tag className="h-5 w-5 text-primary" />
+          <h2 className="text-lg font-semibold text-foreground">Product Discounts</h2>
+        </div>
+        <Button size="sm" className="rounded-xl" onClick={() => setAddOpen(true)}>
+          <Plus className="h-4 w-4 mr-1" /> Add Discount
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b bg-muted/50">
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Product</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Market</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Type</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Value</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Active</th>
+              <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {discounts.map(d => (
+              <tr key={d.id} className="border-b hover:bg-muted/30 transition-colors">
+                <td className="px-4 py-3 text-foreground">{d.product_market_listings?.products?.name || "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{d.product_market_listings?.markets?.name || "—"}</td>
+                <td className="px-4 py-3 capitalize text-foreground">{d.discount_type}</td>
+                <td className="px-4 py-3 font-semibold text-foreground">
+                  {d.discount_type === "percentage" ? `${d.discount_value}%` : `${Number(d.discount_value).toLocaleString()} RWF`}
+                </td>
+                <td className="px-4 py-3">
+                  <Switch checked={d.active} onCheckedChange={(v) => handleToggle(d.id, v)} />
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => handleDelete(d.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {discounts.length === 0 && (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No discounts configured</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Product Discount</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Product Listing</Label>
+              <Select value={form.listing_id} onValueChange={v => setForm(f => ({ ...f, listing_id: v }))}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Select..." /></SelectTrigger>
+                <SelectContent>
+                  {listings.map(l => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.products?.name} — {l.markets?.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Discount Type</Label>
+              <Select value={form.discount_type} onValueChange={v => setForm(f => ({ ...f, discount_type: v }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="percentage">Percentage (%)</SelectItem>
+                  <SelectItem value="fixed">Fixed Amount (RWF)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Value</Label>
+              <Input type="number" value={form.discount_value} onChange={e => setForm(f => ({ ...f, discount_value: Number(e.target.value) }))} className="mt-1" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button onClick={handleAdd}>Add Discount</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
