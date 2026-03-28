@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
+import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
 import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,22 @@ const AdminDashboard = () => {
   const [tab, setTab] = useState<Tab>("users");
   const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
   const [allOrders, setAllOrders] = useState<any[]>([]);
+  const [generatingData, setGeneratingData] = useState(false);
+
+  const handleGenerateDummyData = async () => {
+    setGeneratingData(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-dummy-data");
+      if (error) throw error;
+      toast.success("Dummy data generated successfully!");
+      console.log("Results:", data);
+      // Refresh stats
+      window.location.reload();
+    } catch (err: any) {
+      toast.error("Failed to generate dummy data: " + (err.message || "Unknown error"));
+    }
+    setGeneratingData(false);
+  };
 
   useEffect(() => {
     const fetchStats = async () => {
