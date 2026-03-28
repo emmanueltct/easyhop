@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin } from "lucide-react";
+import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin, XCircle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,6 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-destructive/10 text-destructive",
 };
 
-// Agent workflow: assigned -> shopping -> packed, then agent assigns driver -> in_delivery
 const agentNextStatus: Record<string, string> = {
   assigned_to_agent: "shopping",
   shopping: "packed",
@@ -44,7 +43,6 @@ const AgentDashboard = () => {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
-
   const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0 });
 
   // Driver assignment
@@ -52,6 +50,10 @@ const AgentDashboard = () => {
   const [driverForm, setDriverForm] = useState({ name: "", phone: "", email: "", plate: "", driver_id: "" });
   const [existingDrivers, setExistingDrivers] = useState<any[]>([]);
   const [useExisting, setUseExisting] = useState(false);
+
+  // Item picking
+  const [pickingOrder, setPickingOrder] = useState<any>(null);
+  const [itemStatuses, setItemStatuses] = useState<any[]>([]);
 
   const fetchOrders = async () => {
     if (!user) return;
@@ -77,21 +79,93 @@ const AgentDashboard = () => {
 
   useEffect(() => { fetchOrders(); }, [user]);
 
-  const handleProgressOrder = async (order: any) => {
-    const nextStatus = agentNextStatus[order.status];
-    if (!nextStatus) { toast.error("Cannot progress this order further"); return; }
-
-    const { error } = await supabase.from("orders").update({ status: nextStatus }).eq("id", order.id);
+  const handleStartShopping = async (order: any) => {
+    // Move to shopping and create item statuses
+    const { error } = await supabase.from("orders").update({ status: "shopping" }).eq("id", order.id);
     if (error) { toast.error("Failed to update"); return; }
+
+    // Create item status records
+    const items = order.cart_snapshot.map((item: any) => ({
+      order_id: order.id,
+      product_name: item.product_name,
+      variation_id: item.variation_id || "",
+      quantity: item.quantity || 1,
+      unit_price: item.unit_price || 0,
+      unit: item.unit || "",
+      status: "pending",
+    }));
+    if (items.length > 0) {
+      await supabase.from("order_item_statuses").insert(items);
+    }
 
     await supabase.from("notifications").insert({
       user_id: order.user_id, title: "Order Update",
-      message: `Your order #${order.id.slice(0, 8)} status: ${statusLabels[nextStatus]}`,
+      message: `Your order #${order.id.slice(0, 8)} — agent is now shopping!`,
+    });
+    toast.success("Started shopping");
+    fetchOrders();
+  };
+
+  const handleOpenPicking = async (order: any) => {
+    const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    if (!data || data.length === 0) {
+      // Create items if not exists (backward compat)
+      const items = order.cart_snapshot.map((item: any) => ({
+        order_id: order.id,
+        product_name: item.product_name,
+        variation_id: item.variation_id || "",
+        quantity: item.quantity || 1,
+        unit_price: item.unit_price || 0,
+        unit: item.unit || "",
+        status: "pending",
+      }));
+      if (items.length > 0) {
+        const { data: created } = await supabase.from("order_item_statuses").insert(items).select();
+        setItemStatuses(created || []);
+      }
+    } else {
+      setItemStatuses(data);
+    }
+    setPickingOrder(order);
+  };
+
+  const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
+    const item = itemStatuses.find(i => i.id === itemId);
+    const refund = status === "not_available" ? (item?.unit_price || 0) * (item?.quantity || 1) : 0;
+
+    await supabase.from("order_item_statuses").update({
+      status, refund_amount: refund,
+    } as any).eq("id", itemId);
+
+    setItemStatuses(prev => prev.map(i => i.id === itemId ? { ...i, status, refund_amount: refund } : i));
+  };
+
+  const handleFinishPicking = async () => {
+    if (!pickingOrder) return;
+    const totalRefund = itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
+
+    // Update order with refund amount and move to packed
+    await supabase.from("orders").update({
+      status: "packed",
+      refund_amount: totalRefund,
+    } as any).eq("id", pickingOrder.id);
+
+    const unavailableItems = itemStatuses.filter(i => i.status === "not_available");
+    if (unavailableItems.length > 0) {
+      await supabase.from("notifications").insert({
+        user_id: pickingOrder.user_id, title: "Items Unavailable",
+        message: `${unavailableItems.length} item(s) were not available in your order #${pickingOrder.id.slice(0, 8)}. Refund: ${totalRefund.toLocaleString()} RWF`,
+      });
+    }
+
+    await supabase.from("notifications").insert({
+      user_id: pickingOrder.user_id, title: "Order Packed",
+      message: `Your order #${pickingOrder.id.slice(0, 8)} has been packed and is ready for delivery.`,
     });
 
-    toast.success(`Order moved to ${statusLabels[nextStatus]}`);
+    toast.success("Order packed!");
+    setPickingOrder(null);
     fetchOrders();
-    if (detailOrder?.id === order.id) setDetailOrder(null);
   };
 
   const handleAssignDriver = async () => {
@@ -183,7 +257,7 @@ const AgentDashboard = () => {
           ))}
         </div>
 
-        {/* Active order at top */}
+        {/* Active order */}
         {activeOrders.length > 0 && (
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-foreground mb-3">Current Order</h2>
@@ -212,16 +286,21 @@ const AgentDashboard = () => {
                   {o.cart_snapshot.map((item: any, i: number) => (
                     <div key={i} className="flex justify-between text-sm">
                       <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                      <span className="font-medium">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                      <span className="font-medium text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                     </div>
                   ))}
                 </div>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-sm text-muted-foreground">Commission: <span className="font-bold text-primary">{(o.agent_commission || 0).toLocaleString()} RWF</span></p>
                   <div className="flex gap-2">
-                    {agentNextStatus[o.status] && (
-                      <Button onClick={() => handleProgressOrder(o)} className="rounded-xl">
-                        Move to {statusLabels[agentNextStatus[o.status]]} <ArrowRight className="ml-2 h-4 w-4" />
+                    {o.status === "assigned_to_agent" && (
+                      <Button onClick={() => handleStartShopping(o)} className="rounded-xl">
+                        Move to Shopping <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    )}
+                    {o.status === "shopping" && (
+                      <Button onClick={() => handleOpenPicking(o)} className="rounded-xl">
+                        <Package className="mr-2 h-4 w-4" /> Pick Items
                       </Button>
                     )}
                     {o.status === "packed" && !o.driver_id && (
@@ -252,7 +331,7 @@ const AgentDashboard = () => {
             <tbody>
               {paginated.map(o => (
                 <tr key={o.id} className="border-b hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.agent_commission || 0).toLocaleString()} RWF</td>
                   <td className="px-4 py-3">
@@ -266,9 +345,14 @@ const AgentDashboard = () => {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {agentNextStatus[o.status] && (
-                        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleProgressOrder(o)}>
-                          <ArrowRight className="h-3 w-3 mr-1" /> {statusLabels[agentNextStatus[o.status]]}
+                      {o.status === "assigned_to_agent" && (
+                        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleStartShopping(o)}>
+                          <ArrowRight className="h-3 w-3 mr-1" /> Shop
+                        </Button>
+                      )}
+                      {o.status === "shopping" && (
+                        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleOpenPicking(o)}>
+                          <Package className="h-3 w-3 mr-1" /> Pick
                         </Button>
                       )}
                       {o.status === "packed" && !o.driver_id && (
@@ -309,8 +393,11 @@ const AgentDashboard = () => {
           {detailOrder && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1 text-foreground">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                {(detailOrder as any).refund_amount > 0 && (
+                  <div className="col-span-2"><span className="text-muted-foreground">Refund:</span> <span className="font-bold ml-1 text-destructive">{(detailOrder as any).refund_amount.toLocaleString()} RWF</span></div>
+                )}
               </div>
               {detailOrder.delivery_address && (
                 <div className="flex items-start gap-2 rounded-lg border p-3">
@@ -329,7 +416,7 @@ const AgentDashboard = () => {
                       <p className="font-medium text-foreground">{item.product_name}</p>
                       <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
                     </div>
-                    <span className="font-semibold">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                    <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                   </div>
                 ))}
               </div>
@@ -337,16 +424,71 @@ const AgentDashboard = () => {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
-            {detailOrder && agentNextStatus[detailOrder.status] && (
-              <Button onClick={() => handleProgressOrder(detailOrder)}>
-                <ArrowRight className="mr-2 h-4 w-4" /> Move to {statusLabels[agentNextStatus[detailOrder.status]]}
-              </Button>
-            )}
-            {detailOrder?.status === "packed" && !detailOrder?.driver_id && (
-              <Button variant="default" onClick={() => { setDriverDialog(detailOrder); setDriverForm({ name: "", phone: "", email: "", plate: "", driver_id: "" }); setUseExisting(false); setDetailOrder(null); }}>
-                <Truck className="mr-2 h-4 w-4" /> Assign Driver
-              </Button>
-            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Item Picking Dialog */}
+      <Dialog open={!!pickingOrder} onOpenChange={() => setPickingOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Pick Items — Order #{pickingOrder?.id.slice(0, 8)}</DialogTitle>
+            <DialogDescription>Mark each item as Picked or Not Available</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 max-h-[400px] overflow-y-auto">
+            {itemStatuses.map(item => (
+              <div key={item.id} className={`rounded-xl border p-4 ${
+                item.status === "picked" ? "border-primary/30 bg-primary/5" :
+                item.status === "not_available" ? "border-destructive/30 bg-destructive/5" :
+                "bg-card"
+              }`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-medium text-foreground">{item.product_name}</p>
+                    <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF ({item.unit})</p>
+                  </div>
+                  <Badge variant={item.status === "picked" ? "default" : item.status === "not_available" ? "destructive" : "secondary"} className="capitalize text-xs">
+                    {item.status === "not_available" ? "N/A" : item.status}
+                  </Badge>
+                </div>
+                {item.status === "pending" && (
+                  <div className="flex gap-2 mt-3">
+                    <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "picked")}>
+                      <Check className="h-3 w-3 mr-1" /> Picked
+                    </Button>
+                    <Button size="sm" variant="destructive" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "not_available")}>
+                      <XCircle className="h-3 w-3 mr-1" /> Not Available
+                    </Button>
+                  </div>
+                )}
+                {item.status === "not_available" && (
+                  <p className="text-xs text-destructive mt-2">Refund: {((item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
+                )}
+              </div>
+            ))}
+          </div>
+          {itemStatuses.length > 0 && itemStatuses.every(i => i.status !== "pending") && (
+            <div className="rounded-lg border bg-muted/50 p-3 text-sm">
+              <p className="text-foreground font-medium">Summary:</p>
+              <p className="text-muted-foreground">
+                ✅ Picked: {itemStatuses.filter(i => i.status === "picked").length} items •
+                ❌ Unavailable: {itemStatuses.filter(i => i.status === "not_available").length} items
+              </p>
+              {itemStatuses.some(i => i.status === "not_available") && (
+                <p className="text-destructive font-medium mt-1">
+                  Total Refund: {itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + (i.unit_price || 0) * (i.quantity || 1), 0).toLocaleString()} RWF
+                </p>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPickingOrder(null)}>Cancel</Button>
+            <Button
+              onClick={handleFinishPicking}
+              disabled={itemStatuses.some(i => i.status === "pending")}
+            >
+              <Package className="mr-2 h-4 w-4" /> Finish & Pack Order
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
