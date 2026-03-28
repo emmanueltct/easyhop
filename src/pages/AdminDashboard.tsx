@@ -96,14 +96,19 @@ const AdminDashboard = () => {
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
       <main className="container flex-1 py-8">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Shield className="h-6 w-6 text-primary" />
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <Shield className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
-          </div>
+          <Button variant="outline" onClick={handleGenerateDummyData} disabled={generatingData} className="rounded-xl">
+            {generatingData ? "Generating..." : "🧪 Generate Dummy Data"}
+          </Button>
         </div>
 
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-8">
