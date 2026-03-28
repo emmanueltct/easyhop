@@ -83,6 +83,14 @@ const CartDrawer = () => {
     }
   }, [cart?.market_id]);
 
+  // Fetch saved addresses
+  useEffect(() => {
+    if (user) {
+      supabase.from("delivery_addresses").select("*").eq("user_id", user.id).order("created_at", { ascending: false })
+        .then(({ data }) => setSavedAddresses((data as any) || []));
+    }
+  }, [user, checkoutOpen]);
+
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
       const d = haversineDistance(marketLat, marketLng, deliveryLat, deliveryLng);
@@ -125,7 +133,7 @@ const CartDrawer = () => {
       setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
     } catch {
       toast.error("Could not get your location. Please enter it manually.");
-      setDeliveryMode("manual");
+      setDeliveryMode("new");
     }
     setGettingLocation(false);
   };
@@ -137,10 +145,13 @@ const CartDrawer = () => {
       toast.error(`Minimum order amount is ${fees.min_order_amount.toLocaleString()} RWF`);
       return;
     }
-    setDeliveryMode("current");
+    setDeliveryMode(savedAddresses.length > 0 ? "saved" : "current");
     setDeliveryAddress("");
+    setDeliveryDescription("");
     setDeliveryLat(null);
     setDeliveryLng(null);
+    setSelectedSavedAddress("");
+    setNewAddressLabel("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -168,10 +179,22 @@ const CartDrawer = () => {
       let finalLat = deliveryLat;
       let finalLng = deliveryLng;
       let finalDistance = distanceKm;
-      if (deliveryMode === "manual" && !deliveryLat) {
+      if (deliveryMode === "new" && !deliveryLat) {
         finalLat = marketLat + 0.045;
         finalLng = marketLng + 0.045;
         finalDistance = 5;
+      }
+
+      // Save new address if requested
+      if (deliveryMode === "new" && saveNewAddress && deliveryAddress.trim() && user) {
+        await supabase.from("delivery_addresses").insert({
+          user_id: user.id,
+          label: newAddressLabel.trim() || "My Address",
+          address: deliveryAddress.trim(),
+          description: deliveryDescription.trim(),
+          lat: finalLat || 0,
+          lng: finalLng || 0,
+        });
       }
 
       const finalTransport = fees.delivery_mode === "negotiable" ? 0 : (
