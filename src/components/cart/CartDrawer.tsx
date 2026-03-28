@@ -46,12 +46,17 @@ const CartDrawer = () => {
   const [marketLat, setMarketLat] = useState(0);
   const [marketLng, setMarketLng] = useState(0);
 
-  const [deliveryMode, setDeliveryMode] = useState<"current" | "manual">("current");
+  const [deliveryMode, setDeliveryMode] = useState<"saved" | "current" | "new">("saved");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryDescription, setDeliveryDescription] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [distanceKm, setDistanceKm] = useState(0);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedSavedAddress, setSelectedSavedAddress] = useState<string>("");
+  const [newAddressLabel, setNewAddressLabel] = useState("");
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   useEffect(() => {
     supabase.from("platform_fees").select("*").limit(1).single().then(({ data }) => {
