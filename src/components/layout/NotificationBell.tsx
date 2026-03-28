@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
-import { Bell } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Bell, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
+import { toast } from "sonner";
 
 interface Notification {
   id: string;
@@ -19,6 +21,8 @@ export default function NotificationBell() {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+  const { permission, requestPermission, showNotification } = useDesktopNotifications();
+  const prevCountRef = useRef(0);
 
   const fetchNotifications = async () => {
     if (!user) return;
@@ -31,17 +35,29 @@ export default function NotificationBell() {
     setNotifications((data as Notification[]) || []);
   };
 
+  // Request desktop notification permission on first render
+  useEffect(() => {
+    if (user && permission === "default") {
+      requestPermission();
+    }
+  }, [user, permission, requestPermission]);
+
   useEffect(() => {
     fetchNotifications();
     if (!user) return;
     const channel = supabase
       .channel("notifications-" + user.id)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, () => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, (payload) => {
+        const newNotif = payload.new as Notification;
+        // Show desktop notification
+        showNotification(newNotif.title, newNotif.message);
+        // Show in-app toast
+        toast(newNotif.title, { description: newNotif.message });
         fetchNotifications();
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, showNotification]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
