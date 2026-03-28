@@ -22,6 +22,7 @@ import SellerDashboard from "./pages/SellerDashboard";
 import AgentDashboard from "./pages/AgentDashboard";
 import DriverDashboard from "./pages/DriverDashboard";
 import MyOrders from "./pages/MyOrders";
+import Wishlist from "./pages/Wishlist";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -56,6 +57,7 @@ const App = () => (
             <Route path="/agent" element={<ProtectedRoute allowedRoles={["agent"]}><AgentDashboard /></ProtectedRoute>} />
             <Route path="/driver" element={<ProtectedRoute allowedRoles={["driver"]}><DriverDashboard /></ProtectedRoute>} />
             <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
+            <Route path="/wishlist" element={<Wishlist />} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

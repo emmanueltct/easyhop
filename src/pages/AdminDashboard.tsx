@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,8 +13,9 @@ import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
 import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
+import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -61,6 +62,7 @@ const AdminDashboard = () => {
     { key: "users", label: "Users", icon: Users },
     { key: "markets", label: "Markets", icon: Store },
     { key: "products", label: "Products", icon: Package },
+    { key: "discounts", label: "Discounts", icon: Tag },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
     { key: "fees", label: "Fees", icon: BarChart3 },
@@ -104,6 +106,7 @@ const AdminDashboard = () => {
         {tab === "users" && <AdminUserManagement />}
         {tab === "markets" && <AdminMarketManagement />}
         {tab === "products" && <AdminProductManagement />}
+        {tab === "discounts" && <AdminDiscountManagement />}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
         {tab === "fees" && <AdminFeeConfiguration />}
