@@ -10,6 +10,20 @@ import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
+import { useWishlist } from "@/hooks/useWishlist";
+import { useState } from "react";
+import { toast } from "sonner";
+import ProductReviews from "@/components/product/ProductReviews";
+import MobileNav from "@/components/layout/MobileNav";
+import Footer from "@/components/layout/Footer";
+import { useProduct } from "@/hooks/useProducts";
+import { usePlatformFees } from "@/hooks/usePlatformFees";
+import { useMarkets } from "@/hooks/useMarkets";
+import { motion } from "framer-motion";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useCart } from "@/contexts/CartContext";
 import { useState } from "react";
 import { toast } from "sonner";
 

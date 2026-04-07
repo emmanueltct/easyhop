@@ -2,7 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign, RotateCcw, Truck, FolderTree, FileText, LayoutGrid, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,9 +16,16 @@ import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
 import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
+import AdminCommissionRules from "@/components/admin/AdminCommissionRules";
+import AdminRefundManagement from "@/components/admin/AdminRefundManagement";
+import AdminTransportQuantityRules from "@/components/admin/AdminTransportQuantityRules";
+import AdminCategoryManagement from "@/components/admin/AdminCategoryManagement";
+import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
+import AdminCMSPages from "@/components/admin/AdminCMSPages";
+import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "commission_rules" | "refunds" | "transport_rules" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -33,8 +40,6 @@ const AdminDashboard = () => {
       const { data, error } = await supabase.functions.invoke("generate-dummy-data");
       if (error) throw error;
       toast.success("Dummy data generated successfully!");
-      console.log("Results:", data);
-      // Refresh stats
       window.location.reload();
     } catch (err: any) {
       toast.error("Failed to generate dummy data: " + (err.message || "Unknown error"));
@@ -83,12 +88,19 @@ const AdminDashboard = () => {
     { key: "users", label: "Users", icon: Users },
     { key: "markets", label: "Markets", icon: Store },
     { key: "products", label: "Products", icon: Package },
+    { key: "categories", label: "Categories", icon: FolderTree },
     { key: "discounts", label: "Discounts", icon: Tag },
     { key: "commission", label: "Commission", icon: DollarSign },
+    { key: "commission_rules", label: "Commission Rules", icon: DollarSign },
+    { key: "order_analysis", label: "Order Analysis", icon: PieChart },
     { key: "analytics", label: "Analytics", icon: TrendingUp },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
+    { key: "refunds", label: "Refunds", icon: RotateCcw },
     { key: "fees", label: "Fees", icon: BarChart3 },
+    { key: "transport_rules", label: "Transport Rules", icon: Truck },
+    { key: "cms", label: "CMS Pages", icon: FileText },
+    { key: "dynamic_sections", label: "Sections", icon: LayoutGrid },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
@@ -125,8 +137,8 @@ const AdminDashboard = () => {
 
         <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
           {tabs.map(t => (
-            <Button key={t.key} variant={tab === t.key ? "default" : "ghost"} onClick={() => setTab(t.key)} className="rounded-xl whitespace-nowrap">
-              <t.icon className="mr-2 h-4 w-4" /> {t.label}
+            <Button key={t.key} variant={tab === t.key ? "default" : "ghost"} onClick={() => setTab(t.key)} className="rounded-xl whitespace-nowrap text-xs">
+              <t.icon className="mr-1 h-3.5 w-3.5" /> {t.label}
             </Button>
           ))}
         </div>
@@ -134,8 +146,11 @@ const AdminDashboard = () => {
         {tab === "users" && <AdminUserManagement />}
         {tab === "markets" && <AdminMarketManagement />}
         {tab === "products" && <AdminProductManagement />}
+        {tab === "categories" && <AdminCategoryManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
         {tab === "commission" && <AdminCommissionDashboard />}
+        {tab === "commission_rules" && <AdminCommissionRules />}
+        {tab === "order_analysis" && <AdminOrderAnalysis />}
         {tab === "analytics" && (
           <EarningsChart
             orders={allOrders}
@@ -148,7 +163,11 @@ const AdminDashboard = () => {
         )}
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
+        {tab === "refunds" && <AdminRefundManagement />}
         {tab === "fees" && <AdminFeeConfiguration />}
+        {tab === "transport_rules" && <AdminTransportQuantityRules />}
+        {tab === "cms" && <AdminCMSPages />}
+        {tab === "dynamic_sections" && <AdminDynamicSections />}
         {tab === "logs" && <AdminActivityLogs />}
       </main>
       <Footer />
