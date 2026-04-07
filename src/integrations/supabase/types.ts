@@ -121,23 +121,94 @@ export type Database = {
       categories: {
         Row: {
           created_at: string
+          description: string | null
           icon: string
           id: string
+          image_url: string | null
           name: string
         }
         Insert: {
           created_at?: string
+          description?: string | null
           icon?: string
           id?: string
+          image_url?: string | null
           name: string
         }
         Update: {
           created_at?: string
+          description?: string | null
           icon?: string
           id?: string
+          image_url?: string | null
           name?: string
         }
         Relationships: []
+      }
+      cms_pages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          slug: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          content?: string
+          created_at?: string
+          id?: string
+          slug: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          slug?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      commission_rules: {
+        Row: {
+          created_at: string
+          id: string
+          market_id: string | null
+          ranges: Json
+          rule_type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          market_id?: string | null
+          ranges?: Json
+          rule_type?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          market_id?: string | null
+          ranges?: Json
+          rule_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_rules_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       delivery_addresses: {
         Row: {
@@ -205,6 +276,42 @@ export type Database = {
           registered_by?: string
           user_id?: string | null
           vehicle_plate?: string
+        }
+        Relationships: []
+      }
+      dynamic_sections: {
+        Row: {
+          active: boolean
+          content: Json
+          created_at: string
+          id: string
+          image_url: string | null
+          section_type: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          content?: Json
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          section_type?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          content?: Json
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          section_type?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -533,6 +640,33 @@ export type Database = {
           },
         ]
       }
+      product_reviews: {
+        Row: {
+          comment: string
+          created_at: string
+          id: string
+          product_id: string
+          rating: number
+          user_id: string
+        }
+        Insert: {
+          comment?: string
+          created_at?: string
+          id?: string
+          product_id: string
+          rating?: number
+          user_id: string
+        }
+        Update: {
+          comment?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          rating?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       product_variations: {
         Row: {
           created_at: string
@@ -618,11 +752,16 @@ export type Database = {
           avatar_url: string | null
           blacklist_reason: string | null
           created_at: string
+          district: string | null
           email: string | null
           full_name: string | null
           id: string
+          location_description: string | null
           phone: string | null
+          profile_completed: boolean | null
+          sector: string | null
           status: string
+          street_address: string | null
           updated_at: string
           user_id: string
         }
@@ -631,11 +770,16 @@ export type Database = {
           avatar_url?: string | null
           blacklist_reason?: string | null
           created_at?: string
+          district?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
+          location_description?: string | null
           phone?: string | null
+          profile_completed?: boolean | null
+          sector?: string | null
           status?: string
+          street_address?: string | null
           updated_at?: string
           user_id: string
         }
@@ -644,13 +788,87 @@ export type Database = {
           avatar_url?: string | null
           blacklist_reason?: string | null
           created_at?: string
+          district?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
+          location_description?: string | null
           phone?: string | null
+          profile_completed?: boolean | null
+          sector?: string | null
           status?: string
+          street_address?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      refund_reports: {
+        Row: {
+          buyer_id: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          id: string
+          order_id: string
+          order_item_status_id: string | null
+          product_name: string
+          refund_amount: number
+          seller_id: string | null
+          status: string
+        }
+        Insert: {
+          buyer_id: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          order_item_status_id?: string | null
+          product_name?: string
+          refund_amount?: number
+          seller_id?: string | null
+          status?: string
+        }
+        Update: {
+          buyer_id?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          order_item_status_id?: string | null
+          product_name?: string
+          refund_amount?: number
+          seller_id?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      transport_quantity_rules: {
+        Row: {
+          created_at: string
+          extra_cost: number
+          id: string
+          max_qty: number
+          min_qty: number
+          unit_type: string
+        }
+        Insert: {
+          created_at?: string
+          extra_cost?: number
+          id?: string
+          max_qty?: number
+          min_qty?: number
+          unit_type?: string
+        }
+        Update: {
+          created_at?: string
+          extra_cost?: number
+          id?: string
+          max_qty?: number
+          min_qty?: number
+          unit_type?: string
         }
         Relationships: []
       }

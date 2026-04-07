@@ -1,0 +1,75 @@
+import { useState } from "react";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import MobileNav from "@/components/layout/MobileNav";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { MessageCircle, Mail, Phone, Send } from "lucide-react";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
+
+const ContactSupport = () => {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name || !email || !message) { toast.error("Please fill in all fields"); return; }
+    setSending(true);
+    setTimeout(() => {
+      toast.success("Your message has been sent! We'll get back to you soon.");
+      setName(""); setEmail(""); setMessage("");
+      setSending(false);
+    }, 1000);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container py-8 max-w-2xl">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="mb-8 text-center">
+            <h1 className="text-3xl font-bold text-foreground">Contact Support</h1>
+            <p className="mt-2 text-muted-foreground">We're here to help. Reach out via form, email, or WhatsApp.</p>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-3 mb-8">
+            <div className="rounded-xl border bg-card p-5 text-center">
+              <Mail className="mx-auto h-8 w-8 text-primary mb-2" />
+              <p className="font-semibold text-foreground">Email</p>
+              <a href="mailto:hello@sokofresh.rw" className="text-sm text-primary hover:underline">hello@sokofresh.rw</a>
+            </div>
+            <div className="rounded-xl border bg-card p-5 text-center">
+              <Phone className="mx-auto h-8 w-8 text-primary mb-2" />
+              <p className="font-semibold text-foreground">Phone</p>
+              <a href="tel:+250788000000" className="text-sm text-primary hover:underline">+250 788 000 000</a>
+            </div>
+            <div className="rounded-xl border bg-card p-5 text-center">
+              <MessageCircle className="mx-auto h-8 w-8 text-primary mb-2" />
+              <p className="font-semibold text-foreground">WhatsApp</p>
+              <a href="https://wa.me/250788000000" target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Chat with us</a>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="rounded-xl border bg-card p-6 space-y-4">
+            <h2 className="text-lg font-semibold text-foreground">Send us a message</h2>
+            <div><Label>Your Name</Label><Input value={name} onChange={e => setName(e.target.value)} className="mt-1" /></div>
+            <div><Label>Email Address</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1" /></div>
+            <div><Label>Message</Label><Textarea value={message} onChange={e => setMessage(e.target.value)} className="mt-1" rows={5} placeholder="How can we help?" /></div>
+            <Button type="submit" disabled={sending} className="w-full rounded-xl" size="lg">
+              <Send className="h-4 w-4 mr-2" /> {sending ? "Sending..." : "Send Message"}
+            </Button>
+          </form>
+        </motion.div>
+      </main>
+      <Footer />
+      <MobileNav />
+    </div>
+  );
+};
+
+export default ContactSupport;

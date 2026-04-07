@@ -1,0 +1,161 @@
+import { useState, useEffect } from "react";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { User, Save, MapPin, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { motion } from "framer-motion";
+
+const ProfilePage = () => {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [district, setDistrict] = useState("");
+  const [sector, setSector] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
+  const [locationDesc, setLocationDesc] = useState("");
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetch = async () => {
+      setLoading(true);
+      const { data } = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
+      if (data) {
+        setProfile(data);
+        setFullName(data.full_name || "");
+        setPhone(data.phone || "");
+        setDistrict((data as any).district || "");
+        setSector((data as any).sector || "");
+        setStreetAddress((data as any).street_address || "");
+        setLocationDesc((data as any).location_description || "");
+      }
+      setLoading(false);
+    };
+    fetch();
+  }, [user]);
+
+  const handleSave = async () => {
+    if (!user) return;
+    setSaving(true);
+    const { error } = await supabase.from("profiles").update({
+      full_name: fullName, phone, district, sector, street_address: streetAddress,
+      location_description: locationDesc, profile_completed: !!(fullName && phone),
+    }).eq("user_id", user.id);
+    if (error) { toast.error("Failed to update profile"); setSaving(false); return; }
+    toast.success("Profile updated!");
+    setSaving(false);
+  };
+
+  const handleChangePassword = async () => {
+    if (newPassword.length < 6) { toast.error("Password must be at least 6 characters"); return; }
+    if (newPassword !== confirmPassword) { toast.error("Passwords do not match"); return; }
+    setChangingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) { toast.error("Failed to change password: " + error.message); setChangingPassword(false); return; }
+    toast.success("Password changed successfully!");
+    setNewPassword(""); setConfirmPassword("");
+    setChangingPassword(false);
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container py-20 text-center text-muted-foreground">Please sign in to view your profile</main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container py-20 flex justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></main>
+        <Footer />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container py-8 max-w-2xl">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="mb-8 flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <User className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
+              <p className="text-sm text-muted-foreground">{profile?.email || user.email}</p>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {/* Personal Info */}
+            <div className="rounded-xl border bg-card p-6">
+              <h2 className="text-lg font-semibold text-foreground mb-4">Personal Information</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><Label>Full Name</Label><Input value={fullName} onChange={e => setFullName(e.target.value)} className="mt-1" /></div>
+                <div><Label>Phone</Label><Input value={phone} onChange={e => setPhone(e.target.value)} className="mt-1" placeholder="+250 788 000 000" /></div>
+                <div><Label>Email</Label><Input value={profile?.email || user.email || ""} disabled className="mt-1 bg-muted" /></div>
+                <div><Label>Auth Provider</Label><Input value={profile?.auth_provider || "manual"} disabled className="mt-1 bg-muted capitalize" /></div>
+              </div>
+            </div>
+
+            {/* Address */}
+            <div className="rounded-xl border bg-card p-6">
+              <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-primary" /> Address
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><Label>District</Label><Input value={district} onChange={e => setDistrict(e.target.value)} className="mt-1" /></div>
+                <div><Label>Sector</Label><Input value={sector} onChange={e => setSector(e.target.value)} className="mt-1" /></div>
+                <div className="sm:col-span-2"><Label>Street Address</Label><Input value={streetAddress} onChange={e => setStreetAddress(e.target.value)} className="mt-1" /></div>
+                <div className="sm:col-span-2">
+                  <Label>Location Description</Label>
+                  <Textarea value={locationDesc} onChange={e => setLocationDesc(e.target.value)} className="mt-1" placeholder="e.g., Blue gate near primary school" rows={2} />
+                </div>
+              </div>
+            </div>
+
+            <Button onClick={handleSave} disabled={saving} className="w-full rounded-xl" size="lg">
+              <Save className="h-4 w-4 mr-2" /> {saving ? "Saving..." : "Save Profile"}
+            </Button>
+
+            {/* Password */}
+            <div className="rounded-xl border bg-card p-6">
+              <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                <Lock className="h-4 w-4 text-primary" /> Change Password
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><Label>New Password</Label><Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1" /></div>
+                <div><Label>Confirm Password</Label><Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1" /></div>
+              </div>
+              <Button onClick={handleChangePassword} disabled={changingPassword} variant="outline" className="mt-4 rounded-xl">
+                {changingPassword ? "Changing..." : "Change Password"}
+              </Button>
+            </div>
+          </div>
+        </motion.div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default ProfilePage;

@@ -10,14 +10,17 @@ import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
+import { useWishlist } from "@/hooks/useWishlist";
 import { useState } from "react";
 import { toast } from "sonner";
+import ProductReviews from "@/components/product/ProductReviews";
 
 const ProductDetail = () => {
   const { id } = useParams();
   const { product, loading } = useProduct(id);
   const { markets } = useMarkets();
   const { addToCart } = useCart();
+  const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission } = usePlatformFees();
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
@@ -238,8 +241,8 @@ const ProductDetail = () => {
                   >
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
-                  <Button variant="outline" size="lg" className="rounded-xl">
-                    <Heart className="h-5 w-5" />
+                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)}>
+                    <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
                   </Button>
                 </div>
 
@@ -303,6 +306,9 @@ const ProductDetail = () => {
             </div>
           </motion.div>
         )}
+
+        {/* Reviews */}
+        {product && <ProductReviews productId={product.id} />}
       </main>
       <Footer />
       <MobileNav />

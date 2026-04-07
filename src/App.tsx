@@ -24,6 +24,9 @@ import DriverDashboard from "./pages/DriverDashboard";
 import DriverLogin from "./pages/DriverLogin";
 import MyOrders from "./pages/MyOrders";
 import Wishlist from "./pages/Wishlist";
+import ProfilePage from "./pages/ProfilePage";
+import CMSPage from "./pages/CMSPage";
+import ContactSupport from "./pages/ContactSupport";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -49,6 +52,8 @@ const App = () => (
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/page/:slug" element={<CMSPage />} />
+            <Route path="/contact" element={<ContactSupport />} />
 
             {/* Role-based redirect after login */}
             <Route path="/dashboard" element={<ProtectedRoute><RoleRedirect /></ProtectedRoute>} />
@@ -60,6 +65,7 @@ const App = () => (
             <Route path="/driver" element={<ProtectedRoute allowedRoles={["driver"]}><DriverDashboard /></ProtectedRoute>} />
             <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
             <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

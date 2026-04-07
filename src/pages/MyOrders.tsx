@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -51,6 +51,18 @@ const MyOrders = () => {
     const { error } = await supabase.from("orders").update({ status: "buyer_confirmed" }).eq("id", order.id);
     if (error) { toast.error("Failed to confirm"); return; }
     toast.success("Order receipt confirmed! Thank you.");
+    fetchOrders();
+    if (detailOrder?.id === order.id) setDetailOrder(null);
+  };
+
+  const handleCancelOrder = async (order: any) => {
+    if (order.status !== "pending_payment" && order.status !== "payment_confirmed") {
+      toast.error("Can only cancel orders before shopping starts");
+      return;
+    }
+    const { error } = await supabase.from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    if (error) { toast.error("Failed to cancel order"); return; }
+    toast.success("Order cancelled");
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(null);
   };
@@ -111,11 +123,16 @@ const MyOrders = () => {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {o.status === "delivered" && (
-                        <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
-                          <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
-                        </Button>
-                      )}
+                       {o.status === "delivered" && (
+                         <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
+                           <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
+                         </Button>
+                       )}
+                       {(o.status === "pending_payment" || o.status === "payment_confirmed") && (
+                         <Button size="sm" variant="outline" className="h-8 text-xs rounded-xl text-destructive hover:text-destructive" onClick={() => handleCancelOrder(o)}>
+                           <XCircle className="h-3 w-3 mr-1" /> Cancel
+                         </Button>
+                       )}
                     </div>
                   </td>
                 </motion.tr>
