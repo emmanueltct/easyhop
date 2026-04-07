@@ -103,6 +103,11 @@ const Header = () => {
                 </div>
               </div>
               {user && (
+                <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => navigate("/profile")} title="My Profile">
+                  <User className="h-5 w-5" />
+                </Button>
+              )}
+              {user && (
                 <Button variant="ghost" size="icon" className="hidden sm:flex" onClick={() => navigate("/my-orders")} title="My Orders">
                   <ClipboardList className="h-5 w-5" />
                 </Button>
