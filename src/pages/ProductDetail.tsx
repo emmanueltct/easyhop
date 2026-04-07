@@ -306,6 +306,9 @@ const ProductDetail = () => {
             </div>
           </motion.div>
         )}
+
+        {/* Reviews */}
+        {product && <ProductReviews productId={product.id} />}
       </main>
       <Footer />
       <MobileNav />
