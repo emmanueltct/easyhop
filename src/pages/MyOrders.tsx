@@ -123,11 +123,16 @@ const MyOrders = () => {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {o.status === "delivered" && (
-                        <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
-                          <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
-                        </Button>
-                      )}
+                       {o.status === "delivered" && (
+                         <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
+                           <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
+                         </Button>
+                       )}
+                       {(o.status === "pending_payment" || o.status === "payment_confirmed") && (
+                         <Button size="sm" variant="outline" className="h-8 text-xs rounded-xl text-destructive hover:text-destructive" onClick={() => handleCancelOrder(o)}>
+                           <XCircle className="h-3 w-3 mr-1" /> Cancel
+                         </Button>
+                       )}
                     </div>
                   </td>
                 </motion.tr>
