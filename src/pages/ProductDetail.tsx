@@ -241,8 +241,8 @@ const ProductDetail = () => {
                   >
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
-                  <Button variant="outline" size="lg" className="rounded-xl">
-                    <Heart className="h-5 w-5" />
+                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)}>
+                    <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
                   </Button>
                 </div>
 
