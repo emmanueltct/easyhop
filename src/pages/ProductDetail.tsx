@@ -20,6 +20,7 @@ const ProductDetail = () => {
   const { product, loading } = useProduct(id);
   const { markets } = useMarkets();
   const { addToCart } = useCart();
+  const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission } = usePlatformFees();
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
