@@ -55,6 +55,18 @@ const MyOrders = () => {
     if (detailOrder?.id === order.id) setDetailOrder(null);
   };
 
+  const handleCancelOrder = async (order: any) => {
+    if (order.status !== "pending_payment" && order.status !== "payment_confirmed") {
+      toast.error("Can only cancel orders before shopping starts");
+      return;
+    }
+    const { error } = await supabase.from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    if (error) { toast.error("Failed to cancel order"); return; }
+    toast.success("Order cancelled");
+    fetchOrders();
+    if (detailOrder?.id === order.id) setDetailOrder(null);
+  };
+
   const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
   const paginated = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
