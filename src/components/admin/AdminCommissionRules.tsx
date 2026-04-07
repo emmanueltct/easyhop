@@ -62,7 +62,7 @@ export default function AdminCommissionRules() {
     const payload = {
       market_id: formMarket === "global" ? null : formMarket,
       rule_type: formType,
-      ranges: formRanges,
+      ranges: JSON.parse(JSON.stringify(formRanges)),
     };
 
     if (editRule) {
