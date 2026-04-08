@@ -58,18 +58,24 @@ const CartDrawer = () => {
   const [newAddressLabel, setNewAddressLabel] = useState("");
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
+  const [transportRules, setTransportRules] = useState<any[]>([]);
+
   useEffect(() => {
-    supabase.from("platform_fees").select("*").limit(1).single().then(({ data }) => {
-      if (data) setFees({
-        client_fee_percent: Number(data.client_fee_percent),
-        transport_fee_per_km: data.transport_fee_per_km,
-        commission_mode: (data as any).commission_mode || "buyer",
-        delivery_mode: (data as any).delivery_mode || "calculated",
-        delivery_base_price: (data as any).delivery_base_price || 1500,
-        delivery_base_km: Number((data as any).delivery_base_km || 3),
-        delivery_extra_per_km: (data as any).delivery_extra_per_km || 300,
-        min_order_amount: (data as any).min_order_amount || 0,
+    Promise.all([
+      supabase.from("platform_fees").select("*").limit(1).single(),
+      supabase.from("transport_quantity_rules").select("*").order("min_qty", { ascending: true }),
+    ]).then(([{ data: feesData }, { data: rulesData }]) => {
+      if (feesData) setFees({
+        client_fee_percent: Number(feesData.client_fee_percent),
+        transport_fee_per_km: feesData.transport_fee_per_km,
+        commission_mode: (feesData as any).commission_mode || "buyer",
+        delivery_mode: (feesData as any).delivery_mode || "calculated",
+        delivery_base_price: (feesData as any).delivery_base_price || 1500,
+        delivery_base_km: Number((feesData as any).delivery_base_km || 3),
+        delivery_extra_per_km: (feesData as any).delivery_extra_per_km || 300,
+        min_order_amount: (feesData as any).min_order_amount || 0,
       });
+      setTransportRules(rulesData || []);
     });
   }, []);
 
