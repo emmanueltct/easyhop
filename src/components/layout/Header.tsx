@@ -16,6 +16,8 @@ const Header = () => {
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
   const { itemCount, setIsOpen } = useCart();
+  const { wishlistIds } = useWishlist();
+  const wishlistCount = wishlistIds.size;
   const [profileName, setProfileName] = useState<string | null>(null);
 
   useEffect(() => {
