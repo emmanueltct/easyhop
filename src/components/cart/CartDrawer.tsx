@@ -213,11 +213,26 @@ const CartDrawer = () => {
         });
       }
 
-      const finalTransport = fees.delivery_mode === "negotiable" ? 0 : (
+      const finalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
         finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
         fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
       );
+      const finalQuantityFee = quantityFee;
+      const finalTransport = finalDistanceCost + finalQuantityFee;
       const finalGrand = total + serviceFee + finalTransport;
+
+      // Build commission snapshot
+      const commissionSnapshot = {
+        mode: fees.commission_mode,
+        client_fee_percent: fees.client_fee_percent,
+        service_fee: serviceFee,
+        items: snapshot.map((item: any) => ({
+          product_name: item.product_name,
+          seller_price: item.unit_price,
+          buyer_price: item.unit_price,
+          commission: 0,
+        })),
+      };
 
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
@@ -229,6 +244,9 @@ const CartDrawer = () => {
         cart_snapshot: snapshot,
         platform_fee: serviceFee,
         transport_fee: finalTransport,
+        distance_cost: finalDistanceCost,
+        quantity_fee: finalQuantityFee,
+        commission_snapshot: commissionSnapshot,
         delivery_address: deliveryAddress,
         delivery_lat: finalLat,
         delivery_lng: finalLng,
