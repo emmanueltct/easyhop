@@ -57,8 +57,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: index * 0.08 }}
     >
-      <div className="group overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover">
-        <Link to={`/products/${product.id}`} className="relative block h-44 overflow-hidden bg-muted">
+      <div className={`group overflow-hidden rounded-2xl border shadow-market transition-all hover:shadow-card-hover min-w-0 ${discountInfo.hasDiscount ? "bg-destructive/5 border-destructive/20" : "bg-card"}`}>
+        <Link to={`/products/${product.id}`} className="relative block aspect-[4/3] overflow-hidden bg-muted">
           {product.image_url ? (
             <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
           ) : (

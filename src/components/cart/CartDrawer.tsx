@@ -58,18 +58,24 @@ const CartDrawer = () => {
   const [newAddressLabel, setNewAddressLabel] = useState("");
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
+  const [transportRules, setTransportRules] = useState<any[]>([]);
+
   useEffect(() => {
-    supabase.from("platform_fees").select("*").limit(1).single().then(({ data }) => {
-      if (data) setFees({
-        client_fee_percent: Number(data.client_fee_percent),
-        transport_fee_per_km: data.transport_fee_per_km,
-        commission_mode: (data as any).commission_mode || "buyer",
-        delivery_mode: (data as any).delivery_mode || "calculated",
-        delivery_base_price: (data as any).delivery_base_price || 1500,
-        delivery_base_km: Number((data as any).delivery_base_km || 3),
-        delivery_extra_per_km: (data as any).delivery_extra_per_km || 300,
-        min_order_amount: (data as any).min_order_amount || 0,
+    Promise.all([
+      supabase.from("platform_fees").select("*").limit(1).single(),
+      supabase.from("transport_quantity_rules").select("*").order("min_qty", { ascending: true }),
+    ]).then(([{ data: feesData }, { data: rulesData }]) => {
+      if (feesData) setFees({
+        client_fee_percent: Number(feesData.client_fee_percent),
+        transport_fee_per_km: feesData.transport_fee_per_km,
+        commission_mode: (feesData as any).commission_mode || "buyer",
+        delivery_mode: (feesData as any).delivery_mode || "calculated",
+        delivery_base_price: (feesData as any).delivery_base_price || 1500,
+        delivery_base_km: Number((feesData as any).delivery_base_km || 3),
+        delivery_extra_per_km: (feesData as any).delivery_extra_per_km || 300,
+        min_order_amount: (feesData as any).min_order_amount || 0,
       });
+      setTransportRules(rulesData || []);
     });
   }, []);
 
@@ -100,8 +106,8 @@ const CartDrawer = () => {
     }
   }, [deliveryLat, deliveryLng, marketLat, marketLng]);
 
-  // Calculate transport based on delivery mode
-  const calculateTransport = () => {
+  // Calculate distance-based transport
+  const calculateDistanceCost = () => {
     if (fees.delivery_mode === "negotiable") return 0;
     if (distanceKm <= 0) return 0;
     const baseKm = Number(fees.delivery_base_km);
@@ -109,9 +115,19 @@ const CartDrawer = () => {
     return fees.delivery_base_price + Math.round((distanceKm - baseKm) * fees.delivery_extra_per_km);
   };
 
+  // Calculate quantity-based transport fee
+  const calculateQuantityFee = () => {
+    if (!cart || transportRules.length === 0) return 0;
+    const totalQty = cart.items.reduce((s, i) => s + i.quantity * i.unit_quantity, 0);
+    const match = transportRules.find((r: any) => totalQty >= Number(r.min_qty) && totalQty <= Number(r.max_qty));
+    return match ? Number(match.extra_cost) : 0;
+  };
+
   const serviceFee = fees.commission_mode === "buyer" || fees.commission_mode === "shared"
     ? Math.round(total * fees.client_fee_percent / 100) : 0;
-  const transportFee = calculateTransport();
+  const distanceCost = calculateDistanceCost();
+  const quantityFee = calculateQuantityFee();
+  const transportFee = distanceCost + quantityFee;
   const grandTotal = total + serviceFee + transportFee;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -197,11 +213,26 @@ const CartDrawer = () => {
         });
       }
 
-      const finalTransport = fees.delivery_mode === "negotiable" ? 0 : (
+      const finalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
         finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
         fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
       );
+      const finalQuantityFee = quantityFee;
+      const finalTransport = finalDistanceCost + finalQuantityFee;
       const finalGrand = total + serviceFee + finalTransport;
+
+      // Build commission snapshot
+      const commissionSnapshot = {
+        mode: fees.commission_mode,
+        client_fee_percent: fees.client_fee_percent,
+        service_fee: serviceFee,
+        items: snapshot.map((item: any) => ({
+          product_name: item.product_name,
+          seller_price: item.unit_price,
+          buyer_price: item.unit_price,
+          commission: 0,
+        })),
+      };
 
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
@@ -213,6 +244,9 @@ const CartDrawer = () => {
         cart_snapshot: snapshot,
         platform_fee: serviceFee,
         transport_fee: finalTransport,
+        distance_cost: finalDistanceCost,
+        quantity_fee: finalQuantityFee,
+        commission_snapshot: commissionSnapshot,
         delivery_address: deliveryAddress,
         delivery_lat: finalLat,
         delivery_lng: finalLng,
