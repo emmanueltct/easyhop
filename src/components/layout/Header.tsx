@@ -80,6 +80,11 @@ const Header = () => {
           {user && <NotificationBell />}
           <Button variant="ghost" size="icon" className="relative hidden sm:flex" onClick={() => navigate("/wishlist")}>
             <Heart className="h-5 w-5" />
+            {wishlistCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+                {wishlistCount}
+              </span>
+            )}
           </Button>
           <Button variant="ghost" size="icon" className="relative" onClick={() => setIsOpen(true)}>
             <ShoppingCart className="h-5 w-5" />
