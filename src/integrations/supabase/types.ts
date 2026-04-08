@@ -389,6 +389,7 @@ export type Database = {
           product_name: string
           quantity: number
           refund_amount: number
+          seller_id: string | null
           status: string
           unit: string
           unit_price: number
@@ -402,6 +403,7 @@ export type Database = {
           product_name: string
           quantity?: number
           refund_amount?: number
+          seller_id?: string | null
           status?: string
           unit?: string
           unit_price?: number
@@ -415,6 +417,7 @@ export type Database = {
           product_name?: string
           quantity?: number
           refund_amount?: number
+          seller_id?: string | null
           status?: string
           unit?: string
           unit_price?: number
@@ -428,17 +431,20 @@ export type Database = {
           agent_commission: number
           assigned_agent_id: string | null
           cart_snapshot: Json
+          commission_snapshot: Json
           created_at: string
           delivery_address: string | null
           delivery_distance_km: number | null
           delivery_lat: number | null
           delivery_lng: number | null
+          distance_cost: number
           driver_id: string | null
           id: string
           market_id: string
           payment_amount: number | null
           payment_tx_id: string | null
           platform_fee: number
+          quantity_fee: number
           refund_amount: number
           status: string
           total: number
@@ -450,17 +456,20 @@ export type Database = {
           agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
+          commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
+          distance_cost?: number
           driver_id?: string | null
           id?: string
           market_id: string
           payment_amount?: number | null
           payment_tx_id?: string | null
           platform_fee?: number
+          quantity_fee?: number
           refund_amount?: number
           status?: string
           total?: number
@@ -472,17 +481,20 @@ export type Database = {
           agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
+          commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
+          distance_cost?: number
           driver_id?: string | null
           id?: string
           market_id?: string
           payment_amount?: number | null
           payment_tx_id?: string | null
           platform_fee?: number
+          quantity_fee?: number
           refund_amount?: number
           status?: string
           total?: number
@@ -803,6 +815,94 @@ export type Database = {
         }
         Relationships: []
       }
+      refund_items: {
+        Row: {
+          id: string
+          order_item_status_id: string | null
+          product_id: string | null
+          product_name: string
+          quantity: number
+          reason: string | null
+          refund_amount: number
+          refund_id: string
+          seller_id: string | null
+          unit_price: number
+        }
+        Insert: {
+          id?: string
+          order_item_status_id?: string | null
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          reason?: string | null
+          refund_amount?: number
+          refund_id: string
+          seller_id?: string | null
+          unit_price?: number
+        }
+        Update: {
+          id?: string
+          order_item_status_id?: string | null
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          reason?: string | null
+          refund_amount?: number
+          refund_id?: string
+          seller_id?: string | null
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_items_refund_id_fkey"
+            columns: ["refund_id"]
+            isOneToOne: false
+            referencedRelation: "refunds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      refund_logs: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          new_status: string | null
+          note: string | null
+          old_status: string | null
+          performed_by: string
+          refund_id: string
+        }
+        Insert: {
+          action?: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          old_status?: string | null
+          performed_by: string
+          refund_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          old_status?: string | null
+          performed_by?: string
+          refund_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_logs_refund_id_fkey"
+            columns: ["refund_id"]
+            isOneToOne: false
+            referencedRelation: "refunds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       refund_reports: {
         Row: {
           buyer_id: string
@@ -842,6 +942,42 @@ export type Database = {
           refund_amount?: number
           seller_id?: string | null
           status?: string
+        }
+        Relationships: []
+      }
+      refunds: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          created_by: string
+          id: string
+          order_id: string
+          processed_at: string | null
+          processed_by: string | null
+          status: string
+          total_refund_amount: number
+        }
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          order_id: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          total_refund_amount?: number
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          order_id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          total_refund_amount?: number
         }
         Relationships: []
       }
