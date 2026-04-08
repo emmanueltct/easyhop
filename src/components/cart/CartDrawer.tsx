@@ -106,8 +106,8 @@ const CartDrawer = () => {
     }
   }, [deliveryLat, deliveryLng, marketLat, marketLng]);
 
-  // Calculate transport based on delivery mode
-  const calculateTransport = () => {
+  // Calculate distance-based transport
+  const calculateDistanceCost = () => {
     if (fees.delivery_mode === "negotiable") return 0;
     if (distanceKm <= 0) return 0;
     const baseKm = Number(fees.delivery_base_km);
@@ -115,9 +115,19 @@ const CartDrawer = () => {
     return fees.delivery_base_price + Math.round((distanceKm - baseKm) * fees.delivery_extra_per_km);
   };
 
+  // Calculate quantity-based transport fee
+  const calculateQuantityFee = () => {
+    if (!cart || transportRules.length === 0) return 0;
+    const totalQty = cart.items.reduce((s, i) => s + i.quantity * i.unit_quantity, 0);
+    const match = transportRules.find((r: any) => totalQty >= Number(r.min_qty) && totalQty <= Number(r.max_qty));
+    return match ? Number(match.extra_cost) : 0;
+  };
+
   const serviceFee = fees.commission_mode === "buyer" || fees.commission_mode === "shared"
     ? Math.round(total * fees.client_fee_percent / 100) : 0;
-  const transportFee = calculateTransport();
+  const distanceCost = calculateDistanceCost();
+  const quantityFee = calculateQuantityFee();
+  const transportFee = distanceCost + quantityFee;
   const grandTotal = total + serviceFee + transportFee;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
