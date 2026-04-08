@@ -4,7 +4,8 @@ import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Heart, Trash2 } from "lucide-react";
+import { useCart } from "@/contexts/CartContext";
+import { Heart, Trash2, ShoppingCart, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
@@ -12,6 +13,7 @@ import { toast } from "sonner";
 
 const Wishlist = () => {
   const { user } = useAuth();
+  const { addToCart } = useCart();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -35,6 +37,59 @@ const Wishlist = () => {
     fetchWishlist();
   };
 
+  const handleClearAll = async () => {
+    if (!user) return;
+    await supabase.from("wishlists").delete().eq("user_id", user.id);
+    toast.success("Wishlist cleared");
+    setItems([]);
+  };
+
+  const handleMoveToCart = async (item: any) => {
+    if (!item.products?.id) return;
+    // Find cheapest available listing & variation
+    const { data: listings } = await supabase
+      .from("product_market_listings")
+      .select("id, market_id, seller_id, status")
+      .eq("product_id", item.product_id)
+      .eq("status", "active");
+
+    if (!listings || listings.length === 0) {
+      toast.error("No active listings for this product");
+      return;
+    }
+
+    const listingIds = listings.map((l: any) => l.id);
+    const { data: variations } = await supabase
+      .from("product_variations")
+      .select("*")
+      .in("listing_id", listingIds)
+      .order("price", { ascending: true })
+      .limit(1);
+
+    if (!variations || variations.length === 0) {
+      toast.error("No pricing available");
+      return;
+    }
+
+    const cheapest = variations[0];
+    const listing = listings.find((l: any) => l.id === cheapest.listing_id);
+    if (!listing) return;
+
+    await addToCart({
+      productId: item.product_id,
+      productName: item.products.name,
+      variationId: cheapest.id,
+      marketId: listing.market_id,
+      unitPrice: cheapest.price,
+      unit: cheapest.unit,
+      unitQuantity: Number(cheapest.quantity),
+    });
+
+    // Remove from wishlist after adding to cart
+    await supabase.from("wishlists").delete().eq("id", item.id);
+    fetchWishlist();
+  };
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background">
@@ -55,14 +110,21 @@ const Wishlist = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container py-8">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10">
-            <Heart className="h-6 w-6 text-destructive" />
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10">
+              <Heart className="h-6 w-6 text-destructive" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">My Wishlist</h1>
+              <p className="text-sm text-muted-foreground">{items.length} saved items</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">My Wishlist</h1>
-            <p className="text-sm text-muted-foreground">{items.length} saved items</p>
-          </div>
+          {items.length > 0 && (
+            <Button variant="outline" size="sm" className="rounded-xl text-destructive hover:text-destructive" onClick={handleClearAll}>
+              <X className="h-3 w-3 mr-1" /> Clear All
+            </Button>
+          )}
         </div>
 
         {loading ? (
@@ -98,9 +160,14 @@ const Wishlist = () => {
                       <h3 className="font-bold text-card-foreground hover:text-primary transition-colors">{item.products?.name || "Product"}</h3>
                     </Link>
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.products?.description}</p>
-                    <Button variant="outline" size="sm" className="mt-3 w-full rounded-xl text-destructive hover:text-destructive" onClick={() => handleRemove(item.id)}>
-                      <Trash2 className="h-3 w-3 mr-1" /> Remove
-                    </Button>
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleMoveToCart(item)}>
+                        <ShoppingCart className="h-3 w-3 mr-1" /> Add to Cart
+                      </Button>
+                      <Button variant="outline" size="sm" className="rounded-xl text-destructive hover:text-destructive" onClick={() => handleRemove(item.id)}>
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 </motion.div>
               ))}

@@ -142,7 +142,7 @@ const AgentDashboard = () => {
   };
 
   const handleFinishPicking = async () => {
-    if (!pickingOrder) return;
+    if (!pickingOrder || !user) return;
     const totalRefund = itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
 
     // Update order with refund amount and move to packed
@@ -152,7 +152,52 @@ const AgentDashboard = () => {
     } as any).eq("id", pickingOrder.id);
 
     const unavailableItems = itemStatuses.filter(i => i.status === "not_available");
-    if (unavailableItems.length > 0) {
+
+    // Auto-create refund records for unavailable items
+    if (unavailableItems.length > 0 && totalRefund > 0) {
+      // Check for existing refund for this order
+      const { data: existingRefunds } = await supabase.from("refunds").select("id").eq("order_id", pickingOrder.id).limit(1);
+      let refundId: string;
+
+      if (existingRefunds && existingRefunds.length > 0) {
+        refundId = existingRefunds[0].id;
+        // Update total
+        await supabase.from("refunds").update({ total_refund_amount: totalRefund }).eq("id", refundId);
+      } else {
+        const { data: newRefund } = await supabase.from("refunds").insert({
+          order_id: pickingOrder.id,
+          buyer_id: pickingOrder.user_id,
+          total_refund_amount: totalRefund,
+          status: "pending",
+          created_by: user.id,
+        }).select("id").single();
+        refundId = newRefund?.id || "";
+      }
+
+      if (refundId) {
+        // Create refund items
+        const refundItemsData = unavailableItems.map((item: any) => ({
+          refund_id: refundId,
+          order_item_status_id: item.id,
+          product_name: item.product_name,
+          seller_id: item.seller_id || null,
+          quantity: item.quantity || 1,
+          unit_price: item.unit_price || 0,
+          refund_amount: (item.unit_price || 0) * (item.quantity || 1),
+          reason: "Item not available during shopping",
+        }));
+        await supabase.from("refund_items").insert(refundItemsData);
+
+        // Create refund log
+        await supabase.from("refund_logs").insert({
+          refund_id: refundId,
+          action: "created",
+          performed_by: user.id,
+          new_status: "pending",
+          note: `Refund created: ${unavailableItems.length} item(s) unavailable, total ${totalRefund.toLocaleString()} RWF`,
+        });
+      }
+
       await supabase.from("notifications").insert({
         user_id: pickingOrder.user_id, title: "Items Unavailable",
         message: `${unavailableItems.length} item(s) were not available in your order #${pickingOrder.id.slice(0, 8)}. Refund: ${totalRefund.toLocaleString()} RWF`,
