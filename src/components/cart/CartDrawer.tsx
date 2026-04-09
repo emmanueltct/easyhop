@@ -228,17 +228,32 @@ const CartDrawer = () => {
       const finalTransport = finalDistanceCost + finalQuantityFee;
       const finalGrand = total + serviceFee + finalTransport;
 
-      // Build commission snapshot
+      // Build commission snapshot with per-item distribution
+      const commItems = snapshot.map((item: any) => {
+        const result = calculateCommission(item.unit_price, cart.market_id);
+        return {
+          product_name: item.product_name,
+          seller_price: item.unit_price,
+          buyer_price: result.displayPrice,
+          commission: result.commissionAmount,
+          agent_fee: result.agentFee,
+          platform_fee: result.platformFee,
+          method: result.method,
+          quantity: item.quantity,
+        };
+      });
+
+      const totalItemCommission = commItems.reduce((s: number, ci: any) => s + ci.commission * ci.quantity, 0);
+      const totalAgentFee = commItems.reduce((s: number, ci: any) => s + ci.agent_fee * ci.quantity, 0);
+
       const commissionSnapshot = {
         mode: fees.commission_mode,
         client_fee_percent: fees.client_fee_percent,
         service_fee: serviceFee,
-        items: snapshot.map((item: any) => ({
-          product_name: item.product_name,
-          seller_price: item.unit_price,
-          buyer_price: item.unit_price,
-          commission: 0,
-        })),
+        total_commission: totalItemCommission,
+        total_agent_fee: totalAgentFee,
+        total_platform_fee: totalItemCommission - totalAgentFee,
+        items: commItems,
       };
 
       const { error } = await supabase.from("orders").insert({
