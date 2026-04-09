@@ -179,6 +179,11 @@ const CartDrawer = () => {
     if (!deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
+    const paidAmount = Number(paymentAmount);
+    if (paidAmount !== grandTotal) {
+      toast.error(`Payment amount (${paidAmount.toLocaleString()} RWF) does not match the total (${grandTotal.toLocaleString()} RWF). Please enter the exact amount.`);
+      return;
+    }
     if (!cart || !user) return;
 
     setSubmitting(true);
