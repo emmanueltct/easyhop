@@ -25,8 +25,8 @@ export default function AdminOrderAnalysis() {
       setLoading(true);
       const [{ data: ordersData }, { data: profiles }, { data: drivers }] = await Promise.all([
         supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
-        supabase.from("profiles").select("user_id, full_name, phone"),
-        supabase.from("drivers").select("id, name, phone"),
+        supabase.from("profiles").select("user_id, full_name, phone, email"),
+        supabase.from("drivers").select("id, name, phone, email"),
       ]);
       
       const profileMap: Record<string, any> = {};
@@ -46,10 +46,13 @@ export default function AdminOrderAnalysis() {
           ...o,
           buyer_name: buyer?.full_name || "Unknown",
           buyer_phone: buyer?.phone || "",
+          buyer_email: buyer?.email || "",
           agent_name: agent?.full_name || "—",
           agent_phone: agent?.phone || "",
+          agent_email: agent?.email || "",
           driver_name: driver?.name || "—",
           driver_phone: driver?.phone || "",
+          driver_email: driver?.email || "",
           items_total: itemsTotal,
           seller_revenue: itemsTotal,
           system_commission: Math.max(0, systemCommission),
