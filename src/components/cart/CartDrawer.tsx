@@ -8,7 +8,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star } from "lucide-react";
+import { useCommissionCalculator } from "@/hooks/useCommissionCalculator";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -35,6 +36,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
+  const { calculateCommission, platformFees: commPlatformFees } = useCommissionCalculator();
 
   const [fees, setFees] = useState<any>({
     client_fee_percent: 0, transport_fee_per_km: 0,
@@ -177,6 +179,11 @@ const CartDrawer = () => {
     if (!deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
+    const paidAmount = Number(paymentAmount);
+    if (paidAmount !== grandTotal) {
+      toast.error(`Payment amount (${paidAmount.toLocaleString()} RWF) does not match the total (${grandTotal.toLocaleString()} RWF). Please enter the exact amount.`);
+      return;
+    }
     if (!cart || !user) return;
 
     setSubmitting(true);
@@ -221,17 +228,32 @@ const CartDrawer = () => {
       const finalTransport = finalDistanceCost + finalQuantityFee;
       const finalGrand = total + serviceFee + finalTransport;
 
-      // Build commission snapshot
+      // Build commission snapshot with per-item distribution
+      const commItems = snapshot.map((item: any) => {
+        const result = calculateCommission(item.unit_price, cart.market_id);
+        return {
+          product_name: item.product_name,
+          seller_price: item.unit_price,
+          buyer_price: result.displayPrice,
+          commission: result.commissionAmount,
+          agent_fee: result.agentFee,
+          platform_fee: result.platformFee,
+          method: result.method,
+          quantity: item.quantity,
+        };
+      });
+
+      const totalItemCommission = commItems.reduce((s: number, ci: any) => s + ci.commission * ci.quantity, 0);
+      const totalAgentFee = commItems.reduce((s: number, ci: any) => s + ci.agent_fee * ci.quantity, 0);
+
       const commissionSnapshot = {
         mode: fees.commission_mode,
         client_fee_percent: fees.client_fee_percent,
         service_fee: serviceFee,
-        items: snapshot.map((item: any) => ({
-          product_name: item.product_name,
-          seller_price: item.unit_price,
-          buyer_price: item.unit_price,
-          commission: 0,
-        })),
+        total_commission: totalItemCommission,
+        total_agent_fee: totalAgentFee,
+        total_platform_fee: totalItemCommission - totalAgentFee,
+        items: commItems,
       };
 
       const { error } = await supabase.from("orders").insert({

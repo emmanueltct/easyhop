@@ -2,7 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign, RotateCcw, Truck, FolderTree, FileText, LayoutGrid, PieChart } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,16 +16,14 @@ import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
 import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
-import AdminCommissionRules from "@/components/admin/AdminCommissionRules";
 import AdminRefundManagement from "@/components/admin/AdminRefundManagement";
-import AdminTransportQuantityRules from "@/components/admin/AdminTransportQuantityRules";
 import AdminCategoryManagement from "@/components/admin/AdminCategoryManagement";
 import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
 import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "commission_rules" | "refunds" | "transport_rules" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -90,15 +88,13 @@ const AdminDashboard = () => {
     { key: "products", label: "Products", icon: Package },
     { key: "categories", label: "Categories", icon: FolderTree },
     { key: "discounts", label: "Discounts", icon: Tag },
-    { key: "commission", label: "Commission", icon: DollarSign },
-    { key: "commission_rules", label: "Commission Rules", icon: DollarSign },
+    { key: "fees", label: "Fees & Rules", icon: DollarSign },
+    { key: "commission", label: "Commission Reports", icon: TrendingUp },
     { key: "order_analysis", label: "Order Analysis", icon: PieChart },
-    { key: "analytics", label: "Analytics", icon: TrendingUp },
+    { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
     { key: "refunds", label: "Refunds", icon: RotateCcw },
-    { key: "fees", label: "Fees", icon: BarChart3 },
-    { key: "transport_rules", label: "Transport Rules", icon: Truck },
     { key: "cms", label: "CMS Pages", icon: FileText },
     { key: "dynamic_sections", label: "Sections", icon: LayoutGrid },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
@@ -148,8 +144,8 @@ const AdminDashboard = () => {
         {tab === "products" && <AdminProductManagement />}
         {tab === "categories" && <AdminCategoryManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
+        {tab === "fees" && <AdminFeeConfiguration />}
         {tab === "commission" && <AdminCommissionDashboard />}
-        {tab === "commission_rules" && <AdminCommissionRules />}
         {tab === "order_analysis" && <AdminOrderAnalysis />}
         {tab === "analytics" && (
           <EarningsChart
@@ -164,8 +160,6 @@ const AdminDashboard = () => {
         {tab === "carts" && <AdminCartManagement />}
         {tab === "orders" && <AdminOrderManagement />}
         {tab === "refunds" && <AdminRefundManagement />}
-        {tab === "fees" && <AdminFeeConfiguration />}
-        {tab === "transport_rules" && <AdminTransportQuantityRules />}
         {tab === "cms" && <AdminCMSPages />}
         {tab === "dynamic_sections" && <AdminDynamicSections />}
         {tab === "logs" && <AdminActivityLogs />}
