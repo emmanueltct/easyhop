@@ -90,7 +90,7 @@ export default function AdminOrderAnalysis() {
 
     // Resolve sellers via product_market_listings
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
     let lsMap: Record<string, string> = {};
     if (productIds.length > 0) {
       const { data: listings } = await supabase
