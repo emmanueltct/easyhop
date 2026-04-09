@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ChevronLeft, ChevronRight, PieChart } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { motion, AnimatePresence } from "framer-motion";
 
 const PAGE_SIZE = 10;
@@ -12,12 +13,16 @@ export default function AdminOrderAnalysis() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [detailOrder, setDetailOrder] = useState<any>(null);
+  const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
+  const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, any>>({});
 
   useEffect(() => {
     const fetch = async () => {
       setLoading(true);
       const [{ data: ordersData }, { data: profiles }, { data: drivers }] = await Promise.all([
-        supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed"]).order("created_at", { ascending: false }),
+        supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
         supabase.from("profiles").select("user_id, full_name, phone"),
         supabase.from("drivers").select("id, name, phone"),
       ]);
@@ -34,7 +39,7 @@ export default function AdminOrderAnalysis() {
         const itemsTotal = Array.isArray(o.cart_snapshot)
           ? o.cart_snapshot.reduce((s: number, i: any) => s + (i.unit_price || 0) * (i.quantity || 1), 0)
           : 0;
-        const systemCommission = o.platform_fee - (o.agent_commission || 0);
+        const systemCommission = (o.platform_fee || 0) - (o.agent_commission || 0);
         return {
           ...o,
           buyer_name: buyer?.full_name || "Unknown",
@@ -46,6 +51,7 @@ export default function AdminOrderAnalysis() {
           items_total: itemsTotal,
           seller_revenue: itemsTotal,
           system_commission: Math.max(0, systemCommission),
+          _profileMap: profileMap,
         };
       }));
       setLoading(false);
@@ -62,7 +68,6 @@ export default function AdminOrderAnalysis() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  // Summary
   const totals = filtered.reduce((acc, o) => ({
     revenue: acc.revenue + o.total,
     seller: acc.seller + o.seller_revenue,
@@ -71,6 +76,56 @@ export default function AdminOrderAnalysis() {
     system: acc.system + o.system_commission,
     platform: acc.platform + (o.platform_fee || 0),
   }), { revenue: 0, seller: 0, agent: 0, transport: 0, system: 0, platform: 0 });
+
+  const openDetail = async (order: any) => {
+    setDetailOrder(order);
+    const [{ data: itemStatuses }, { data: refunds }] = await Promise.all([
+      supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
+      supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+    ]);
+    setDetailItemStatuses(itemStatuses || []);
+    setDetailRefunds(refunds || []);
+
+    // Fetch seller profiles
+    const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
+    if (sellerIds.length > 0) {
+      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
+      const map: Record<string, any> = {};
+      (sp || []).forEach((p: any) => { map[p.user_id] = p; });
+      setSellerProfiles(map);
+    }
+  };
+
+  const getGroupedItems = (order: any) => {
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const snap = order.commission_snapshot;
+    const snapItems = snap && Array.isArray(snap.items) ? snap.items : [];
+    const refundedItems = new Set<string>();
+    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => refundedItems.add(ri.product_name)));
+
+    const items = cartItems.map((ci: any, idx: number) => {
+      const si = snapItems[idx] || {};
+      const sellerPrice = si.seller_price || ci.unit_price || 0;
+      const buyerPrice = si.buyer_price || ci.unit_price || 0;
+      const sellerId = ci.seller_id || si.seller_id || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
+      const isRefunded = refundedItems.has(ci.product_name);
+      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
+    });
+
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    items.forEach((item: any) => {
+      const key = item.sellerId;
+      if (!grouped[key]) {
+        const sp = sellerProfiles[key];
+        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", items: [], sellerTotal: 0, refundTotal: 0 };
+      }
+      grouped[key].items.push(item);
+      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
+      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
+    });
+    return grouped;
+  };
 
   if (loading) return <div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
@@ -115,6 +170,7 @@ export default function AdminOrderAnalysis() {
               <th className="px-3 py-3 text-left font-semibold text-foreground">Driver</th>
               <th className="px-3 py-3 text-left font-semibold text-foreground">Transport</th>
               <th className="px-3 py-3 text-left font-semibold text-foreground">System</th>
+              <th className="px-3 py-3 text-right font-semibold text-foreground"></th>
             </tr>
           </thead>
           <tbody>
@@ -138,11 +194,16 @@ export default function AdminOrderAnalysis() {
                   </td>
                   <td className="px-3 py-3 text-foreground">{(o.transport_fee || 0).toLocaleString()}</td>
                   <td className="px-3 py-3 text-primary font-semibold">{o.system_commission.toLocaleString()}</td>
+                  <td className="px-3 py-3 text-right">
+                    <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => openDetail(o)}>
+                      <Eye className="h-3 w-3 mr-1" /> Details
+                    </Button>
+                  </td>
                 </motion.tr>
               ))}
             </AnimatePresence>
             {paginated.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                 <PieChart className="mx-auto h-10 w-10 opacity-20 mb-2" />
                 No completed orders for analysis
               </td></tr>
@@ -160,6 +221,86 @@ export default function AdminOrderAnalysis() {
           </div>
         </div>
       )}
+
+      {/* Detail Dialog — Grouped by Seller with contact info */}
+      <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Financial Detail</DialogTitle></DialogHeader>
+          {detailOrder && (() => {
+            const grouped = getGroupedItems(detailOrder);
+            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
+
+            return (
+              <div className="space-y-5 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{detailOrder.buyer_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.buyer_phone}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{detailOrder.agent_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.agent_phone}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Driver</span><span className="font-medium">{detailOrder.driver_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.driver_phone}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
+                </div>
+
+                {Object.entries(grouped).map(([sellerId, group]) => (
+                  <div key={sellerId} className="rounded-xl border p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-semibold text-foreground">{group.sellerName}</h4>
+                      {group.sellerPhone && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Phone className="h-3 w-3" /> {group.sellerPhone}
+                        </span>
+                      )}
+                    </div>
+                    <table className="w-full text-xs">
+                      <thead><tr className="border-b">
+                        <th className="py-1 text-left">Product</th>
+                        <th className="py-1 text-right">Qty</th>
+                        <th className="py-1 text-right">Seller Price</th>
+                        <th className="py-1 text-right">Buyer Price</th>
+                        <th className="py-1 text-right">Status</th>
+                      </tr></thead>
+                      <tbody>
+                        {group.items.map((item: any, idx: number) => (
+                          <tr key={idx} className={`border-b ${item.isRefunded ? "bg-destructive/5" : ""}`}>
+                            <td className="py-1.5">{item.product_name}</td>
+                            <td className="py-1.5 text-right">{item.quantity || 1}</td>
+                            <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
+                            <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
+                            <td className="py-1.5 text-right">
+                              {item.isRefunded ? (
+                                <span className="text-destructive font-semibold">🔴 Refunded ({item.refundAmt.toLocaleString()})</span>
+                              ) : (
+                                <span className="text-primary">✅</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="mt-2 flex justify-between text-xs">
+                      <span className="text-muted-foreground">Seller Total: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                      {group.refundTotal > 0 && <span className="text-destructive">Refund: -{group.refundTotal.toLocaleString()} RWF</span>}
+                      <span className="text-muted-foreground">Final: <strong className="text-foreground">{(group.sellerTotal - group.refundTotal).toLocaleString()} RWF</strong></span>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
+                  <h4 className="font-semibold text-foreground mb-2">Order Summary</h4>
+                  <div className="flex justify-between"><span>Total Buyer Paid</span><strong>{(detailOrder.total || 0).toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between"><span>Total Fee</span><strong className="text-primary">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{(detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{((detailOrder.platform_fee || 0) - (detailOrder.agent_commission || 0)).toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Transport</span><span>{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
+                  {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
+                    <div className="flex justify-between text-muted-foreground text-xs"><span>↳ Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</span></div>
+                  )}
+                  {totalRefunds > 0 && <div className="flex justify-between text-destructive"><span>Total Refunds</span><strong>-{totalRefunds.toLocaleString()} RWF</strong></div>}
+                </div>
+              </div>
+            );
+          })()}
+          <DialogFooter><Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

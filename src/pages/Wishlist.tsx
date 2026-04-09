@@ -5,7 +5,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
-import { Heart, Trash2, ShoppingCart, X } from "lucide-react";
+import { Heart, Trash2, ShoppingCart, X, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
@@ -13,7 +13,7 @@ import { toast } from "sonner";
 
 const Wishlist = () => {
   const { user } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, cart } = useCart();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,9 +44,14 @@ const Wishlist = () => {
     setItems([]);
   };
 
+  const isInCart = (productId: string) => {
+    return cart?.items.some(i => i.product_id === productId) || false;
+  };
+
   const handleMoveToCart = async (item: any) => {
     if (!item.products?.id) return;
-    // Find cheapest available listing & variation
+    if (isInCart(item.product_id)) return;
+
     const { data: listings } = await supabase
       .from("product_market_listings")
       .select("id, market_id, seller_id, status")
@@ -85,7 +90,6 @@ const Wishlist = () => {
       unitQuantity: Number(cheapest.quantity),
     });
 
-    // Remove from wishlist after adding to cart
     await supabase.from("wishlists").delete().eq("id", item.id);
     fetchWishlist();
   };
@@ -139,38 +143,47 @@ const Wishlist = () => {
         ) : (
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <AnimatePresence>
-              {items.map((item, i) => (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="rounded-2xl border bg-card shadow-sm overflow-hidden"
-                >
-                  <Link to={`/products/${item.product_id}`} className="block h-40 bg-muted overflow-hidden">
-                    {item.products?.image_url ? (
-                      <img src={item.products.image_url} alt={item.products.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-6xl">🛒</div>
-                    )}
-                  </Link>
-                  <div className="p-4">
-                    <Link to={`/products/${item.product_id}`}>
-                      <h3 className="font-bold text-card-foreground hover:text-primary transition-colors">{item.products?.name || "Product"}</h3>
+              {items.map((item, i) => {
+                const inCart = isInCart(item.product_id);
+                return (
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="rounded-2xl border bg-card shadow-sm overflow-hidden"
+                  >
+                    <Link to={`/products/${item.product_id}`} className="block h-40 bg-muted overflow-hidden">
+                      {item.products?.image_url ? (
+                        <img src={item.products.image_url} alt={item.products.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-6xl">🛒</div>
+                      )}
                     </Link>
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.products?.description}</p>
-                    <div className="mt-3 flex gap-2">
-                      <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleMoveToCart(item)}>
-                        <ShoppingCart className="h-3 w-3 mr-1" /> Add to Cart
-                      </Button>
-                      <Button variant="outline" size="sm" className="rounded-xl text-destructive hover:text-destructive" onClick={() => handleRemove(item.id)}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
+                    <div className="p-4">
+                      <Link to={`/products/${item.product_id}`}>
+                        <h3 className="font-bold text-card-foreground hover:text-primary transition-colors">{item.products?.name || "Product"}</h3>
+                      </Link>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.products?.description}</p>
+                      <div className="mt-3 flex gap-2">
+                        {inCart ? (
+                          <Button size="sm" className="flex-1 rounded-xl bg-accent text-accent-foreground" disabled>
+                            <CheckCircle2 className="h-3 w-3 mr-1" /> Added to Cart
+                          </Button>
+                        ) : (
+                          <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleMoveToCart(item)}>
+                            <ShoppingCart className="h-3 w-3 mr-1" /> Add to Cart
+                          </Button>
+                        )}
+                        <Button variant="outline" size="sm" className="rounded-xl text-destructive hover:text-destructive" onClick={() => handleRemove(item.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              ))}
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           </div>
         )}
