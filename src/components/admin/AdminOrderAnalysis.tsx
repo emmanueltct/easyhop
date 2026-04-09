@@ -246,9 +246,24 @@ export default function AdminOrderAnalysis() {
             return (
               <div className="space-y-5 text-sm">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{detailOrder.buyer_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.buyer_phone}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{detailOrder.agent_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.agent_phone}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Driver</span><span className="font-medium">{detailOrder.driver_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.driver_phone}</span></div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Buyer</span>
+                    <span className="font-medium">{detailOrder.buyer_name}</span>
+                    {detailOrder.buyer_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.buyer_phone}</span>}
+                    {detailOrder.buyer_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.buyer_email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Agent</span>
+                    <span className="font-medium">{detailOrder.agent_name}</span>
+                    {detailOrder.agent_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.agent_phone}</span>}
+                    {detailOrder.agent_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.agent_email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Driver</span>
+                    <span className="font-medium">{detailOrder.driver_name}</span>
+                    {detailOrder.driver_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.driver_phone}</span>}
+                    {detailOrder.driver_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.driver_email}</span>}
+                  </div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
 
