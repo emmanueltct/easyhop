@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone } from "lucide-react";
+import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone, Mail } from "lucide-react";
 import { motion } from "framer-motion";
+import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 15;
@@ -28,7 +29,8 @@ export default function AdminCommissionDashboard() {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
-  const [sellerProfiles, setSellerProfiles] = useState<Record<string, any>>({});
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, SellerInfo>>({});
+  const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetch = async () => {
@@ -45,7 +47,7 @@ export default function AdminCommissionDashboard() {
 
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
-        const { data: profs } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", userIds);
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", userIds);
         const pMap: Record<string, any> = {};
         (profs || []).forEach((p: any) => { pMap[p.user_id] = p; });
         setProfiles(pMap);
@@ -123,13 +125,22 @@ export default function AdminCommissionDashboard() {
     setDetailRefunds(refunds || []);
     setDetailItemStatuses(itemStatuses || []);
 
-    const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
-    if (sellerIds.length > 0) {
-      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
-      const map: Record<string, any> = {};
-      (sp || []).forEach((p: any) => { map[p.user_id] = p; });
-      setSellerProfiles(map);
+    // Resolve sellers via product_market_listings
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    let lsMap: Record<string, string> = {};
+    if (productIds.length > 0) {
+      const { data: listings } = await supabase
+        .from("product_market_listings")
+        .select("product_id, seller_id")
+        .in("product_id", productIds)
+        .eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => { lsMap[l.product_id] = l.seller_id; });
     }
+    setListingSellerMap(lsMap);
+
+    const sellers = await resolveOrderSellers(order, itemStatuses || []);
+    setSellerProfiles(sellers);
   };
 
   const ranges: { key: DateRange; label: string }[] = [
@@ -151,18 +162,18 @@ export default function AdminCommissionDashboard() {
       const sellerPrice = si.seller_price || ci.unit_price || 0;
       const buyerPrice = si.buyer_price || ci.unit_price || 0;
       const commission = si.commission || 0;
-      const sellerId = ci.seller_id || si.seller_id || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
+      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
       const isRefunded = refundedItems.has(ci.product_name);
       const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
       return { ...ci, sellerPrice, buyerPrice, commission, sellerId, isRefunded, refundAmt };
     });
 
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
     items.forEach((item: any) => {
       const key = item.sellerId;
       if (!grouped[key]) {
         const sp = sellerProfiles[key] || profiles[key];
-        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", items: [], sellerTotal: 0, refundTotal: 0 };
+        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0 };
       }
       grouped[key].items.push(item);
       grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
@@ -329,21 +340,38 @@ export default function AdminCommissionDashboard() {
             return (
               <div className="space-y-5 text-sm">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{profiles[detailOrder.user_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.user_id]?.phone || ""}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{profiles[detailOrder.assigned_agent_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.assigned_agent_id]?.phone || ""}</span></div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Buyer</span>
+                    <span className="font-medium">{profiles[detailOrder.user_id]?.full_name || "—"}</span>
+                    {profiles[detailOrder.user_id]?.phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{profiles[detailOrder.user_id].phone}</span>}
+                    {profiles[detailOrder.user_id]?.email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{profiles[detailOrder.user_id].email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Agent</span>
+                    <span className="font-medium">{profiles[detailOrder.assigned_agent_id]?.full_name || "—"}</span>
+                    {profiles[detailOrder.assigned_agent_id]?.phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{profiles[detailOrder.assigned_agent_id].phone}</span>}
+                    {profiles[detailOrder.assigned_agent_id]?.email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{profiles[detailOrder.assigned_agent_id].email}</span>}
+                  </div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Market</span><span className="font-medium">{markets[detailOrder.market_id] || "—"}</span></div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
 
                 {Object.entries(grouped).map(([sellerId, group]) => (
                   <div key={sellerId} className="rounded-xl border p-4">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="mb-2">
                       <h4 className="font-semibold text-foreground">{group.sellerName}</h4>
-                      {group.sellerPhone && (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Phone className="h-3 w-3" /> {group.sellerPhone}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap gap-3 mt-1">
+                        {group.sellerPhone && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="h-3 w-3" /> {group.sellerPhone}
+                          </span>
+                        )}
+                        {group.sellerEmail && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Mail className="h-3 w-3" /> {group.sellerEmail}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <table className="w-full text-xs">
                       <thead><tr className="border-b">

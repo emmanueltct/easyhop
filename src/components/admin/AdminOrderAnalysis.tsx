@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone, Mail } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { motion, AnimatePresence } from "framer-motion";
+import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 
 const PAGE_SIZE = 10;
 
@@ -16,15 +17,16 @@ export default function AdminOrderAnalysis() {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
   const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
-  const [sellerProfiles, setSellerProfiles] = useState<Record<string, any>>({});
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, SellerInfo>>({});
+  const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetch = async () => {
       setLoading(true);
       const [{ data: ordersData }, { data: profiles }, { data: drivers }] = await Promise.all([
         supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
-        supabase.from("profiles").select("user_id, full_name, phone"),
-        supabase.from("drivers").select("id, name, phone"),
+        supabase.from("profiles").select("user_id, full_name, phone, email"),
+        supabase.from("drivers").select("id, name, phone, email"),
       ]);
       
       const profileMap: Record<string, any> = {};
@@ -44,10 +46,13 @@ export default function AdminOrderAnalysis() {
           ...o,
           buyer_name: buyer?.full_name || "Unknown",
           buyer_phone: buyer?.phone || "",
+          buyer_email: buyer?.email || "",
           agent_name: agent?.full_name || "—",
           agent_phone: agent?.phone || "",
+          agent_email: agent?.email || "",
           driver_name: driver?.name || "—",
           driver_phone: driver?.phone || "",
+          driver_email: driver?.email || "",
           items_total: itemsTotal,
           seller_revenue: itemsTotal,
           system_commission: Math.max(0, systemCommission),
@@ -86,14 +91,22 @@ export default function AdminOrderAnalysis() {
     setDetailItemStatuses(itemStatuses || []);
     setDetailRefunds(refunds || []);
 
-    // Fetch seller profiles
-    const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
-    if (sellerIds.length > 0) {
-      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
-      const map: Record<string, any> = {};
-      (sp || []).forEach((p: any) => { map[p.user_id] = p; });
-      setSellerProfiles(map);
+    // Resolve sellers via product_market_listings
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    let lsMap: Record<string, string> = {};
+    if (productIds.length > 0) {
+      const { data: listings } = await supabase
+        .from("product_market_listings")
+        .select("product_id, seller_id")
+        .in("product_id", productIds)
+        .eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => { lsMap[l.product_id] = l.seller_id; });
     }
+    setListingSellerMap(lsMap);
+
+    const sellers = await resolveOrderSellers(order, itemStatuses || []);
+    setSellerProfiles(sellers);
   };
 
   const getGroupedItems = (order: any) => {
@@ -107,18 +120,18 @@ export default function AdminOrderAnalysis() {
       const si = snapItems[idx] || {};
       const sellerPrice = si.seller_price || ci.unit_price || 0;
       const buyerPrice = si.buyer_price || ci.unit_price || 0;
-      const sellerId = ci.seller_id || si.seller_id || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
+      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
       const isRefunded = refundedItems.has(ci.product_name);
       const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
       return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
     });
 
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
     items.forEach((item: any) => {
       const key = item.sellerId;
       if (!grouped[key]) {
         const sp = sellerProfiles[key];
-        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", items: [], sellerTotal: 0, refundTotal: 0 };
+        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0 };
       }
       grouped[key].items.push(item);
       grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
@@ -233,21 +246,43 @@ export default function AdminOrderAnalysis() {
             return (
               <div className="space-y-5 text-sm">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{detailOrder.buyer_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.buyer_phone}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{detailOrder.agent_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.agent_phone}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Driver</span><span className="font-medium">{detailOrder.driver_name}</span><span className="text-[10px] text-muted-foreground block">{detailOrder.driver_phone}</span></div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Buyer</span>
+                    <span className="font-medium">{detailOrder.buyer_name}</span>
+                    {detailOrder.buyer_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.buyer_phone}</span>}
+                    {detailOrder.buyer_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.buyer_email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Agent</span>
+                    <span className="font-medium">{detailOrder.agent_name}</span>
+                    {detailOrder.agent_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.agent_phone}</span>}
+                    {detailOrder.agent_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.agent_email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Driver</span>
+                    <span className="font-medium">{detailOrder.driver_name}</span>
+                    {detailOrder.driver_phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{detailOrder.driver_phone}</span>}
+                    {detailOrder.driver_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.driver_email}</span>}
+                  </div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
 
                 {Object.entries(grouped).map(([sellerId, group]) => (
                   <div key={sellerId} className="rounded-xl border p-4">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="mb-2">
                       <h4 className="font-semibold text-foreground">{group.sellerName}</h4>
-                      {group.sellerPhone && (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Phone className="h-3 w-3" /> {group.sellerPhone}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap gap-3 mt-1">
+                        {group.sellerPhone && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="h-3 w-3" /> {group.sellerPhone}
+                          </span>
+                        )}
+                        {group.sellerEmail && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Mail className="h-3 w-3" /> {group.sellerEmail}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <table className="w-full text-xs">
                       <thead><tr className="border-b">
