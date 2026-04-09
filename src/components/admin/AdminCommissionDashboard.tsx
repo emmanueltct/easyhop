@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 15;
-const commissionStatuses = ["in_delivery", "delivered", "buyer_confirmed"];
+const commissionStatuses = ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"];
 
 export default function AdminCommissionDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -27,6 +27,8 @@ export default function AdminCommissionDashboard() {
   const [page, setPage] = useState(1);
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
+  const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetch = async () => {
@@ -41,7 +43,6 @@ export default function AdminCommissionDashboard() {
       (marketsData || []).forEach((m: any) => { mMap[m.id] = m.name; });
       setMarkets(mMap);
 
-      // Fetch buyer/agent names
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
         const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", userIds);
@@ -54,7 +55,7 @@ export default function AdminCommissionDashboard() {
     fetch();
   }, []);
 
-  const { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, chartData } = useMemo(() => {
+  const { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, totalSellerAmount, chartData } = useMemo(() => {
     const now = new Date();
     let from: Date;
     let to = new Date(now);
@@ -68,8 +69,8 @@ export default function AdminCommissionDashboard() {
     const filtered = orders.filter(o => {
       const d = new Date(o.created_at);
       if (d < from || d > to) return false;
-      if (!commissionStatuses.includes(o.status) && statusFilter === "all") return false;
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
+      if (statusFilter === "all" && !commissionStatuses.includes(o.status)) return false;
       if (marketFilter !== "all" && o.market_id !== marketFilter) return false;
       if (searchQ) {
         const s = searchQ.toLowerCase();
@@ -83,6 +84,16 @@ export default function AdminCommissionDashboard() {
     const totalRevenue = filtered.reduce((s, o) => s + (o.total || 0), 0);
     const totalAgentComm = filtered.reduce((s, o) => s + (o.agent_commission || 0), 0);
     const totalPlatformComm = totalCommission - totalAgentComm;
+
+    // Calculate seller total from commission snapshot or estimate
+    const totalSellerAmount = filtered.reduce((s, o) => {
+      const snap = o.commission_snapshot;
+      if (snap && Array.isArray(snap.items)) {
+        return s + snap.items.reduce((is: number, item: any) => is + ((item.seller_price || item.unit_price || 0) * (item.quantity || 1)), 0);
+      }
+      // Fallback: total - fees - transport
+      return s + (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
+    }, 0);
 
     const dayMap: Record<string, { commission: number; agent: number; platform: number }> = {};
     for (const o of filtered) {
@@ -99,7 +110,7 @@ export default function AdminCommissionDashboard() {
       "Platform Share": v.platform,
     }));
 
-    return { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, chartData };
+    return { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, totalSellerAmount, chartData };
   }, [orders, range, customFrom, customTo, searchQ, statusFilter, marketFilter, profiles]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -107,10 +118,21 @@ export default function AdminCommissionDashboard() {
 
   const openDetail = async (order: any) => {
     setDetailOrder(order);
-    const { data } = await supabase.from("refund_items").select("*").eq("refund_id", order.id);
-    // Try getting refund items via order
-    const { data: refunds } = await supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id);
+    const [{ data: refunds }, { data: itemStatuses }] = await Promise.all([
+      supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+      supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
+    ]);
     setDetailRefunds(refunds || []);
+    setDetailItemStatuses(itemStatuses || []);
+
+    // Fetch seller profiles for grouping
+    const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
+    if (sellerIds.length > 0) {
+      const { data: sp } = await supabase.from("profiles").select("user_id, full_name").in("user_id", sellerIds);
+      const map: Record<string, string> = {};
+      (sp || []).forEach((p: any) => { map[p.user_id] = p.full_name || "Unknown"; });
+      setSellerProfiles(map);
+    }
   };
 
   const ranges: { key: DateRange; label: string }[] = [
@@ -122,9 +144,40 @@ export default function AdminCommissionDashboard() {
 
   const commissionPercent = fees ? Number(fees.client_fee_percent || 0) + Number(fees.seller_fee_percent || 0) : 0;
 
+  // Group cart snapshot items by seller
+  const getGroupedItems = (order: any) => {
+    const snap = order.commission_snapshot;
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const snapItems = snap && Array.isArray(snap.items) ? snap.items : [];
+    const refundedItems = new Set<string>();
+    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => refundedItems.add(ri.product_name)));
+
+    // Build items with commission data
+    const items = cartItems.map((ci: any, idx: number) => {
+      const si = snapItems[idx] || {};
+      const sellerPrice = si.seller_price || ci.unit_price || 0;
+      const buyerPrice = si.buyer_price || ci.unit_price || 0;
+      const commission = si.commission || 0;
+      const sellerId = ci.seller_id || si.seller_id || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
+      const isRefunded = refundedItems.has(ci.product_name);
+      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      return { ...ci, sellerPrice, buyerPrice, commission, sellerId, isRefunded, refundAmt };
+    });
+
+    // Group by seller
+    const grouped: Record<string, { sellerName: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    items.forEach((item: any) => {
+      const key = item.sellerId;
+      if (!grouped[key]) grouped[key] = { sellerName: sellerProfiles[key] || profiles[key] || "Unknown Seller", items: [], sellerTotal: 0, refundTotal: 0 };
+      grouped[key].items.push(item);
+      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
+      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
+    });
+    return grouped;
+  };
+
   return (
     <div className="space-y-6">
-      {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-primary" />
@@ -155,6 +208,8 @@ export default function AdminCommissionDashboard() {
           <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Qualifying</SelectItem>
+            <SelectItem value="shopping">Shopping</SelectItem>
+            <SelectItem value="packed">Packed</SelectItem>
             <SelectItem value="in_delivery">In Delivery</SelectItem>
             <SelectItem value="delivered">Delivered</SelectItem>
             <SelectItem value="buyer_confirmed">Confirmed</SelectItem>
@@ -164,28 +219,27 @@ export default function AdminCommissionDashboard() {
           <SelectTrigger className="w-[160px] h-9"><SelectValue placeholder="Market" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Markets</SelectItem>
-            {Object.entries(markets).map(([id, name]) => (
-              <SelectItem key={id} value={id}>{name}</SelectItem>
-            ))}
+            {Object.entries(markets).map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
 
       {/* Stat cards */}
-      <div className="grid gap-4 grid-cols-2 sm:grid-cols-5">
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { label: "Commission Rate", value: `${commissionPercent}%`, icon: Percent },
-          { label: "Total Order Amount", value: `${totalRevenue.toLocaleString()} RWF`, icon: ShoppingCart },
-          { label: "Total Commission", value: `${totalCommission.toLocaleString()} RWF`, icon: DollarSign },
-          { label: "Agent Commission", value: `${totalAgentComm.toLocaleString()} RWF`, icon: DollarSign },
-          { label: "Platform Commission", value: `${totalPlatformComm.toLocaleString()} RWF`, icon: TrendingUp },
+          { label: "Total Orders", value: `${filtered.length}`, icon: ShoppingCart },
+          { label: "Total Order Amount", value: `${totalRevenue.toLocaleString()}`, icon: DollarSign },
+          { label: "Seller Amount", value: `${totalSellerAmount.toLocaleString()}`, icon: DollarSign },
+          { label: "Total Fee", value: `${totalCommission.toLocaleString()}`, icon: Percent },
+          { label: "Agent Fee", value: `${totalAgentComm.toLocaleString()}`, icon: DollarSign },
+          { label: "Platform Fee", value: `${totalPlatformComm.toLocaleString()}`, icon: TrendingUp },
         ].map((stat, i) => (
-          <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-4 shadow-sm">
-            <div className="mb-1 flex items-center gap-2 text-muted-foreground">
-              <stat.icon className="h-4 w-4 text-primary" />
-              <span className="text-xs">{stat.label}</span>
+          <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-3 shadow-sm">
+            <div className="mb-1 flex items-center gap-1.5 text-muted-foreground">
+              <stat.icon className="h-3.5 w-3.5 text-primary" />
+              <span className="text-[11px]">{stat.label}</span>
             </div>
-            <p className="text-lg font-bold text-foreground">{stat.value}</p>
+            <p className="text-sm font-bold text-foreground">{stat.value} <span className="text-[10px] font-normal text-muted-foreground">RWF</span></p>
           </motion.div>
         ))}
       </div>
@@ -217,8 +271,10 @@ export default function AdminCommissionDashboard() {
               <tr className="border-b bg-muted/50">
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Order</th>
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Buyer</th>
+                <th className="px-3 py-2 text-left font-semibold text-foreground">Market</th>
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Total</th>
-                <th className="px-3 py-2 text-left font-semibold text-foreground">Commission</th>
+                <th className="px-3 py-2 text-left font-semibold text-foreground">Seller Amt</th>
+                <th className="px-3 py-2 text-left font-semibold text-foreground">Fee</th>
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Agent</th>
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Platform</th>
                 <th className="px-3 py-2 text-left font-semibold text-foreground">Date</th>
@@ -227,22 +283,31 @@ export default function AdminCommissionDashboard() {
               </tr>
             </thead>
             <tbody>
-              {paginated.map(o => (
-                <tr key={o.id} className="border-b hover:bg-muted/30">
-                  <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
-                  <td className="px-3 py-2 text-foreground">{profiles[o.user_id] || "—"}</td>
-                  <td className="px-3 py-2 font-semibold">{(o.total || 0).toLocaleString()}</td>
-                  <td className="px-3 py-2 text-primary font-semibold">{(o.platform_fee || 0).toLocaleString()}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{(o.agent_commission || 0).toLocaleString()}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{((o.platform_fee || 0) - (o.agent_commission || 0)).toLocaleString()}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
-                  <td className="px-3 py-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary capitalize">{o.status.replace(/_/g, " ")}</span></td>
-                  <td className="px-3 py-2 text-right">
-                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openDetail(o)}><Eye className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-              {paginated.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">No orders in this period</td></tr>}
+              {paginated.map(o => {
+                const sellerAmt = (() => {
+                  const snap = o.commission_snapshot;
+                  if (snap && Array.isArray(snap.items)) return snap.items.reduce((s: number, it: any) => s + ((it.seller_price || it.unit_price || 0) * (it.quantity || 1)), 0);
+                  return (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
+                })();
+                return (
+                  <tr key={o.id} className="border-b hover:bg-muted/30">
+                    <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                    <td className="px-3 py-2 text-foreground">{profiles[o.user_id] || "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground text-xs">{markets[o.market_id] || "—"}</td>
+                    <td className="px-3 py-2 font-semibold">{(o.total || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{sellerAmt.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-primary font-semibold">{(o.platform_fee || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{(o.agent_commission || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{((o.platform_fee || 0) - (o.agent_commission || 0)).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                    <td className="px-3 py-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary capitalize">{o.status.replace(/_/g, " ")}</span></td>
+                    <td className="px-3 py-2 text-right">
+                      <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => openDetail(o)}><Eye className="h-3 w-3 mr-1" /> Details</Button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {paginated.length === 0 && <tr><td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">No orders in this period</td></tr>}
             </tbody>
           </table>
         </div>
@@ -257,77 +322,81 @@ export default function AdminCommissionDashboard() {
         )}
       </div>
 
-      {/* Detail Dialog */}
+      {/* Detail Dialog — Grouped by Seller */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
-          {detailOrder && (
-            <div className="space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-2">
-                <div><span className="text-muted-foreground">Buyer:</span> <span className="ml-1 font-medium">{profiles[detailOrder.user_id] || "—"}</span></div>
-                <div><span className="text-muted-foreground">Agent:</span> <span className="ml-1">{profiles[detailOrder.assigned_agent_id] || "—"}</span></div>
-                <div><span className="text-muted-foreground">Total:</span> <span className="ml-1 font-bold">{(detailOrder.total || 0).toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Commission:</span> <span className="ml-1 text-primary font-bold">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Agent Share:</span> <span className="ml-1">{(detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Platform Share:</span> <span className="ml-1">{((detailOrder.platform_fee || 0) - (detailOrder.agent_commission || 0)).toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
-                {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
-                  <div className="col-span-2 text-xs text-muted-foreground">
-                    Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Quantity: {(detailOrder.quantity_fee || 0).toLocaleString()}
-                  </div>
-                )}
-              </div>
+          {detailOrder && (() => {
+            const grouped = getGroupedItems(detailOrder);
+            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
+            const totalBuyerPaid = detailOrder.total || 0;
+            const totalFee = detailOrder.platform_fee || 0;
+            const agentFee = detailOrder.agent_commission || 0;
+            const platformFee = totalFee - agentFee;
 
-              {/* Commission snapshot */}
-              {detailOrder.commission_snapshot && Object.keys(detailOrder.commission_snapshot).length > 0 && (
-                <div>
-                  <h4 className="font-semibold text-foreground mb-1">Commission Snapshot</h4>
-                  <pre className="text-xs bg-muted p-2 rounded-lg overflow-x-auto">{JSON.stringify(detailOrder.commission_snapshot, null, 2)}</pre>
+            return (
+              <div className="space-y-5 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{profiles[detailOrder.user_id] || "—"}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{profiles[detailOrder.assigned_agent_id] || "—"}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Market</span><span className="font-medium">{markets[detailOrder.market_id] || "—"}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
-              )}
 
-              {/* Products */}
-              <div>
-                <h4 className="font-semibold text-foreground mb-2">Products</h4>
-                <div className="space-y-2">
-                  {(Array.isArray(detailOrder.cart_snapshot) ? detailOrder.cart_snapshot : []).map((item: any, i: number) => {
-                    const itemTotal = (item.quantity || 1) * (item.unit_price || 0);
-                    const commRate = detailOrder.total > 0 ? (detailOrder.platform_fee || 0) / detailOrder.total : 0;
-                    return (
-                      <div key={i} className="flex justify-between rounded-lg border p-3">
-                        <div>
-                          <p className="font-medium text-foreground">{item.product_name}</p>
-                          <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold">{itemTotal.toLocaleString()}</p>
-                          <p className="text-xs text-primary">~{Math.round(itemTotal * commRate).toLocaleString()} comm.</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Refunds */}
-              {detailRefunds.length > 0 && (
-                <div>
-                  <h4 className="font-semibold text-foreground mb-2">Refunds</h4>
-                  {detailRefunds.map((r: any) => (
-                    <div key={r.id} className="rounded-lg border border-destructive/20 p-3 space-y-1">
-                      <div className="flex justify-between">
-                        <span className="text-destructive font-medium">{r.total_refund_amount?.toLocaleString()} RWF</span>
-                        <span className="text-xs capitalize">{r.status}</span>
-                      </div>
-                      {(r.refund_items || []).map((ri: any) => (
-                        <p key={ri.id} className="text-xs text-muted-foreground">{ri.product_name}: {ri.refund_amount?.toLocaleString()} RWF</p>
-                      ))}
+                {/* Grouped by seller */}
+                {Object.entries(grouped).map(([sellerId, group]) => (
+                  <div key={sellerId} className="rounded-xl border p-4">
+                    <h4 className="font-semibold text-foreground mb-2">{group.sellerName}</h4>
+                    <table className="w-full text-xs">
+                      <thead><tr className="border-b">
+                        <th className="py-1 text-left">Product</th>
+                        <th className="py-1 text-right">Qty</th>
+                        <th className="py-1 text-right">Seller Price</th>
+                        <th className="py-1 text-right">Buyer Price</th>
+                        <th className="py-1 text-right">Status</th>
+                      </tr></thead>
+                      <tbody>
+                        {group.items.map((item: any, idx: number) => (
+                          <tr key={idx} className={`border-b ${item.isRefunded ? "bg-destructive/5" : ""}`}>
+                            <td className="py-1.5">{item.product_name}</td>
+                            <td className="py-1.5 text-right">{item.quantity || 1}</td>
+                            <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
+                            <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
+                            <td className="py-1.5 text-right">
+                              {item.isRefunded ? (
+                                <span className="text-destructive font-semibold">🔴 Refunded ({item.refundAmt.toLocaleString()})</span>
+                              ) : (
+                                <span className="text-primary">✅</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="mt-2 flex justify-between text-xs">
+                      <span className="text-muted-foreground">Seller Total: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                      {group.refundTotal > 0 && <span className="text-destructive">Refund: -{group.refundTotal.toLocaleString()} RWF</span>}
+                      <span className="text-muted-foreground">Final: <strong className="text-foreground">{(group.sellerTotal - group.refundTotal).toLocaleString()} RWF</strong></span>
                     </div>
-                  ))}
+                  </div>
+                ))}
+
+                {/* Order Summary */}
+                <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
+                  <h4 className="font-semibold text-foreground mb-2">Order Summary</h4>
+                  <div className="flex justify-between"><span>Total Buyer Paid</span><strong>{totalBuyerPaid.toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between"><span>Total Fee</span><strong className="text-primary">{totalFee.toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{agentFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{platformFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Transport</span><span>{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
+                  {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
+                    <div className="flex justify-between text-muted-foreground text-xs"><span>↳ Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</span></div>
+                  )}
+                  {totalRefunds > 0 && <div className="flex justify-between text-destructive"><span>Total Refunds</span><strong>-{totalRefunds.toLocaleString()} RWF</strong></div>}
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
           <DialogFooter><Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>

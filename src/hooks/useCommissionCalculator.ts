@@ -4,14 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 interface CommissionRule {
   id: string;
   market_id: string | null;
-  rule_type: string; // global_percentage | fixed_by_range | percentage_by_range
-  ranges: any[]; // [{min, max, value}] for range types, [{value}] for global
+  rule_type: string;
+  ranges: any[];
 }
 
 interface CommissionResult {
   sellerPrice: number;
   displayPrice: number;
   commissionAmount: number;
+  agentFee: number;
+  platformFee: number;
   method: string;
 }
 
@@ -35,11 +37,15 @@ export function useCommissionCalculator() {
 
   const calculateCommission = useCallback(
     (sellerPrice: number, marketId?: string): CommissionResult => {
+      const agentPct = platformFees ? Number(platformFees.agent_commission_percent || 0) : 0;
+
       if (!platformFees || platformFees.commission_mode !== "embedded") {
         return {
           sellerPrice,
           displayPrice: sellerPrice,
           commissionAmount: 0,
+          agentFee: 0,
+          platformFee: 0,
           method: "none",
         };
       }
@@ -51,62 +57,49 @@ export function useCommissionCalculator() {
       const globalRule = rules.find((r) => !r.market_id);
       const activeRule = marketRule || globalRule;
 
+      let commission = 0;
+      let method = "";
+
       if (activeRule) {
         const ranges = Array.isArray(activeRule.ranges) ? activeRule.ranges : [];
 
         if (activeRule.rule_type === "global_percentage" && ranges.length > 0) {
           const pct = Number(ranges[0]?.value || 0);
-          const commission = Math.round(sellerPrice * pct / 100);
-          return {
-            sellerPrice,
-            displayPrice: sellerPrice + commission,
-            commissionAmount: commission,
-            method: `global_percentage_${pct}%`,
-          };
-        }
-
-        if (activeRule.rule_type === "fixed_by_range") {
-          const match = ranges.find(
-            (r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max)
-          );
+          commission = Math.round(sellerPrice * pct / 100);
+          method = `global_percentage_${pct}%`;
+        } else if (activeRule.rule_type === "fixed_by_range") {
+          const match = ranges.find((r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max));
           if (match) {
-            const fixed = Number(match.value || 0);
-            return {
-              sellerPrice,
-              displayPrice: sellerPrice + fixed,
-              commissionAmount: fixed,
-              method: `fixed_range_${match.min}-${match.max}`,
-            };
+            commission = Number(match.value || 0);
+            method = `fixed_range_${match.min}-${match.max}`;
           }
-        }
-
-        if (activeRule.rule_type === "percentage_by_range") {
-          const match = ranges.find(
-            (r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max)
-          );
+        } else if (activeRule.rule_type === "percentage_by_range") {
+          const match = ranges.find((r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max));
           if (match) {
             const pct = Number(match.value || 0);
-            const commission = Math.round(sellerPrice * pct / 100);
-            return {
-              sellerPrice,
-              displayPrice: sellerPrice + commission,
-              commissionAmount: commission,
-              method: `percentage_range_${pct}%_${match.min}-${match.max}`,
-            };
+            commission = Math.round(sellerPrice * pct / 100);
+            method = `percentage_range_${pct}%_${match.min}-${match.max}`;
           }
         }
       }
 
       // Fallback to platform_fees percentage
-      const totalPct =
-        Number(platformFees.client_fee_percent || 0) +
-        Number(platformFees.seller_fee_percent || 0);
-      const commission = Math.round(sellerPrice * totalPct / 100);
+      if (commission === 0 && !activeRule) {
+        const totalPct = Number(platformFees.client_fee_percent || 0) + Number(platformFees.seller_fee_percent || 0);
+        commission = Math.round(sellerPrice * totalPct / 100);
+        method = `platform_fallback_${totalPct}%`;
+      }
+
+      const agentFee = Math.round(commission * agentPct / 100);
+      const platformFeeAmt = commission - agentFee;
+
       return {
         sellerPrice,
         displayPrice: sellerPrice + commission,
         commissionAmount: commission,
-        method: `platform_fallback_${totalPct}%`,
+        agentFee,
+        platformFee: platformFeeAmt,
+        method,
       };
     },
     [rules, platformFees]
