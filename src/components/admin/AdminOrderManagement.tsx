@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle } from "lucide-react";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,9 @@ interface OrderRow {
   agent_commission: number;
   platform_fee: number;
   cart_snapshot: any[];
+  commission_snapshot: any;
+  distance_cost: number;
+  quantity_fee: number;
   created_at: string;
   updated_at: string;
   user_name: string;
@@ -68,6 +71,9 @@ export default function AdminOrderManagement() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [detailOrder, setDetailOrder] = useState<OrderRow | null>(null);
+  const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
+  const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, any>>({});
   const [assignDialog, setAssignDialog] = useState<OrderRow | null>(null);
   const [selectedAgent, setSelectedAgent] = useState("");
 
@@ -75,26 +81,18 @@ export default function AdminOrderManagement() {
     setLoading(true);
     const [{ data: ordersData }, { data: profiles }, { data: roles }] = await Promise.all([
       supabase.from("orders").select("*").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("user_id, full_name, email"),
+      supabase.from("profiles").select("user_id, full_name, email, phone"),
       supabase.from("user_roles").select("user_id, role"),
     ]);
 
     if (!ordersData) { setLoading(false); return; }
 
     const agentUserIds = roles?.filter((r: any) => r.role === "agent").map((r: any) => r.user_id) || [];
-    
-    // Check which agents have active orders (not in_delivery, delivered, or cancelled)
     const activeStatuses = ["assigned_to_agent", "shopping", "packed"];
     const agentProfiles = agentUserIds.map(uid => {
       const profile = profiles?.find((p: any) => p.user_id === uid);
-      const hasActive = ordersData.some((o: any) => 
-        o.assigned_agent_id === uid && activeStatuses.includes(o.status)
-      );
-      return { 
-        user_id: uid, 
-        full_name: profile?.full_name || "Agent",
-        has_active_order: hasActive
-      };
+      const hasActive = ordersData.some((o: any) => o.assigned_agent_id === uid && activeStatuses.includes(o.status));
+      return { user_id: uid, full_name: profile?.full_name || "Agent", has_active_order: hasActive };
     });
     setAgents(agentProfiles);
 
@@ -127,31 +125,25 @@ export default function AdminOrderManagement() {
 
   const handleAssignAgent = async () => {
     if (!assignDialog || !selectedAgent) { toast.error("Please select an agent"); return; }
-    
     const agent = agents.find(a => a.user_id === selectedAgent);
-    if (agent?.has_active_order) {
-      toast.error("This agent has an active order. They must complete or move it to delivery first.");
-      return;
-    }
+    if (agent?.has_active_order) { toast.error("This agent has an active order."); return; }
 
-    // Calculate fees
     const { data: fees } = await supabase.from("platform_fees").select("*").limit(1).single();
     const agentCommission = fees ? Math.round(assignDialog.total * Number(fees.agent_commission_percent) / 100) : 0;
     const platformFee = fees ? Math.round(assignDialog.total * Number(fees.client_fee_percent) / 100) : 0;
 
-    const { error } = await supabase.from("orders").update({ 
-      assigned_agent_id: selectedAgent, 
+    const { error } = await supabase.from("orders").update({
+      assigned_agent_id: selectedAgent,
       status: "assigned_to_agent",
       agent_commission: agentCommission,
       platform_fee: platformFee,
     }).eq("id", assignDialog.id);
 
     if (error) { toast.error("Failed to assign agent"); return; }
-
     const agentProfile = agents.find(a => a.user_id === selectedAgent);
-    await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent, agent_name: agentProfile?.full_name });
-    await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}. We'll start shopping for your items soon!`);
-    await sendNotification(selectedAgent, "New Order Assignment", `You have been assigned order #${assignDialog.id.slice(0, 8)}. Total: ${assignDialog.total.toLocaleString()} RWF. Commission: ${agentCommission.toLocaleString()} RWF.`);
+    await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent });
+    await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}.`);
+    await sendNotification(selectedAgent, "New Order Assignment", `Order #${assignDialog.id.slice(0, 8)}. Total: ${assignDialog.total.toLocaleString()} RWF.`);
     toast.success("Agent assigned");
     setAssignDialog(null);
     setSelectedAgent("");
@@ -162,12 +154,59 @@ export default function AdminOrderManagement() {
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", order.id);
     if (error) { toast.error("Failed to update status"); return; }
     await logAction("order_status_change", order.user_id, undefined, { order_id: order.id, old_status: order.status, new_status: newStatus });
-    await sendNotification(order.user_id, "Order Updated", `Your order status has been updated to: ${statusLabels[newStatus] || newStatus}`);
-    toast.success(`Order status updated to ${statusLabels[newStatus]}`);
+    await sendNotification(order.user_id, "Order Updated", `Your order status: ${statusLabels[newStatus] || newStatus}`);
+    toast.success(`Status updated to ${statusLabels[newStatus]}`);
     fetchOrders();
-    if (detailOrder?.id === order.id) {
-      setDetailOrder(prev => prev ? { ...prev, status: newStatus } : null);
+    if (detailOrder?.id === order.id) setDetailOrder(prev => prev ? { ...prev, status: newStatus } : null);
+  };
+
+  const openDetail = async (order: OrderRow) => {
+    setDetailOrder(order);
+    const [{ data: itemStatuses }, { data: refunds }] = await Promise.all([
+      supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
+      supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+    ]);
+    setDetailItemStatuses(itemStatuses || []);
+    setDetailRefunds(refunds || []);
+
+    const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
+    if (sellerIds.length > 0) {
+      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
+      const map: Record<string, any> = {};
+      (sp || []).forEach((p: any) => { map[p.user_id] = p; });
+      setSellerProfiles(map);
     }
+  };
+
+  const getGroupedItems = (order: OrderRow) => {
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const snap = order.commission_snapshot;
+    const snapItems = snap && Array.isArray(snap?.items) ? snap.items : [];
+    const refundedItems = new Set<string>();
+    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => refundedItems.add(ri.product_name)));
+
+    const items = cartItems.map((ci: any, idx: number) => {
+      const si = snapItems[idx] || {};
+      const sellerPrice = si.seller_price || ci.unit_price || 0;
+      const buyerPrice = si.buyer_price || ci.unit_price || 0;
+      const sellerId = ci.seller_id || si.seller_id || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
+      const isRefunded = refundedItems.has(ci.product_name);
+      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
+    });
+
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    items.forEach((item: any) => {
+      const key = item.sellerId;
+      if (!grouped[key]) {
+        const sp = sellerProfiles[key];
+        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", items: [], sellerTotal: 0, refundTotal: 0 };
+      }
+      grouped[key].items.push(item);
+      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
+      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
+    });
+    return grouped;
   };
 
   const filtered = orders.filter(o => {
@@ -179,13 +218,7 @@ export default function AdminOrderManagement() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    );
-  }
+  if (loading) return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
   return (
     <div>
@@ -217,10 +250,8 @@ export default function AdminOrderManagement() {
                 <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
                   <td className="px-4 py-3">
-                    <div>
-                      <p className="font-medium text-foreground">{o.user_name}</p>
-                      <p className="text-xs text-muted-foreground">{o.user_email}</p>
-                    </div>
+                    <p className="font-medium text-foreground">{o.user_name}</p>
+                    <p className="text-xs text-muted-foreground">{o.user_email}</p>
                   </td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
@@ -238,16 +269,14 @@ export default function AdminOrderManagement() {
                   <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)} title="View">
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)} title="View">
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {/* Show assign button if payment_confirmed and no agent */}
                       {!o.assigned_agent_id && o.status === "payment_confirmed" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Assign Agent">
                           <UserCheck className="h-4 w-4" />
                         </Button>
                       )}
-                      {/* Show reassign button if agent assigned but shopping hasn't started */}
                       {o.assigned_agent_id && o.status === "assigned_to_agent" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Reassign Agent">
                           <UserCheck className="h-4 w-4" />
@@ -269,75 +298,104 @@ export default function AdminOrderManagement() {
         <div className="mt-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
-            </Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              Next <ChevronRight className="h-4 w-4 ml-1" />
-            </Button>
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-4 w-4 mr-1" /> Previous</Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next <ChevronRight className="h-4 w-4 ml-1" /></Button>
           </div>
         </div>
       )}
 
-      {/* Order Detail Dialog */}
+      {/* Order Detail Dialog — Grouped by Seller with Seller Contact */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>{detailOrder?.user_name} — {detailOrder?.market_id}</DialogDescription>
           </DialogHeader>
-          {detailOrder && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{detailOrder.platform_fee.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{detailOrder.agent_commission.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
-                <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
-                <div><span className="text-muted-foreground">Date:</span> <span className="text-foreground ml-1">{new Date(detailOrder.created_at).toLocaleString()}</span></div>
-              </div>
+          {detailOrder && (() => {
+            const grouped = getGroupedItems(detailOrder);
+            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
 
-              {(detailOrder as any).delivery_address && (
-                <div className="flex items-start gap-2 rounded-lg border p-3">
-                  <span className="text-primary font-bold">📍</span>
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                    <p className="text-sm text-foreground">{(detailOrder as any).delivery_address}</p>
-                    {(detailOrder as any).delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{(detailOrder as any).delivery_distance_km}km from market</p>}
-                  </div>
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                  <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{detailOrder.platform_fee.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{detailOrder.agent_commission.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>
+                  {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
+                    <div className="text-xs text-muted-foreground">Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</div>
+                  )}
+                  <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
+                  <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 </div>
-              )}
 
-              <div>
-                <h4 className="font-semibold text-foreground mb-2">Products</h4>
-                <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                  {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                    <div key={i} className="flex items-center justify-between rounded-lg border p-3">
-                      <div>
-                        <p className="font-medium text-foreground">{item.product_name}</p>
-                        <p className="text-sm text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                {(detailOrder as any).delivery_address && (
+                  <div className="flex items-start gap-2 rounded-lg border p-3">
+                    <span className="text-primary font-bold">📍</span>
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
+                      <p className="text-sm text-foreground">{(detailOrder as any).delivery_address}</p>
+                      {(detailOrder as any).delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{(detailOrder as any).delivery_distance_km}km from market</p>}
+                    </div>
+                  </div>
+                )}
+
+                {/* Products grouped by seller */}
+                <div>
+                  <h4 className="font-semibold text-foreground mb-2">Products by Seller</h4>
+                  {Object.entries(grouped).map(([sellerId, group]) => (
+                    <div key={sellerId} className="rounded-xl border p-3 mb-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <h5 className="font-semibold text-sm text-foreground">{group.sellerName}</h5>
+                        {group.sellerPhone && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="h-3 w-3" /> {group.sellerPhone}
+                          </span>
+                        )}
                       </div>
-                      <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                      <div className="space-y-2">
+                        {group.items.map((item: any, i: number) => (
+                          <div key={i} className={`flex items-center justify-between rounded-lg border p-2 ${item.isRefunded ? "bg-destructive/5" : ""}`}>
+                            <div>
+                              <p className="font-medium text-foreground text-sm">{item.product_name}</p>
+                              <p className="text-xs text-muted-foreground">{item.quantity || 1} × {item.sellerPrice?.toLocaleString()} RWF</p>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-semibold text-foreground text-sm">{((item.quantity || 1) * item.sellerPrice).toLocaleString()} RWF</span>
+                              {item.isRefunded && <p className="text-xs text-destructive">Refunded: -{item.refundAmt.toLocaleString()}</p>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 flex justify-between text-xs">
+                        <span>Seller Total: <strong>{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                        {group.refundTotal > 0 && <span className="text-destructive">-{group.refundTotal.toLocaleString()} RWF</span>}
+                      </div>
                     </div>
                   ))}
                 </div>
-              </div>
 
-              <div>
-                <h4 className="font-semibold text-foreground mb-2">Update Status</h4>
-                <Select value={detailOrder.status} onValueChange={(v) => handleUpdateStatus(detailOrder, v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(statusLabels).map(([k, v]) => (
-                      <SelectItem key={k} value={k}>{v}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {totalRefunds > 0 && (
+                  <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+                    <p className="text-sm text-destructive font-semibold">Total Refunds: {totalRefunds.toLocaleString()} RWF</p>
+                  </div>
+                )}
+
+                <div>
+                  <h4 className="font-semibold text-foreground mb-2">Update Status</h4>
+                  <Select value={detailOrder.status} onValueChange={(v) => handleUpdateStatus(detailOrder, v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(statusLabels).map(([k, v]) => (
+                        <SelectItem key={k} value={k}>{v}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
             {detailOrder && !detailOrder.assigned_agent_id && detailOrder.status === "payment_confirmed" && (
@@ -359,7 +417,7 @@ export default function AdminOrderManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Assign Agent</DialogTitle>
-            <DialogDescription>Select a market agent for order #{assignDialog?.id.slice(0, 8)}. Agents with active orders are disabled.</DialogDescription>
+            <DialogDescription>Select a market agent for order #{assignDialog?.id.slice(0, 8)}.</DialogDescription>
           </DialogHeader>
           <Select value={selectedAgent} onValueChange={setSelectedAgent}>
             <SelectTrigger><SelectValue placeholder="Select agent..." /></SelectTrigger>
@@ -375,7 +433,7 @@ export default function AdminOrderManagement() {
           {selectedAgent && agents.find(a => a.user_id === selectedAgent)?.has_active_order && (
             <div className="flex items-center gap-2 text-sm text-amber-600">
               <AlertTriangle className="h-4 w-4" />
-              This agent has an active order and cannot be assigned a new one.
+              This agent has an active order.
             </div>
           )}
           <DialogFooter>

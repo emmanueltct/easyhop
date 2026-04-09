@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone } from "lucide-react";
 import { motion } from "framer-motion";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
@@ -15,7 +15,7 @@ const commissionStatuses = ["in_delivery", "delivered", "buyer_confirmed", "pack
 export default function AdminCommissionDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [fees, setFees] = useState<any>(null);
-  const [profiles, setProfiles] = useState<Record<string, string>>({});
+  const [profiles, setProfiles] = useState<Record<string, any>>({});
   const [markets, setMarkets] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<DateRange>("30d");
@@ -28,7 +28,7 @@ export default function AdminCommissionDashboard() {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
-  const [sellerProfiles, setSellerProfiles] = useState<Record<string, string>>({});
+  const [sellerProfiles, setSellerProfiles] = useState<Record<string, any>>({});
 
   useEffect(() => {
     const fetch = async () => {
@@ -45,9 +45,9 @@ export default function AdminCommissionDashboard() {
 
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
-        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", userIds);
-        const pMap: Record<string, string> = {};
-        (profs || []).forEach((p: any) => { pMap[p.user_id] = p.full_name || "Unknown"; });
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", userIds);
+        const pMap: Record<string, any> = {};
+        (profs || []).forEach((p: any) => { pMap[p.user_id] = p; });
         setProfiles(pMap);
       }
       setLoading(false);
@@ -74,7 +74,7 @@ export default function AdminCommissionDashboard() {
       if (marketFilter !== "all" && o.market_id !== marketFilter) return false;
       if (searchQ) {
         const s = searchQ.toLowerCase();
-        const buyerName = profiles[o.user_id] || "";
+        const buyerName = profiles[o.user_id]?.full_name || "";
         if (!o.id.includes(s) && !buyerName.toLowerCase().includes(s)) return false;
       }
       return true;
@@ -85,13 +85,11 @@ export default function AdminCommissionDashboard() {
     const totalAgentComm = filtered.reduce((s, o) => s + (o.agent_commission || 0), 0);
     const totalPlatformComm = totalCommission - totalAgentComm;
 
-    // Calculate seller total from commission snapshot or estimate
     const totalSellerAmount = filtered.reduce((s, o) => {
       const snap = o.commission_snapshot;
       if (snap && Array.isArray(snap.items)) {
         return s + snap.items.reduce((is: number, item: any) => is + ((item.seller_price || item.unit_price || 0) * (item.quantity || 1)), 0);
       }
-      // Fallback: total - fees - transport
       return s + (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
     }, 0);
 
@@ -125,12 +123,11 @@ export default function AdminCommissionDashboard() {
     setDetailRefunds(refunds || []);
     setDetailItemStatuses(itemStatuses || []);
 
-    // Fetch seller profiles for grouping
     const sellerIds = [...new Set((itemStatuses || []).map((i: any) => i.seller_id).filter(Boolean))];
     if (sellerIds.length > 0) {
-      const { data: sp } = await supabase.from("profiles").select("user_id, full_name").in("user_id", sellerIds);
-      const map: Record<string, string> = {};
-      (sp || []).forEach((p: any) => { map[p.user_id] = p.full_name || "Unknown"; });
+      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
+      const map: Record<string, any> = {};
+      (sp || []).forEach((p: any) => { map[p.user_id] = p; });
       setSellerProfiles(map);
     }
   };
@@ -142,9 +139,6 @@ export default function AdminCommissionDashboard() {
 
   if (loading) return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
-  const commissionPercent = fees ? Number(fees.client_fee_percent || 0) + Number(fees.seller_fee_percent || 0) : 0;
-
-  // Group cart snapshot items by seller
   const getGroupedItems = (order: any) => {
     const snap = order.commission_snapshot;
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
@@ -152,7 +146,6 @@ export default function AdminCommissionDashboard() {
     const refundedItems = new Set<string>();
     detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => refundedItems.add(ri.product_name)));
 
-    // Build items with commission data
     const items = cartItems.map((ci: any, idx: number) => {
       const si = snapItems[idx] || {};
       const sellerPrice = si.seller_price || ci.unit_price || 0;
@@ -164,11 +157,13 @@ export default function AdminCommissionDashboard() {
       return { ...ci, sellerPrice, buyerPrice, commission, sellerId, isRefunded, refundAmt };
     });
 
-    // Group by seller
-    const grouped: Record<string, { sellerName: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
     items.forEach((item: any) => {
       const key = item.sellerId;
-      if (!grouped[key]) grouped[key] = { sellerName: sellerProfiles[key] || profiles[key] || "Unknown Seller", items: [], sellerTotal: 0, refundTotal: 0 };
+      if (!grouped[key]) {
+        const sp = sellerProfiles[key] || profiles[key];
+        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", items: [], sellerTotal: 0, refundTotal: 0 };
+      }
       grouped[key].items.push(item);
       grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
       if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
@@ -224,7 +219,6 @@ export default function AdminCommissionDashboard() {
         </Select>
       </div>
 
-      {/* Stat cards */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: "Total Orders", value: `${filtered.length}`, icon: ShoppingCart },
@@ -244,7 +238,6 @@ export default function AdminCommissionDashboard() {
         ))}
       </div>
 
-      {/* Chart */}
       <div className="rounded-xl border bg-card p-5 shadow-sm">
         <h4 className="font-medium text-foreground mb-3">Commission Over Time</h4>
         <div className="h-[250px] w-full">
@@ -262,7 +255,6 @@ export default function AdminCommissionDashboard() {
         </div>
       </div>
 
-      {/* Order table */}
       <div className="rounded-xl border bg-card p-5 shadow-sm">
         <h4 className="font-medium text-foreground mb-3">Commission Per Order</h4>
         <div className="overflow-x-auto">
@@ -292,7 +284,7 @@ export default function AdminCommissionDashboard() {
                 return (
                   <tr key={o.id} className="border-b hover:bg-muted/30">
                     <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
-                    <td className="px-3 py-2 text-foreground">{profiles[o.user_id] || "—"}</td>
+                    <td className="px-3 py-2 text-foreground">{profiles[o.user_id]?.full_name || "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground text-xs">{markets[o.market_id] || "—"}</td>
                     <td className="px-3 py-2 font-semibold">{(o.total || 0).toLocaleString()}</td>
                     <td className="px-3 py-2 text-muted-foreground">{sellerAmt.toLocaleString()}</td>
@@ -322,7 +314,7 @@ export default function AdminCommissionDashboard() {
         )}
       </div>
 
-      {/* Detail Dialog — Grouped by Seller */}
+      {/* Detail Dialog — Grouped by Seller with contact */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
@@ -337,22 +329,29 @@ export default function AdminCommissionDashboard() {
             return (
               <div className="space-y-5 text-sm">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{profiles[detailOrder.user_id] || "—"}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{profiles[detailOrder.assigned_agent_id] || "—"}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{profiles[detailOrder.user_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.user_id]?.phone || ""}</span></div>
+                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{profiles[detailOrder.assigned_agent_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.assigned_agent_id]?.phone || ""}</span></div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Market</span><span className="font-medium">{markets[detailOrder.market_id] || "—"}</span></div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
 
-                {/* Grouped by seller */}
                 {Object.entries(grouped).map(([sellerId, group]) => (
                   <div key={sellerId} className="rounded-xl border p-4">
-                    <h4 className="font-semibold text-foreground mb-2">{group.sellerName}</h4>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-semibold text-foreground">{group.sellerName}</h4>
+                      {group.sellerPhone && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Phone className="h-3 w-3" /> {group.sellerPhone}
+                        </span>
+                      )}
+                    </div>
                     <table className="w-full text-xs">
                       <thead><tr className="border-b">
                         <th className="py-1 text-left">Product</th>
                         <th className="py-1 text-right">Qty</th>
                         <th className="py-1 text-right">Seller Price</th>
                         <th className="py-1 text-right">Buyer Price</th>
+                        <th className="py-1 text-right">Commission</th>
                         <th className="py-1 text-right">Status</th>
                       </tr></thead>
                       <tbody>
@@ -362,6 +361,7 @@ export default function AdminCommissionDashboard() {
                             <td className="py-1.5 text-right">{item.quantity || 1}</td>
                             <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
                             <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
+                            <td className="py-1.5 text-right text-primary">{(item.commission || 0).toLocaleString()}</td>
                             <td className="py-1.5 text-right">
                               {item.isRefunded ? (
                                 <span className="text-destructive font-semibold">🔴 Refunded ({item.refundAmt.toLocaleString()})</span>
@@ -381,7 +381,6 @@ export default function AdminCommissionDashboard() {
                   </div>
                 ))}
 
-                {/* Order Summary */}
                 <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
                   <h4 className="font-semibold text-foreground mb-2">Order Summary</h4>
                   <div className="flex justify-between"><span>Total Buyer Paid</span><strong>{totalBuyerPaid.toLocaleString()} RWF</strong></div>
