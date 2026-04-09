@@ -340,8 +340,18 @@ export default function AdminCommissionDashboard() {
             return (
               <div className="space-y-5 text-sm">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Buyer</span><span className="font-medium">{profiles[detailOrder.user_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.user_id]?.phone || ""}</span></div>
-                  <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Agent</span><span className="font-medium">{profiles[detailOrder.assigned_agent_id]?.full_name || "—"}</span><span className="text-[10px] text-muted-foreground block">{profiles[detailOrder.assigned_agent_id]?.phone || ""}</span></div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Buyer</span>
+                    <span className="font-medium">{profiles[detailOrder.user_id]?.full_name || "—"}</span>
+                    {profiles[detailOrder.user_id]?.phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{profiles[detailOrder.user_id].phone}</span>}
+                    {profiles[detailOrder.user_id]?.email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{profiles[detailOrder.user_id].email}</span>}
+                  </div>
+                  <div className="rounded-lg border p-2">
+                    <span className="text-[10px] text-muted-foreground block">Agent</span>
+                    <span className="font-medium">{profiles[detailOrder.assigned_agent_id]?.full_name || "—"}</span>
+                    {profiles[detailOrder.assigned_agent_id]?.phone && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{profiles[detailOrder.assigned_agent_id].phone}</span>}
+                    {profiles[detailOrder.assigned_agent_id]?.email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{profiles[detailOrder.assigned_agent_id].email}</span>}
+                  </div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Market</span><span className="font-medium">{markets[detailOrder.market_id] || "—"}</span></div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
                 </div>
