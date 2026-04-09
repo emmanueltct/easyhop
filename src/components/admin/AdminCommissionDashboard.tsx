@@ -47,7 +47,7 @@ export default function AdminCommissionDashboard() {
 
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
-        const { data: profs } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", userIds);
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", userIds);
         const pMap: Record<string, any> = {};
         (profs || []).forEach((p: any) => { pMap[p.user_id] = p; });
         setProfiles(pMap);
