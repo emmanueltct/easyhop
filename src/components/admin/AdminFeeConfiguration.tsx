@@ -308,54 +308,53 @@ export default function AdminFeeConfiguration() {
             <Save className="mr-2 h-4 w-4" />
             {saving ? "Saving..." : "Save Configuration"}
           </Button>
-        </TabsContent>
 
-        {/* TAB 2: Commission Rules (per-market or global) */}
-        <TabsContent value="commission_rules" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-medium text-foreground">Commission Rules</h3>
-              <p className="text-xs text-muted-foreground">Market-specific or global rules with optional mode override. Priority: Market rule → Global rule → Default fallback.</p>
-            </div>
-            <Button onClick={openCreateComm} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add Rule</Button>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {commRules.map((rule, i) => {
-              const marketName = rule.market_id ? markets.find(m => m.id === rule.market_id)?.name || "Unknown" : "Global (All Markets)";
-              const effectiveMode = rule.commission_mode || fees.commission_mode;
-              return (
-                <motion.div key={rule.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-primary" />
-                    <span className="font-semibold text-foreground">{typeLabels[rule.rule_type] || rule.rule_type}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{marketName}</p>
-                  <div className="mt-1">
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${rule.commission_mode ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
-                      {rule.commission_mode ? modeLabels[rule.commission_mode] || rule.commission_mode : `Inherit: ${modeLabels[fees.commission_mode]}`}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-1">
-                    {(rule.ranges || []).map((r, ri) => (
-                      <div key={ri} className="text-xs text-muted-foreground">
-                        {rule.rule_type === "global_percentage" ? <span>{r.value}% on all products</span> : <span>{r.min.toLocaleString()}–{r.max.toLocaleString()} → {rule.rule_type === "fixed_by_range" ? `${r.value.toLocaleString()} RWF` : `${r.value}%`}</span>}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => openEditComm(rule)} className="flex-1"><Edit className="h-3 w-3 mr-1" /> Edit</Button>
-                    <Button size="sm" variant="outline" onClick={() => handleDeleteComm(rule.id)} className="text-destructive hover:text-destructive"><Trash2 className="h-3 w-3" /></Button>
-                  </div>
-                </motion.div>
-              );
-            })}
-            {commRules.length === 0 && (
-              <div className="col-span-full py-8 text-center text-muted-foreground">
-                <DollarSign className="mx-auto h-10 w-10 opacity-20 mb-2" />
-                <p className="text-sm">No commission rules configured.</p>
+          {/* Commission Rules — inline in this tab */}
+          <div className="space-y-4 pt-4 border-t">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-foreground">Commission Rules</h3>
+                <p className="text-xs text-muted-foreground">Market-specific or global rules with optional mode override. Priority: Market rule → Global rule → Default fallback.</p>
               </div>
-            )}
+              <Button onClick={openCreateComm} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add Rule</Button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {commRules.map((rule, i) => {
+                const marketName = rule.market_id ? markets.find(m => m.id === rule.market_id)?.name || "Unknown" : "Global (All Markets)";
+                return (
+                  <motion.div key={rule.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="h-4 w-4 text-primary" />
+                      <span className="font-semibold text-foreground">{typeLabels[rule.rule_type] || rule.rule_type}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{marketName}</p>
+                    <div className="mt-1">
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${rule.commission_mode ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                        {rule.commission_mode ? modeLabels[rule.commission_mode] || rule.commission_mode : `Inherit: ${modeLabels[fees.commission_mode]}`}
+                      </span>
+                    </div>
+                    <div className="mt-3 space-y-1">
+                      {(rule.ranges || []).map((r, ri) => (
+                        <div key={ri} className="text-xs text-muted-foreground">
+                          {rule.rule_type === "global_percentage" ? <span>{r.value}% on all products</span> : <span>{r.min.toLocaleString()}–{r.max.toLocaleString()} → {rule.rule_type === "fixed_by_range" ? `${r.value.toLocaleString()} RWF` : `${r.value}%`}</span>}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => openEditComm(rule)} className="flex-1"><Edit className="h-3 w-3 mr-1" /> Edit</Button>
+                      <Button size="sm" variant="outline" onClick={() => handleDeleteComm(rule.id)} className="text-destructive hover:text-destructive"><Trash2 className="h-3 w-3" /></Button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+              {commRules.length === 0 && (
+                <div className="col-span-full py-8 text-center text-muted-foreground">
+                  <DollarSign className="mx-auto h-10 w-10 opacity-20 mb-2" />
+                  <p className="text-sm">No commission rules configured.</p>
+                </div>
+              )}
+            </div>
           </div>
         </TabsContent>
 
