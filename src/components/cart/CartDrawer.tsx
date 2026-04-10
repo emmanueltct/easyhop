@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { useCommissionCalculator } from "@/hooks/useCommissionCalculator";
+
 import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -36,11 +36,8 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
-  const { calculateCommission, platformFees: commPlatformFees } = useCommissionCalculator();
-
   const [fees, setFees] = useState<any>({
-    client_fee_percent: 0, transport_fee_per_km: 0,
-    commission_mode: "buyer", delivery_mode: "calculated",
+    delivery_mode: "calculated",
     delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
     min_order_amount: 0,
   });
@@ -68,9 +65,6 @@ const CartDrawer = () => {
       supabase.from("transport_quantity_rules").select("*").order("min_qty", { ascending: true }),
     ]).then(([{ data: feesData }, { data: rulesData }]) => {
       if (feesData) setFees({
-        client_fee_percent: Number(feesData.client_fee_percent),
-        transport_fee_per_km: feesData.transport_fee_per_km,
-        commission_mode: (feesData as any).commission_mode || "buyer",
         delivery_mode: (feesData as any).delivery_mode || "calculated",
         delivery_base_price: (feesData as any).delivery_base_price || 1500,
         delivery_base_km: Number((feesData as any).delivery_base_km || 3),
@@ -125,12 +119,10 @@ const CartDrawer = () => {
     return match ? Number(match.extra_cost) : 0;
   };
 
-  const serviceFee = fees.commission_mode === "buyer" || fees.commission_mode === "shared"
-    ? Math.round(total * fees.client_fee_percent / 100) : 0;
   const distanceCost = calculateDistanceCost();
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
-  const grandTotal = total + serviceFee + transportFee;
+  const grandTotal = total + transportFee;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
@@ -226,35 +218,9 @@ const CartDrawer = () => {
       );
       const finalQuantityFee = quantityFee;
       const finalTransport = finalDistanceCost + finalQuantityFee;
-      const finalGrand = total + serviceFee + finalTransport;
+      const finalGrand = total + finalTransport;
 
-      // Build commission snapshot with per-item distribution
-      const commItems = snapshot.map((item: any) => {
-        const result = calculateCommission(item.unit_price, cart.market_id);
-        return {
-          product_name: item.product_name,
-          seller_price: item.unit_price,
-          buyer_price: result.displayPrice,
-          commission: result.commissionAmount,
-          agent_fee: result.agentFee,
-          platform_fee: result.platformFee,
-          method: result.method,
-          quantity: item.quantity,
-        };
-      });
-
-      const totalItemCommission = commItems.reduce((s: number, ci: any) => s + ci.commission * ci.quantity, 0);
-      const totalAgentFee = commItems.reduce((s: number, ci: any) => s + ci.agent_fee * ci.quantity, 0);
-
-      const commissionSnapshot = {
-        mode: fees.commission_mode,
-        client_fee_percent: fees.client_fee_percent,
-        service_fee: serviceFee,
-        total_commission: totalItemCommission,
-        total_agent_fee: totalAgentFee,
-        total_platform_fee: totalItemCommission - totalAgentFee,
-        items: commItems,
-      };
+      const commissionSnapshot = {};
 
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
@@ -264,7 +230,7 @@ const CartDrawer = () => {
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
-        platform_fee: serviceFee,
+        platform_fee: 0,
         transport_fee: finalTransport,
         distance_cost: finalDistanceCost,
         quantity_fee: finalQuantityFee,
@@ -366,12 +332,6 @@ const CartDrawer = () => {
                   <span>Subtotal</span>
                   <span>{total.toLocaleString()} RWF</span>
                 </div>
-                {serviceFee > 0 && (
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Service Fee ({fees.client_fee_percent}%)</span>
-                    <span>{serviceFee.toLocaleString()} RWF</span>
-                  </div>
-                )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
@@ -425,7 +385,7 @@ const CartDrawer = () => {
               ))}
               <div className="border-t pt-2 mt-2 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                {serviceFee > 0 && <div className="flex justify-between text-muted-foreground"><span>Service Fee ({fees.client_fee_percent}%)</span><span>{serviceFee.toLocaleString()} RWF</span></div>}
+                
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
                 ) : (

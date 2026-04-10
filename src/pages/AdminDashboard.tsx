@@ -2,7 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, TrendingUp, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,7 @@ import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
-import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
+
 import AdminRefundManagement from "@/components/admin/AdminRefundManagement";
 import AdminCategoryManagement from "@/components/admin/AdminCategoryManagement";
 import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
@@ -23,7 +23,7 @@ import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -89,7 +89,7 @@ const AdminDashboard = () => {
     { key: "categories", label: "Categories", icon: FolderTree },
     { key: "discounts", label: "Discounts", icon: Tag },
     { key: "fees", label: "Fees & Rules", icon: DollarSign },
-    { key: "commission", label: "Commission Reports", icon: TrendingUp },
+    
     { key: "order_analysis", label: "Order Analysis", icon: PieChart },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "carts", label: "Carts", icon: ShoppingCart },
@@ -145,7 +145,7 @@ const AdminDashboard = () => {
         {tab === "categories" && <AdminCategoryManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
         {tab === "fees" && <AdminFeeConfiguration />}
-        {tab === "commission" && <AdminCommissionDashboard />}
+        
         {tab === "order_analysis" && <AdminOrderAnalysis />}
         {tab === "analytics" && (
           <EarningsChart
