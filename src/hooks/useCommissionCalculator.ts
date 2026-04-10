@@ -6,6 +6,7 @@ interface CommissionRule {
   market_id: string | null;
   rule_type: string;
   ranges: any[];
+  commission_mode: string | null;
 }
 
 interface CommissionResult {
@@ -15,7 +16,15 @@ interface CommissionResult {
   agentFee: number;
   platformFee: number;
   method: string;
+  commissionMode: string;
 }
+
+const modeLabels: Record<string, string> = {
+  buyer: "Buyer Pays",
+  seller: "Seller Pays",
+  shared: "Shared",
+  embedded: "Embedded",
+};
 
 export function useCommissionCalculator() {
   const [rules, setRules] = useState<CommissionRule[]>([]);
@@ -38,25 +47,19 @@ export function useCommissionCalculator() {
   const calculateCommission = useCallback(
     (sellerPrice: number, marketId?: string): CommissionResult => {
       const agentPct = platformFees ? Number(platformFees.agent_commission_percent || 0) : 0;
+      const globalMode = platformFees?.commission_mode || "buyer";
 
-      if (!platformFees || platformFees.commission_mode !== "embedded") {
-        return {
-          sellerPrice,
-          displayPrice: sellerPrice,
-          commissionAmount: 0,
-          agentFee: 0,
-          platformFee: 0,
-          method: "none",
-        };
-      }
-
-      // Priority: market-specific rule > global rule > platform_fees fallback
+      // Find active rule (market-specific > global)
       const marketRule = marketId
         ? rules.find((r) => r.market_id === marketId)
         : null;
       const globalRule = rules.find((r) => !r.market_id);
       const activeRule = marketRule || globalRule;
 
+      // Resolve commission mode: rule override > global default
+      const commissionMode = activeRule?.commission_mode || globalMode;
+
+      // Calculate commission amount using the rule's calculation method
       let commission = 0;
       let method = "";
 
@@ -83,29 +86,44 @@ export function useCommissionCalculator() {
         }
       }
 
-      // Fallback to platform_fees percentage
+      // Fallback to platform_fees percentage if no rule matched
       if (commission === 0 && !activeRule) {
-        const totalPct = Number(platformFees.client_fee_percent || 0) + Number(platformFees.seller_fee_percent || 0);
+        const totalPct = Number(platformFees?.client_fee_percent || 0) + Number(platformFees?.seller_fee_percent || 0);
         commission = Math.round(sellerPrice * totalPct / 100);
         method = `platform_fallback_${totalPct}%`;
       }
 
+      // Distribute commission
       const agentFee = Math.round(commission * agentPct / 100);
       const platformFeeAmt = commission - agentFee;
 
+      // Calculate display price based on mode
+      let displayPrice = sellerPrice;
+      if (commissionMode === "buyer") {
+        displayPrice = sellerPrice + commission;
+      } else if (commissionMode === "embedded") {
+        displayPrice = sellerPrice + commission;
+      } else if (commissionMode === "shared") {
+        const buyerShare = Number(platformFees?.commission_buyer_share || 50);
+        const buyerPortion = Math.round(commission * buyerShare / 100);
+        displayPrice = sellerPrice + buyerPortion;
+      }
+      // seller mode: buyer pays product price only, commission deducted from seller
+
       return {
         sellerPrice,
-        displayPrice: sellerPrice + commission,
+        displayPrice,
         commissionAmount: commission,
         agentFee,
         platformFee: platformFeeAmt,
         method,
+        commissionMode,
       };
     },
     [rules, platformFees]
   );
 
-  /** Simple wrapper: returns display price for embedded mode */
+  /** Simple wrapper: returns display price */
   const applyCommission = useCallback(
     (sellerPrice: number, marketId?: string): number => {
       return calculateCommission(sellerPrice, marketId).displayPrice;
@@ -115,3 +133,5 @@ export function useCommissionCalculator() {
 
   return { calculateCommission, applyCommission, loading, platformFees, rules };
 }
+
+export { modeLabels as commissionModeLabels };

@@ -19,6 +19,7 @@ interface CommissionRule {
   market_id: string | null;
   rule_type: string;
   ranges: RangeEntry[];
+  commission_mode: string | null;
 }
 interface TransportRule {
   id: string;
@@ -27,6 +28,19 @@ interface TransportRule {
   unit_type: string;
   extra_cost: number;
 }
+
+const modeLabels: Record<string, string> = {
+  buyer: "Buyer Pays",
+  seller: "Seller Pays",
+  shared: "Shared (Buyer + Seller)",
+  embedded: "Embedded in Price",
+};
+
+const typeLabels: Record<string, string> = {
+  global_percentage: "Global Percentage",
+  fixed_by_range: "Fixed Amount by Price Range",
+  percentage_by_range: "Percentage by Price Range",
+};
 
 export default function AdminFeeConfiguration() {
   const { user } = useAuth();
@@ -55,6 +69,7 @@ export default function AdminFeeConfiguration() {
   const [formMarket, setFormMarket] = useState("global");
   const [formType, setFormType] = useState("global_percentage");
   const [formRanges, setFormRanges] = useState<RangeEntry[]>([{ min: 0, max: 0, value: 5 }]);
+  const [formCommissionMode, setFormCommissionMode] = useState("inherit");
 
   const [transportRules, setTransportRules] = useState<TransportRule[]>([]);
   const [transDialogOpen, setTransDialogOpen] = useState(false);
@@ -122,14 +137,21 @@ export default function AdminFeeConfiguration() {
   };
 
   const openCreateComm = () => {
-    setEditCommRule(null); setFormMarket("global"); setFormType("global_percentage"); setFormRanges([{ min: 0, max: 0, value: 5 }]); setCommDialogOpen(true);
+    setEditCommRule(null); setFormMarket("global"); setFormType("global_percentage"); setFormRanges([{ min: 0, max: 0, value: 5 }]); setFormCommissionMode("inherit"); setCommDialogOpen(true);
   };
   const openEditComm = (rule: CommissionRule) => {
     setEditCommRule(rule); setFormMarket(rule.market_id || "global"); setFormType(rule.rule_type);
-    setFormRanges(Array.isArray(rule.ranges) && rule.ranges.length > 0 ? rule.ranges : [{ min: 0, max: 0, value: 5 }]); setCommDialogOpen(true);
+    setFormRanges(Array.isArray(rule.ranges) && rule.ranges.length > 0 ? rule.ranges : [{ min: 0, max: 0, value: 5 }]);
+    setFormCommissionMode(rule.commission_mode || "inherit");
+    setCommDialogOpen(true);
   };
   const handleSaveComm = async () => {
-    const payload = { market_id: formMarket === "global" ? null : formMarket, rule_type: formType, ranges: JSON.parse(JSON.stringify(formRanges)) };
+    const payload = {
+      market_id: formMarket === "global" ? null : formMarket,
+      rule_type: formType,
+      ranges: JSON.parse(JSON.stringify(formRanges)),
+      commission_mode: formCommissionMode === "inherit" ? null : formCommissionMode,
+    };
     if (editCommRule) {
       const { error } = await supabase.from("commission_rules").update(payload).eq("id", editCommRule.id);
       if (error) { toast.error("Failed to update rule"); return; }
@@ -180,12 +202,6 @@ export default function AdminFeeConfiguration() {
     setFormRanges(prev => prev.map((r, i) => i === idx ? { ...r, [field]: val } : r));
   };
 
-  const typeLabels: Record<string, string> = {
-    global_percentage: "Global Percentage",
-    fixed_by_range: "Fixed Amount by Price Range",
-    percentage_by_range: "Percentage by Price Range",
-  };
-
   if (loading) return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
   return (
@@ -205,7 +221,8 @@ export default function AdminFeeConfiguration() {
         {/* TAB 1: Commission Mode */}
         <TabsContent value="commission" className="space-y-6">
           <div className="rounded-xl border bg-card p-6 space-y-4">
-            <h3 className="font-medium text-foreground">Commission Mode</h3>
+            <h3 className="font-medium text-foreground">Default Commission Mode</h3>
+            <p className="text-xs text-muted-foreground">This is the global default. You can override per market in the Commission Rules tab.</p>
             <div>
               <Label>Who pays the platform commission?</Label>
               <Select value={fees.commission_mode} onValueChange={v => {
@@ -228,7 +245,7 @@ export default function AdminFeeConfiguration() {
                 {fees.commission_mode === "seller" && "Commission deducted from seller earnings"}
                 {fees.commission_mode === "buyer" && "Commission added to buyer's checkout total"}
                 {fees.commission_mode === "shared" && "Commission split between buyer and seller"}
-                {fees.commission_mode === "embedded" && "Commission added to displayed product price (buyer_price = seller_price + fee). Total commission is derived from commission rules."}
+                {fees.commission_mode === "embedded" && "Commission added to displayed product price (buyer_price = seller_price + fee)"}
               </p>
             </div>
 
@@ -275,7 +292,7 @@ export default function AdminFeeConfiguration() {
           {fees.commission_mode === "embedded" && (
             <div className="rounded-xl border bg-primary/5 p-4">
               <h4 className="font-medium text-foreground mb-2">Embedded Commission Example</h4>
-              <p className="text-xs text-muted-foreground mb-2">Commission is derived from commission rules (not a fixed percentage). Configure rules in the "Commission Rules" tab.</p>
+              <p className="text-xs text-muted-foreground mb-2">Commission is derived from commission rules. Configure rules in the "Commission Rules" tab.</p>
               <div className="text-sm text-muted-foreground space-y-1">
                 <p>Seller Price: <strong className="text-foreground">1,000 RWF</strong></p>
                 <p>Commission (from rules): <strong className="text-foreground">50 RWF</strong> (example)</p>
@@ -294,12 +311,12 @@ export default function AdminFeeConfiguration() {
           </Button>
         </TabsContent>
 
-        {/* TAB 2: Commission Rules */}
+        {/* TAB 2: Commission Rules (per-market or global) */}
         <TabsContent value="commission_rules" className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-medium text-foreground">Commission Rules</h3>
-              <p className="text-xs text-muted-foreground">Market-specific or global rules. Priority: Market rule → Global rule → Default fallback.</p>
+              <p className="text-xs text-muted-foreground">Market-specific or global rules with optional mode override. Priority: Market rule → Global rule → Default fallback.</p>
             </div>
             <Button onClick={openCreateComm} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add Rule</Button>
           </div>
@@ -307,6 +324,7 @@ export default function AdminFeeConfiguration() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {commRules.map((rule, i) => {
               const marketName = rule.market_id ? markets.find(m => m.id === rule.market_id)?.name || "Unknown" : "Global (All Markets)";
+              const effectiveMode = rule.commission_mode || fees.commission_mode;
               return (
                 <motion.div key={rule.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
                   <div className="flex items-center gap-2">
@@ -314,6 +332,11 @@ export default function AdminFeeConfiguration() {
                     <span className="font-semibold text-foreground">{typeLabels[rule.rule_type] || rule.rule_type}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{marketName}</p>
+                  <div className="mt-1">
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${rule.commission_mode ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                      {rule.commission_mode ? modeLabels[rule.commission_mode] || rule.commission_mode : `Inherit: ${modeLabels[fees.commission_mode]}`}
+                    </span>
+                  </div>
                   <div className="mt-3 space-y-1">
                     {(rule.ranges || []).map((r, ri) => (
                       <div key={ri} className="text-xs text-muted-foreground">
@@ -402,13 +425,46 @@ export default function AdminFeeConfiguration() {
         </TabsContent>
       </Tabs>
 
-      {/* Commission Rule Dialog */}
+      {/* Commission Rule Dialog — includes commission_mode selector */}
       <Dialog open={commDialogOpen} onOpenChange={setCommDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>{editCommRule ? "Edit" : "Create"} Commission Rule</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div><Label>Market</Label><Select value={formMarket} onValueChange={setFormMarket}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="global">Global (All Markets)</SelectItem>{markets.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Rule Type</Label><Select value={formType} onValueChange={v => { setFormType(v); if (v === "global_percentage") setFormRanges([{ min: 0, max: 0, value: 5 }]); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="global_percentage">Global Percentage</SelectItem><SelectItem value="fixed_by_range">Fixed Amount by Price Range</SelectItem><SelectItem value="percentage_by_range">Percentage by Price Range</SelectItem></SelectContent></Select></div>
+            <div>
+              <Label>Market</Label>
+              <Select value={formMarket} onValueChange={setFormMarket}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="global">Global (All Markets)</SelectItem>
+                  {markets.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Commission Mode</Label>
+              <Select value={formCommissionMode} onValueChange={setFormCommissionMode}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="inherit">Inherit Global Default ({modeLabels[fees.commission_mode]})</SelectItem>
+                  <SelectItem value="buyer">Buyer Pays Commission</SelectItem>
+                  <SelectItem value="seller">Seller Pays Commission</SelectItem>
+                  <SelectItem value="shared">Shared (Buyer + Seller)</SelectItem>
+                  <SelectItem value="embedded">Embedded in Product Price</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">Override the commission mode for this rule, or inherit from global settings.</p>
+            </div>
+            <div>
+              <Label>Calculation Method</Label>
+              <Select value={formType} onValueChange={v => { setFormType(v); if (v === "global_percentage") setFormRanges([{ min: 0, max: 0, value: 5 }]); }}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="global_percentage">Global Percentage</SelectItem>
+                  <SelectItem value="fixed_by_range">Fixed Amount by Price Range</SelectItem>
+                  <SelectItem value="percentage_by_range">Percentage by Price Range</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             {formType === "global_percentage" ? (
               <div><Label>Commission Percentage (%)</Label><Input type="number" value={formRanges[0]?.value || 0} onChange={e => setFormRanges([{ min: 0, max: 0, value: Number(e.target.value) }])} className="mt-1" /></div>
             ) : (
