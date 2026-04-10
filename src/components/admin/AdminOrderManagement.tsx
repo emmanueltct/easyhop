@@ -339,6 +339,11 @@ export default function AdminOrderManagement() {
                   )}
                   <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
                   <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
+                  <div className="col-span-2 rounded-lg border bg-primary/5 p-2">
+                    <span className="text-muted-foreground text-xs">Commission Mode:</span>
+                    <span className="ml-1 font-medium text-primary capitalize">{(detailOrder.commission_snapshot?.commission_mode || detailOrder.commission_snapshot?.mode || "—").replace(/_/g, " ")}</span>
+                    {detailOrder.commission_snapshot?.method && <span className="ml-2 text-xs text-muted-foreground">({detailOrder.commission_snapshot.method})</span>}
+                  </div>
                 </div>
 
                 {(detailOrder as any).delivery_address && (

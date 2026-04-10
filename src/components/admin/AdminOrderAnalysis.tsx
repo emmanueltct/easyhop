@@ -245,7 +245,7 @@ export default function AdminOrderAnalysis() {
 
             return (
               <div className="space-y-5 text-sm">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <div className="rounded-lg border p-2">
                     <span className="text-[10px] text-muted-foreground block">Buyer</span>
                     <span className="font-medium">{detailOrder.buyer_name}</span>
@@ -265,6 +265,11 @@ export default function AdminOrderAnalysis() {
                     {detailOrder.driver_email && <span className="text-[10px] text-muted-foreground block flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{detailOrder.driver_email}</span>}
                   </div>
                   <div className="rounded-lg border p-2"><span className="text-[10px] text-muted-foreground block">Status</span><span className="font-medium capitalize">{detailOrder.status.replace(/_/g, " ")}</span></div>
+                  <div className="rounded-lg border p-2 bg-primary/5">
+                    <span className="text-[10px] text-muted-foreground block">Commission Mode</span>
+                    <span className="font-medium text-primary capitalize">{(detailOrder.commission_snapshot?.commission_mode || detailOrder.commission_snapshot?.mode || "—").replace(/_/g, " ")}</span>
+                    {detailOrder.commission_snapshot?.method && <span className="text-[10px] text-muted-foreground block">{detailOrder.commission_snapshot.method}</span>}
+                  </div>
                 </div>
 
                 {Object.entries(grouped).map(([sellerId, group]) => (

@@ -177,6 +177,7 @@ export type Database = {
       }
       commission_rules: {
         Row: {
+          commission_mode: string | null
           created_at: string
           id: string
           market_id: string | null
@@ -185,6 +186,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          commission_mode?: string | null
           created_at?: string
           id?: string
           market_id?: string | null
@@ -193,6 +195,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          commission_mode?: string | null
           created_at?: string
           id?: string
           market_id?: string | null
