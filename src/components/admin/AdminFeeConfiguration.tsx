@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Settings, Save, Plus, Trash2, Edit, DollarSign, Truck } from "lucide-react";
+import { Settings, Save, Plus, Trash2, Edit, DollarSign, Truck, Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +79,10 @@ export default function AdminFeeConfiguration() {
   const [transFormUnit, setTransFormUnit] = useState("kg");
   const [transFormCost, setTransFormCost] = useState(0);
 
+  // Live calculator state
+  const [calcPrice, setCalcPrice] = useState(1000);
+  const [calcMarket, setCalcMarket] = useState("global");
+
   useEffect(() => {
     const fetchAll = async () => {
       const [{ data: feesData }, { data: rulesData }, { data: mkts }, { data: transData }] = await Promise.all([
@@ -111,6 +115,72 @@ export default function AdminFeeConfiguration() {
     };
     fetchAll();
   }, []);
+
+  // Live commission calculation preview
+  const calcResult = useMemo(() => {
+    const sellerPrice = calcPrice;
+    const agentPct = fees.agent_commission_percent;
+    const globalMode = fees.commission_mode;
+
+    // Find matching rule
+    const marketRule = calcMarket !== "global"
+      ? commRules.find(r => r.market_id === calcMarket)
+      : null;
+    const globalRule = commRules.find(r => !r.market_id);
+    const activeRule = marketRule || globalRule;
+    const commissionMode = activeRule?.commission_mode || globalMode;
+
+    let commission = 0;
+    let method = "No rule — using fallback";
+
+    if (activeRule) {
+      const ranges = Array.isArray(activeRule.ranges) ? activeRule.ranges : [];
+      if (activeRule.rule_type === "global_percentage" && ranges.length > 0) {
+        const pct = Number(ranges[0]?.value || 0);
+        commission = Math.round(sellerPrice * pct / 100);
+        method = `Global Percentage: ${pct}%`;
+      } else if (activeRule.rule_type === "fixed_by_range") {
+        const match = ranges.find((r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max));
+        if (match) { commission = Number(match.value || 0); method = `Fixed Range: ${match.min}–${match.max} → ${match.value} RWF`; }
+        else method = "No matching range found";
+      } else if (activeRule.rule_type === "percentage_by_range") {
+        const match = ranges.find((r: any) => sellerPrice >= Number(r.min) && sellerPrice <= Number(r.max));
+        if (match) { const pct = Number(match.value || 0); commission = Math.round(sellerPrice * pct / 100); method = `Percentage Range: ${match.min}–${match.max} → ${pct}%`; }
+        else method = "No matching range found";
+      }
+    }
+
+    if (commission === 0 && !activeRule) {
+      const totalPct = fees.client_fee_percent + fees.seller_fee_percent;
+      commission = Math.round(sellerPrice * totalPct / 100);
+      method = `Platform fallback: ${totalPct}%`;
+    }
+
+    const agentFee = Math.round(commission * agentPct / 100);
+    const platformFee = commission - agentFee;
+
+    let buyerPays = sellerPrice;
+    let sellerReceives = sellerPrice;
+
+    if (commissionMode === "buyer") {
+      buyerPays = sellerPrice + commission;
+      sellerReceives = sellerPrice;
+    } else if (commissionMode === "seller") {
+      buyerPays = sellerPrice;
+      sellerReceives = sellerPrice - commission;
+    } else if (commissionMode === "shared") {
+      const buyerShare = fees.commission_buyer_share;
+      const buyerPortion = Math.round(commission * buyerShare / 100);
+      const sellerPortion = commission - buyerPortion;
+      buyerPays = sellerPrice + buyerPortion;
+      sellerReceives = sellerPrice - sellerPortion;
+    } else if (commissionMode === "embedded") {
+      buyerPays = sellerPrice + commission;
+      sellerReceives = sellerPrice;
+    }
+
+    return { commission, agentFee, platformFee, buyerPays, sellerReceives, method, commissionMode };
+  }, [calcPrice, calcMarket, commRules, fees]);
 
   const handleSaveFees = async () => {
     setSaving(true);
@@ -213,15 +283,17 @@ export default function AdminFeeConfiguration() {
 
       <Tabs defaultValue="commission" className="space-y-6">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="commission">Commission & Mode</TabsTrigger>
-          <TabsTrigger value="transport">Delivery & Transport</TabsTrigger>
+          <TabsTrigger value="commission"><DollarSign className="mr-1 h-4 w-4" /> Commission & Mode</TabsTrigger>
+          <TabsTrigger value="transport"><Truck className="mr-1 h-4 w-4" /> Delivery & Transport</TabsTrigger>
         </TabsList>
 
-        {/* TAB 1: Commission Mode */}
+        {/* ─── TAB 1: COMMISSION & MODE ─── */}
         <TabsContent value="commission" className="space-y-6">
+
+          {/* Section 1: Default Commission Mode */}
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <h3 className="font-medium text-foreground">Default Commission Mode</h3>
-            <p className="text-xs text-muted-foreground">This is the global default. You can override per market using the commission rules below.</p>
+            <p className="text-xs text-muted-foreground">Global default mode. Override per market using commission rules below.</p>
             <div>
               <Label>Who pays the platform commission?</Label>
               <Select value={fees.commission_mode} onValueChange={v => {
@@ -241,80 +313,68 @@ export default function AdminFeeConfiguration() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-1">
-                {fees.commission_mode === "seller" && "Commission deducted from seller earnings"}
-                {fees.commission_mode === "buyer" && "Commission added to buyer's checkout total"}
-                {fees.commission_mode === "shared" && "Commission split between buyer and seller"}
-                {fees.commission_mode === "embedded" && "Commission added to displayed product price (buyer_price = seller_price + fee)"}
+                {fees.commission_mode === "seller" && "Commission deducted from seller earnings. Buyer pays product price only."}
+                {fees.commission_mode === "buyer" && "Commission added to buyer's checkout total. Seller receives full product price."}
+                {fees.commission_mode === "shared" && "Commission split between buyer and seller based on defined shares."}
+                {fees.commission_mode === "embedded" && "Commission embedded in displayed price. Buyer sees final price; seller keeps original."}
               </p>
             </div>
 
             {fees.commission_mode === "shared" && (
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><Label>Seller Share (%)</Label><Input type="number" value={fees.commission_seller_share} onChange={e => setFees(f => ({ ...f, commission_seller_share: Number(e.target.value), commission_buyer_share: 100 - Number(e.target.value) }))} className="mt-1" /></div>
-                <div><Label>Buyer Share (%)</Label><Input type="number" value={fees.commission_buyer_share} disabled className="mt-1 bg-muted" /></div>
-              </div>
-            )}
-
-            <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
-              <h4 className="font-medium text-foreground text-sm">Commission Distribution</h4>
-              <p className="text-xs text-muted-foreground">
-                Total commission is calculated based on the active commission mode and rules. It is then split:
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label>Agent Commission (%)</Label>
-                  <Input type="number" step="0.1" value={fees.agent_commission_percent} onChange={e => setFees(f => ({ ...f, agent_commission_percent: Number(e.target.value) }))} className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-1">agent_fee = total_commission × {fees.agent_commission_percent}%</p>
-                </div>
-                <div className="flex flex-col justify-center">
-                  <p className="text-xs text-muted-foreground">platform_fee = total_commission − agent_fee</p>
-                </div>
-              </div>
-            </div>
-
-            {fees.commission_mode !== "embedded" && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label>Client Fee (%)</Label>
-                  <Input type="number" step="0.1" value={fees.client_fee_percent} onChange={e => setFees(f => ({ ...f, client_fee_percent: Number(e.target.value) }))} className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-1">Applied to buyer side</p>
-                </div>
-                <div>
-                  <Label>Seller Fee (%)</Label>
-                  <Input type="number" step="0.1" value={fees.seller_fee_percent} onChange={e => setFees(f => ({ ...f, seller_fee_percent: Number(e.target.value) }))} className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-1">Applied to seller side</p>
-                </div>
+                <div><Label>Buyer Share (%)</Label><Input type="number" value={fees.commission_buyer_share} onChange={e => setFees(f => ({ ...f, commission_buyer_share: Number(e.target.value), commission_seller_share: 100 - Number(e.target.value) }))} className="mt-1" /></div>
+                <div><Label>Seller Share (%)</Label><Input type="number" value={fees.commission_seller_share} disabled className="mt-1 bg-muted" /></div>
               </div>
             )}
           </div>
 
-          {fees.commission_mode === "embedded" && (
-            <div className="rounded-xl border bg-primary/5 p-4">
-              <h4 className="font-medium text-foreground mb-2">Embedded Commission Example</h4>
-              <p className="text-xs text-muted-foreground mb-2">Commission is derived from the commission rules configured below.</p>
-              <div className="text-sm text-muted-foreground space-y-1">
-                <p>Seller Price: <strong className="text-foreground">1,000 RWF</strong></p>
-                <p>Commission (from rules): <strong className="text-foreground">50 RWF</strong> (example)</p>
-                <p>Buyer Sees: <strong className="text-primary">1,050 RWF</strong></p>
-                <div className="border-t mt-2 pt-2">
-                  <p>Agent Fee ({fees.agent_commission_percent}% of 50): <strong>{Math.round(50 * fees.agent_commission_percent / 100)} RWF</strong></p>
-                  <p>Platform Fee: <strong>{50 - Math.round(50 * fees.agent_commission_percent / 100)} RWF</strong></p>
-                </div>
+          {/* Section 2: Commission Distribution */}
+          <div className="rounded-xl border bg-muted/30 p-6 space-y-3">
+            <h3 className="font-medium text-foreground text-sm">Commission Distribution</h3>
+            <p className="text-xs text-muted-foreground">
+              Total commission is calculated from rules below, then split between agent and platform.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label>Agent Commission (%)</Label>
+                <Input type="number" step="0.1" value={fees.agent_commission_percent} onChange={e => setFees(f => ({ ...f, agent_commission_percent: Number(e.target.value) }))} className="mt-1" />
+                <p className="text-xs text-muted-foreground mt-1">agent_fee = total_commission × {fees.agent_commission_percent}%</p>
+              </div>
+              <div className="flex flex-col justify-center">
+                <p className="text-sm text-foreground font-medium">Platform fee = total_commission − agent_fee</p>
+                <p className="text-xs text-muted-foreground">Automatically calculated. Admin only sets agent %.</p>
               </div>
             </div>
-          )}
+
+            {fees.commission_mode !== "embedded" && (
+              <div className="grid gap-4 sm:grid-cols-2 border-t pt-3 mt-3">
+                <div>
+                  <Label>Client Fee (%)</Label>
+                  <Input type="number" step="0.1" value={fees.client_fee_percent} onChange={e => setFees(f => ({ ...f, client_fee_percent: Number(e.target.value) }))} className="mt-1" />
+                  <p className="text-xs text-muted-foreground mt-1">Fallback if no commission rule matches</p>
+                </div>
+                <div>
+                  <Label>Seller Fee (%)</Label>
+                  <Input type="number" step="0.1" value={fees.seller_fee_percent} onChange={e => setFees(f => ({ ...f, seller_fee_percent: Number(e.target.value) }))} className="mt-1" />
+                  <p className="text-xs text-muted-foreground mt-1">Fallback if no commission rule matches</p>
+                </div>
+              </div>
+            )}
+          </div>
 
           <Button onClick={handleSaveFees} disabled={saving} className="rounded-xl">
             <Save className="mr-2 h-4 w-4" />
             {saving ? "Saving..." : "Save Configuration"}
           </Button>
 
-          {/* Commission Rules — inline in this tab */}
+          {/* Section 3: Commission Rules */}
           <div className="space-y-4 pt-4 border-t">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-medium text-foreground">Commission Rules</h3>
-                <p className="text-xs text-muted-foreground">Market-specific or global rules with optional mode override. Priority: Market rule → Global rule → Default fallback.</p>
+                <p className="text-xs text-muted-foreground">
+                  Define how commission is calculated. Priority: Market-specific rule → Global rule → Platform fee fallback.
+                </p>
               </div>
               <Button onClick={openCreateComm} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add Rule</Button>
             </div>
@@ -326,7 +386,7 @@ export default function AdminFeeConfiguration() {
                   <motion.div key={rule.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
                     <div className="flex items-center gap-2">
                       <DollarSign className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-foreground">{typeLabels[rule.rule_type] || rule.rule_type}</span>
+                      <span className="font-semibold text-foreground text-sm">{typeLabels[rule.rule_type] || rule.rule_type}</span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{marketName}</p>
                     <div className="mt-1">
@@ -351,14 +411,88 @@ export default function AdminFeeConfiguration() {
               {commRules.length === 0 && (
                 <div className="col-span-full py-8 text-center text-muted-foreground">
                   <DollarSign className="mx-auto h-10 w-10 opacity-20 mb-2" />
-                  <p className="text-sm">No commission rules configured.</p>
+                  <p className="text-sm">No commission rules configured. Using platform fee fallback.</p>
                 </div>
               )}
             </div>
           </div>
+
+          {/* Section 4: Live Commission Calculator */}
+          <div className="space-y-4 pt-4 border-t">
+            <div className="flex items-center gap-2">
+              <Calculator className="h-5 w-5 text-primary" />
+              <h3 className="font-medium text-foreground">Commission Calculator Preview</h3>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Enter a seller price and select a market to see exactly how commission will be calculated and distributed.
+            </p>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label>Seller Price (RWF)</Label>
+                <Input type="number" value={calcPrice} onChange={e => setCalcPrice(Number(e.target.value))} className="mt-1" />
+              </div>
+              <div>
+                <Label>Market</Label>
+                <Select value={calcMarket} onValueChange={setCalcMarket}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="global">Global (No specific market)</SelectItem>
+                    {markets.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="rounded-xl border bg-primary/5 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-foreground">Results</span>
+                <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                  {modeLabels[calcResult.commissionMode] || calcResult.commissionMode}
+                </span>
+              </div>
+
+              <div className="text-sm space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Seller Price</span>
+                  <span className="font-semibold text-foreground">{calcPrice.toLocaleString()} RWF</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Calculation Method</span>
+                  <span className="text-foreground text-xs">{calcResult.method}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Total Commission</span>
+                  <span className="font-semibold text-foreground">{calcResult.commission.toLocaleString()} RWF</span>
+                </div>
+
+                <div className="border-t pt-2 space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Agent Fee ({fees.agent_commission_percent}%)</span>
+                    <span className="text-foreground">{calcResult.agentFee.toLocaleString()} RWF</span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Platform Fee</span>
+                    <span className="text-foreground">{calcResult.platformFee.toLocaleString()} RWF</span>
+                  </div>
+                </div>
+
+                <div className="border-t pt-2 space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-medium">Buyer Pays</span>
+                    <span className="font-bold text-primary">{calcResult.buyerPays.toLocaleString()} RWF</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-medium">Seller Receives</span>
+                    <span className="font-bold text-foreground">{calcResult.sellerReceives.toLocaleString()} RWF</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </TabsContent>
 
-        {/* TAB 3: Delivery & Transport */}
+        {/* ─── TAB 2: DELIVERY & TRANSPORT ─── */}
         <TabsContent value="transport" className="space-y-6">
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <h3 className="font-medium text-foreground">Delivery Configuration</h3>
@@ -423,7 +557,7 @@ export default function AdminFeeConfiguration() {
         </TabsContent>
       </Tabs>
 
-      {/* Commission Rule Dialog — includes commission_mode selector */}
+      {/* Commission Rule Dialog */}
       <Dialog open={commDialogOpen} onOpenChange={setCommDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>{editCommRule ? "Edit" : "Create"} Commission Rule</DialogTitle></DialogHeader>
@@ -450,7 +584,7 @@ export default function AdminFeeConfiguration() {
                   <SelectItem value="embedded">Embedded in Product Price</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground mt-1">Override the commission mode for this rule, or inherit from global settings.</p>
+              <p className="text-xs text-muted-foreground mt-1">Override the commission mode for this market, or inherit from global settings.</p>
             </div>
             <div>
               <Label>Calculation Method</Label>
