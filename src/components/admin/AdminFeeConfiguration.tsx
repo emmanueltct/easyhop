@@ -291,7 +291,7 @@ export default function AdminFeeConfiguration() {
           {fees.commission_mode === "embedded" && (
             <div className="rounded-xl border bg-primary/5 p-4">
               <h4 className="font-medium text-foreground mb-2">Embedded Commission Example</h4>
-              <p className="text-xs text-muted-foreground mb-2">Commission is derived from commission rules. Configure rules in the "Commission Rules" tab.</p>
+              <p className="text-xs text-muted-foreground mb-2">Commission is derived from the commission rules configured below.</p>
               <div className="text-sm text-muted-foreground space-y-1">
                 <p>Seller Price: <strong className="text-foreground">1,000 RWF</strong></p>
                 <p>Commission (from rules): <strong className="text-foreground">50 RWF</strong> (example)</p>
