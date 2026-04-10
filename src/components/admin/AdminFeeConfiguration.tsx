@@ -221,7 +221,7 @@ export default function AdminFeeConfiguration() {
         <TabsContent value="commission" className="space-y-6">
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <h3 className="font-medium text-foreground">Default Commission Mode</h3>
-            <p className="text-xs text-muted-foreground">This is the global default. You can override per market in the Commission Rules tab.</p>
+            <p className="text-xs text-muted-foreground">This is the global default. You can override per market using the commission rules below.</p>
             <div>
               <Label>Who pays the platform commission?</Label>
               <Select value={fees.commission_mode} onValueChange={v => {
