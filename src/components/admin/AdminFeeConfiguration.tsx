@@ -212,9 +212,8 @@ export default function AdminFeeConfiguration() {
       </div>
 
       <Tabs defaultValue="commission" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="commission">Commission & Mode</TabsTrigger>
-          <TabsTrigger value="commission_rules">Commission Rules</TabsTrigger>
           <TabsTrigger value="transport">Delivery & Transport</TabsTrigger>
         </TabsList>
 
