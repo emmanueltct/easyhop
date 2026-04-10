@@ -15,7 +15,7 @@ import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
-import AdminCommissionDashboard from "@/components/admin/AdminCommissionDashboard";
+
 import AdminRefundManagement from "@/components/admin/AdminRefundManagement";
 import AdminCategoryManagement from "@/components/admin/AdminCategoryManagement";
 import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
@@ -23,7 +23,7 @@ import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "commission" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -89,7 +89,7 @@ const AdminDashboard = () => {
     { key: "categories", label: "Categories", icon: FolderTree },
     { key: "discounts", label: "Discounts", icon: Tag },
     { key: "fees", label: "Fees & Rules", icon: DollarSign },
-    { key: "commission", label: "Commission Reports", icon: TrendingUp },
+    
     { key: "order_analysis", label: "Order Analysis", icon: PieChart },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "carts", label: "Carts", icon: ShoppingCart },
@@ -145,7 +145,7 @@ const AdminDashboard = () => {
         {tab === "categories" && <AdminCategoryManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
         {tab === "fees" && <AdminFeeConfiguration />}
-        {tab === "commission" && <AdminCommissionDashboard />}
+        
         {tab === "order_analysis" && <AdminOrderAnalysis />}
         {tab === "analytics" && (
           <EarningsChart
