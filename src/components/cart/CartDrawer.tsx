@@ -154,10 +154,12 @@ const CartDrawer = () => {
   const perItemPrices = cart?.items.map(i => i.unit_price * i.quantity) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemPrices);
   const commissionAmount = commissionResult.totalCommission;
+  // Commission visibility depends on mode
   const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount
     : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
     : commissionResult.commissionMode === "embedded" ? commissionAmount
-    : 0;
+    : 0; // seller mode: buyer pays nothing extra
+  const showCommissionToBuyer = commissionResult.commissionMode !== "seller";
   const grandTotal = total + transportFee + buyerCommission;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -225,6 +227,10 @@ const CartDrawer = () => {
 
   const handleConfirmPayment = async () => {
     if (!deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if ((deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
+      toast.error("Please provide a location description to help the driver find you");
+      return;
+    }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
     const paidAmount = Number(paymentAmount);
@@ -402,15 +408,18 @@ const CartDrawer = () => {
                   <span>Subtotal</span>
                   <span>{total.toLocaleString()} RWF</span>
                 </div>
-                {buyerCommission > 0 && (
+                {showCommissionToBuyer && buyerCommission > 0 && (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Service Fee ({commissionModeLabels[commissionResult.commissionMode]?.split(" ")[0] || ""})</span>
+                    <span>
+                      Service Fee
+                      {commissionResult.commissionMode === "shared" ? " (your share)" : ""}
+                    </span>
                     <span>{buyerCommission.toLocaleString()} RWF</span>
                   </div>
                 )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
+                    <span>Transport ({calculatingDistance ? "calculating..." : distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
                     <span>{transportFee.toLocaleString()} RWF</span>
                   </div>
                 ) : (
