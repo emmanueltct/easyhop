@@ -343,6 +343,12 @@ const CartDrawer = () => {
                   <span>Subtotal</span>
                   <span>{total.toLocaleString()} RWF</span>
                 </div>
+                {buyerCommission > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Service Fee ({commissionModeLabels[commissionResult.commissionMode]?.split(" ")[0] || ""})</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
+                )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
