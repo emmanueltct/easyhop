@@ -500,21 +500,59 @@ const CartDrawer = () => {
               )}
 
               {deliveryMode === "current" && (
-                <div>
+                <div className="space-y-2">
                   {deliveryAddress ? (
                     <div className="rounded-lg border bg-primary/5 p-3 text-sm text-foreground">
                       <Navigation className="inline h-3 w-3 mr-1 text-primary" />
                       {deliveryAddress}
                     </div>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
-                      {gettingLocation ? (
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
-                      ) : (
-                        <Navigation className="h-4 w-4 mr-2" />
+                    <>
+                      <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
+                        {gettingLocation ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
+                        ) : (
+                          <Navigation className="h-4 w-4 mr-2" />
+                        )}
+                        {locationError ? "Retry Location Detection" : "Get My Current Location"}
+                      </Button>
+                      {locationError && (
+                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                          <p className="text-xs text-destructive flex items-start gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                            {locationError}
+                          </p>
+                          <p className="text-xs text-muted-foreground">You can enter your address manually instead:</p>
+                          <Input
+                            value={deliveryAddress}
+                            onChange={e => setDeliveryAddress(e.target.value)}
+                            placeholder="Type your delivery address..."
+                            className="text-sm"
+                          />
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
+                            <Input
+                              type="number"
+                              value={manualDistanceKm}
+                              onChange={e => {
+                                setManualDistanceKm(e.target.value);
+                                const v = parseFloat(e.target.value);
+                                if (v > 0) setDistanceKm(v);
+                              }}
+                              placeholder="e.g. 3"
+                              className="mt-1 text-sm"
+                            />
+                          </div>
+                          <Textarea
+                            value={deliveryDescription}
+                            onChange={e => setDeliveryDescription(e.target.value)}
+                            placeholder="Location description for driver (e.g. Blue gate near school)"
+                            rows={2}
+                            className="text-sm"
+                          />
+                        </div>
                       )}
-                      Get My Current Location
-                    </Button>
+                    </>
                   )}
                 </div>
               )}
@@ -531,16 +569,44 @@ const CartDrawer = () => {
                       Pick location from map
                     </Button>
                     {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
+                    {locationError && !deliveryAddress && (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-2">
+                        <p className="text-xs text-destructive flex items-start gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                          {locationError}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label className="text-xs">Street address (type manually if GPS failed)</Label>
+                    <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
                   </div>
                   <div>
                     <Label className="text-xs">Location description (helps drivers find you)</Label>
                     <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
                   </div>
+                  {!deliveryLat && (
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
+                      <Input
+                        type="number"
+                        value={manualDistanceKm}
+                        onChange={e => {
+                          setManualDistanceKm(e.target.value);
+                          const v = parseFloat(e.target.value);
+                          if (v > 0) setDistanceKm(v);
+                        }}
+                        placeholder="e.g. 3"
+                        className="mt-1"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
                     <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
                   </div>
-                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : "5km"}</p>
+                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : manualDistanceKm ? `${manualDistanceKm}km` : "5km"}</p>
                 </div>
               )}
             </div>
