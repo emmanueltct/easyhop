@@ -97,10 +97,33 @@ const CartDrawer = () => {
     }
   }, [user]);
 
+  const [calculatingDistance, setCalculatingDistance] = useState(false);
+
+  // Calculate distance using Mapbox edge function
+  const calculateMapboxDistance = async (lat: number, lng: number) => {
+    if (!marketLat || !marketLng) return;
+    setCalculatingDistance(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("calculate-distance", {
+        body: { origin_lat: marketLat, origin_lng: marketLng, dest_lat: lat, dest_lng: lng },
+      });
+      if (!error && data?.distance_km) {
+        setDistanceKm(data.distance_km);
+      } else {
+        // Fallback to Haversine
+        const d = haversineDistance(marketLat, marketLng, lat, lng);
+        setDistanceKm(Math.round(d * 10) / 10);
+      }
+    } catch {
+      const d = haversineDistance(marketLat, marketLng, lat, lng);
+      setDistanceKm(Math.round(d * 10) / 10);
+    }
+    setCalculatingDistance(false);
+  };
+
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
-      const d = haversineDistance(marketLat, marketLng, deliveryLat, deliveryLng);
-      setDistanceKm(Math.round(d * 10) / 10);
+      calculateMapboxDistance(deliveryLat, deliveryLng);
     } else {
       setDistanceKm(0);
     }
