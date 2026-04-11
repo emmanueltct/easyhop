@@ -331,6 +331,8 @@ export default function AdminOrderManagement() {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
                   <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Commission Mode:</span> <span className="text-foreground ml-1 text-xs">{(detailOrder.commission_snapshot as any)?.commission_mode || "—"}</span></div>
+                  <div><span className="text-muted-foreground">Total Commission:</span> <span className="text-primary font-semibold ml-1">{((detailOrder.commission_snapshot as any)?.total_commission || detailOrder.platform_fee + detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{detailOrder.platform_fee.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{detailOrder.agent_commission.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>

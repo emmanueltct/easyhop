@@ -15,6 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
 
 interface SavedAddress {
   id: string;
@@ -58,6 +59,7 @@ const CartDrawer = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   const [transportRules, setTransportRules] = useState<any[]>([]);
+  const { calculateCommission, loading: commissionLoading } = useCommissionCalculator();
 
   useEffect(() => {
     Promise.all([
@@ -122,7 +124,16 @@ const CartDrawer = () => {
   const distanceCost = calculateDistanceCost();
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
-  const grandTotal = total + transportFee;
+
+  // Commission calculation
+  const perItemPrices = cart?.items.map(i => i.unit_price * i.quantity) || [];
+  const commissionResult = calculateCommission(total, cart?.market_id, perItemPrices);
+  const commissionAmount = commissionResult.totalCommission;
+  const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount
+    : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
+    : commissionResult.commissionMode === "embedded" ? commissionAmount
+    : 0;
+  const grandTotal = total + transportFee + buyerCommission;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
@@ -218,9 +229,21 @@ const CartDrawer = () => {
       );
       const finalQuantityFee = quantityFee;
       const finalTransport = finalDistanceCost + finalQuantityFee;
-      const finalGrand = total + finalTransport;
+      const finalGrand = total + finalTransport + buyerCommission;
 
-      const commissionSnapshot = {};
+      const commissionSnapshot = {
+        commission_mode: commissionResult.commissionMode,
+        calculation_method: commissionResult.calculationMethod,
+        base_value: commissionResult.baseValue,
+        total_commission: commissionResult.totalCommission,
+        agent_commission: commissionResult.agentCommission,
+        platform_fee: commissionResult.platformFee,
+        buyer_pays: finalGrand,
+        seller_receives: commissionResult.sellerReceives,
+        agent_percentage: commissionResult.agentPercentage,
+        buyer_share: commissionResult.buyerShare,
+        seller_share: commissionResult.sellerShare,
+      };
 
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
@@ -230,7 +253,8 @@ const CartDrawer = () => {
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
-        platform_fee: 0,
+        platform_fee: commissionResult.platformFee,
+        agent_commission: commissionResult.agentCommission,
         transport_fee: finalTransport,
         distance_cost: finalDistanceCost,
         quantity_fee: finalQuantityFee,
@@ -332,6 +356,12 @@ const CartDrawer = () => {
                   <span>Subtotal</span>
                   <span>{total.toLocaleString()} RWF</span>
                 </div>
+                {buyerCommission > 0 && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Service Fee ({commissionModeLabels[commissionResult.commissionMode]?.split(" ")[0] || ""})</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
+                )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
@@ -385,7 +415,9 @@ const CartDrawer = () => {
               ))}
               <div className="border-t pt-2 mt-2 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                
+                {buyerCommission > 0 && (
+                  <div className="flex justify-between text-muted-foreground"><span>Service Fee</span><span>{buyerCommission.toLocaleString()} RWF</span></div>
+                )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
                 ) : (
