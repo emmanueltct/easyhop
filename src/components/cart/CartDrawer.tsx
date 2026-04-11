@@ -145,18 +145,36 @@ const CartDrawer = () => {
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
+    setLocationError(null);
     try {
+      if (!navigator.geolocation) {
+        throw new Error("Geolocation is not supported by your browser.");
+      }
       const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true })
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        })
       );
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
-      const data = await res.json();
-      setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
-    } catch {
-      toast.error("Could not get your location. Please enter it manually.");
-      setDeliveryMode("new");
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+        const data = await res.json();
+        setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
+      } catch {
+        setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+      }
+      setLocationError(null);
+    } catch (err: any) {
+      let message = "Could not get your location.";
+      if (err?.code === 1) message = "Location permission denied. Please allow location access in your browser settings.";
+      else if (err?.code === 2) message = "Location unavailable. Your device could not determine its position.";
+      else if (err?.code === 3) message = "Location request timed out. Please try again or enter your address manually.";
+      else if (err?.message) message = err.message;
+      setLocationError(message);
+      toast.error(message);
     }
     setGettingLocation(false);
   };
