@@ -229,9 +229,21 @@ const CartDrawer = () => {
       );
       const finalQuantityFee = quantityFee;
       const finalTransport = finalDistanceCost + finalQuantityFee;
-      const finalGrand = total + finalTransport;
+      const finalGrand = total + finalTransport + buyerCommission;
 
-      const commissionSnapshot = {};
+      const commissionSnapshot = {
+        commission_mode: commissionResult.commissionMode,
+        calculation_method: commissionResult.calculationMethod,
+        base_value: commissionResult.baseValue,
+        total_commission: commissionResult.totalCommission,
+        agent_commission: commissionResult.agentCommission,
+        platform_fee: commissionResult.platformFee,
+        buyer_pays: finalGrand,
+        seller_receives: commissionResult.sellerReceives,
+        agent_percentage: commissionResult.agentPercentage,
+        buyer_share: commissionResult.buyerShare,
+        seller_share: commissionResult.sellerShare,
+      };
 
       const { error } = await supabase.from("orders").insert({
         user_id: user.id,
@@ -241,7 +253,8 @@ const CartDrawer = () => {
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
         cart_snapshot: snapshot,
-        platform_fee: 0,
+        platform_fee: commissionResult.platformFee,
+        agent_commission: commissionResult.agentCommission,
         transport_fee: finalTransport,
         distance_cost: finalDistanceCost,
         quantity_fee: finalQuantityFee,
