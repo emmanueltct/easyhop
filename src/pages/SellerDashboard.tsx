@@ -243,13 +243,18 @@ const SellerDashboard = () => {
 
         {tab === "products" && (
           <div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listings.map(l => (
+             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {listings.map(l => {
+                const basePrice = l.variations?.[0]?.price;
+                return (
                 <div key={l.id} className="rounded-xl border bg-card p-5 shadow-sm">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-semibold text-foreground">{l.products?.name || "Product"}</h3>
                       <p className="text-xs text-muted-foreground">{l.markets?.name || "Market"}</p>
+                      {basePrice != null && (
+                        <p className="text-sm mt-1 text-foreground font-medium">{basePrice.toLocaleString()} RWF</p>
+                      )}
                     </div>
                     <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
                   </div>
@@ -266,7 +271,8 @@ const SellerDashboard = () => {
                     <Edit className="h-3 w-3 mr-1" /> Edit Price & Status
                   </Button>
                 </div>
-              ))}
+                );
+              })}
               {listings.length === 0 && (
                 <p className="text-muted-foreground col-span-full text-center py-8">No product listings yet</p>
               )}
