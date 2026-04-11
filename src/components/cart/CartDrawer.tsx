@@ -193,6 +193,8 @@ const CartDrawer = () => {
     setDeliveryLng(null);
     setSelectedSavedAddress("");
     setNewAddressLabel("");
+    setLocationError(null);
+    setManualDistanceKm("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
