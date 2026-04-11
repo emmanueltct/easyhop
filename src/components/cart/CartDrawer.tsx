@@ -621,7 +621,7 @@ const CartDrawer = () => {
                     <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
                   </div>
                   <div>
-                    <Label className="text-xs">Location description (helps drivers find you)</Label>
+                    <Label className="text-xs">Location description <span className="text-destructive">*</span> (helps drivers find you)</Label>
                     <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
                   </div>
                   {!deliveryLat && (
