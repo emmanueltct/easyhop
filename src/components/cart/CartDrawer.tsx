@@ -52,6 +52,8 @@ const CartDrawer = () => {
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [manualDistanceKm, setManualDistanceKm] = useState("");
   const [distanceKm, setDistanceKm] = useState(0);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedAddress, setSelectedSavedAddress] = useState<string>("");
@@ -143,18 +145,36 @@ const CartDrawer = () => {
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
+    setLocationError(null);
     try {
+      if (!navigator.geolocation) {
+        throw new Error("Geolocation is not supported by your browser.");
+      }
       const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true })
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        })
       );
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
-      const data = await res.json();
-      setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
-    } catch {
-      toast.error("Could not get your location. Please enter it manually.");
-      setDeliveryMode("new");
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+        const data = await res.json();
+        setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
+      } catch {
+        setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+      }
+      setLocationError(null);
+    } catch (err: any) {
+      let message = "Could not get your location.";
+      if (err?.code === 1) message = "Location permission denied. Please allow location access in your browser settings.";
+      else if (err?.code === 2) message = "Location unavailable. Your device could not determine its position.";
+      else if (err?.code === 3) message = "Location request timed out. Please try again or enter your address manually.";
+      else if (err?.message) message = err.message;
+      setLocationError(message);
+      toast.error(message);
     }
     setGettingLocation(false);
   };
@@ -173,6 +193,8 @@ const CartDrawer = () => {
     setDeliveryLng(null);
     setSelectedSavedAddress("");
     setNewAddressLabel("");
+    setLocationError(null);
+    setManualDistanceKm("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -201,14 +223,15 @@ const CartDrawer = () => {
         unit_quantity: item.unit_quantity,
       }));
 
-      // For manual mode without GPS, estimate 5km
+      // For manual mode without GPS, use manual distance or estimate 5km
       let finalLat = deliveryLat;
       let finalLng = deliveryLng;
       let finalDistance = distanceKm;
-      if (deliveryMode === "new" && !deliveryLat) {
-        finalLat = marketLat + 0.045;
-        finalLng = marketLng + 0.045;
-        finalDistance = 5;
+      if (!deliveryLat && !deliveryLng) {
+        const manualDist = parseFloat(manualDistanceKm);
+        finalDistance = manualDist > 0 ? manualDist : 5;
+        finalLat = marketLat + (finalDistance * 0.009);
+        finalLng = marketLng + (finalDistance * 0.009);
       }
 
       // Save new address if requested
@@ -480,21 +503,59 @@ const CartDrawer = () => {
               )}
 
               {deliveryMode === "current" && (
-                <div>
+                <div className="space-y-2">
                   {deliveryAddress ? (
                     <div className="rounded-lg border bg-primary/5 p-3 text-sm text-foreground">
                       <Navigation className="inline h-3 w-3 mr-1 text-primary" />
                       {deliveryAddress}
                     </div>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
-                      {gettingLocation ? (
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
-                      ) : (
-                        <Navigation className="h-4 w-4 mr-2" />
+                    <>
+                      <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
+                        {gettingLocation ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
+                        ) : (
+                          <Navigation className="h-4 w-4 mr-2" />
+                        )}
+                        {locationError ? "Retry Location Detection" : "Get My Current Location"}
+                      </Button>
+                      {locationError && (
+                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                          <p className="text-xs text-destructive flex items-start gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                            {locationError}
+                          </p>
+                          <p className="text-xs text-muted-foreground">You can enter your address manually instead:</p>
+                          <Input
+                            value={deliveryAddress}
+                            onChange={e => setDeliveryAddress(e.target.value)}
+                            placeholder="Type your delivery address..."
+                            className="text-sm"
+                          />
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
+                            <Input
+                              type="number"
+                              value={manualDistanceKm}
+                              onChange={e => {
+                                setManualDistanceKm(e.target.value);
+                                const v = parseFloat(e.target.value);
+                                if (v > 0) setDistanceKm(v);
+                              }}
+                              placeholder="e.g. 3"
+                              className="mt-1 text-sm"
+                            />
+                          </div>
+                          <Textarea
+                            value={deliveryDescription}
+                            onChange={e => setDeliveryDescription(e.target.value)}
+                            placeholder="Location description for driver (e.g. Blue gate near school)"
+                            rows={2}
+                            className="text-sm"
+                          />
+                        </div>
                       )}
-                      Get My Current Location
-                    </Button>
+                    </>
                   )}
                 </div>
               )}
@@ -511,16 +572,44 @@ const CartDrawer = () => {
                       Pick location from map
                     </Button>
                     {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
+                    {locationError && !deliveryAddress && (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-2">
+                        <p className="text-xs text-destructive flex items-start gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                          {locationError}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label className="text-xs">Street address (type manually if GPS failed)</Label>
+                    <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
                   </div>
                   <div>
                     <Label className="text-xs">Location description (helps drivers find you)</Label>
                     <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
                   </div>
+                  {!deliveryLat && (
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
+                      <Input
+                        type="number"
+                        value={manualDistanceKm}
+                        onChange={e => {
+                          setManualDistanceKm(e.target.value);
+                          const v = parseFloat(e.target.value);
+                          if (v > 0) setDistanceKm(v);
+                        }}
+                        placeholder="e.g. 3"
+                        className="mt-1"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
                     <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
                   </div>
-                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : "5km"}</p>
+                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : manualDistanceKm ? `${manualDistanceKm}km` : "5km"}</p>
                 </div>
               )}
             </div>
