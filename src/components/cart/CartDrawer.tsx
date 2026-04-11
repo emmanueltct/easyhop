@@ -15,6 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
 
 interface SavedAddress {
   id: string;
@@ -58,6 +59,7 @@ const CartDrawer = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   const [transportRules, setTransportRules] = useState<any[]>([]);
+  const { calculateCommission, loading: commissionLoading } = useCommissionCalculator();
 
   useEffect(() => {
     Promise.all([
@@ -122,7 +124,16 @@ const CartDrawer = () => {
   const distanceCost = calculateDistanceCost();
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
-  const grandTotal = total + transportFee;
+
+  // Commission calculation
+  const perItemPrices = cart?.items.map(i => i.unit_price * i.quantity) || [];
+  const commissionResult = calculateCommission(total, cart?.market_id, perItemPrices);
+  const commissionAmount = commissionResult.totalCommission;
+  const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount
+    : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
+    : commissionResult.commissionMode === "embedded" ? commissionAmount
+    : 0;
+  const grandTotal = total + transportFee + buyerCommission;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
