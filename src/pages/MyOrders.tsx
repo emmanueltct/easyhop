@@ -163,11 +163,11 @@ const MyOrders = () => {
             <DialogDescription>Placed on {detailOrder && new Date(detailOrder.created_at).toLocaleString()}</DialogDescription>
           </DialogHeader>
           {detailOrder && (
-            <div className="space-y-3">
+             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                <div><span className="text-muted-foreground">Service Fee:</span> <span className="ml-1">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Service Fee:</span> <span className="ml-1">{((detailOrder.commission_snapshot as any)?.total_commission || detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
               </div>
               {detailOrder.delivery_address && (
