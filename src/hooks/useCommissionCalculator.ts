@@ -56,14 +56,25 @@ function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fal
     return Math.round(baseValue * pct / 100);
   }
 
-  if (ruleType === "fixed_range" && Array.isArray(ranges)) {
+  if (ruleType === "fixed_range" && Array.isArray(ranges) && ranges.length > 0) {
+    // Try exact match first, then find the closest range (last range where baseValue >= min)
     const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
-    return match ? Number(match.fixed_amount || 0) : 0;
+    if (match) return Number(match.fixed_amount || 0);
+    // Fallback: use highest range if value exceeds all ranges
+    const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
+    const last = sorted[sorted.length - 1];
+    if (baseValue > Number(last.max)) return Number(last.fixed_amount || 0);
+    return 0;
   }
 
-  if (ruleType === "percentage_range" && Array.isArray(ranges)) {
+  if (ruleType === "percentage_range" && Array.isArray(ranges) && ranges.length > 0) {
     const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
-    return match ? Math.round(baseValue * Number(match.percentage || 0) / 100) : 0;
+    if (match) return Math.round(baseValue * Number(match.percentage || 0) / 100);
+    // Fallback: use highest range if value exceeds all ranges
+    const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
+    const last = sorted[sorted.length - 1];
+    if (baseValue > Number(last.max)) return Math.round(baseValue * Number(last.percentage || 0) / 100);
+    return 0;
   }
 
   // Fallback
