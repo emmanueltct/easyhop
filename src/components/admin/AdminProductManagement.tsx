@@ -252,11 +252,36 @@ const AdminProductManagement = () => {
                 <TableCell><Badge variant="secondary">{p.category_name || "—"}</Badge></TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
-                    {p.listings.map(l => (
-                      <Badge key={l.id} variant={l.status === "active" ? "default" : "outline"} className="text-xs">
-                        {l.market_name}
-                      </Badge>
-                    ))}
+                    {p.listings.map(l => {
+                      const hasDiscount = (l as any).discount;
+                      return (
+                        <div key={l.id} className="text-xs">
+                          <Badge variant={l.status === "active" ? "default" : "outline"} className="text-xs">
+                            {l.market_name}
+                          </Badge>
+                          {l.variations?.[0] && (
+                            <span className="ml-1 text-muted-foreground">
+                              {hasDiscount ? (
+                                <>
+                                  <span className="line-through text-muted-foreground">{l.variations[0].price.toLocaleString()}</span>
+                                  <span className="ml-1 font-semibold text-primary">
+                                    {hasDiscount.discount_type === "percentage"
+                                      ? Math.round(l.variations[0].price * (1 - hasDiscount.discount_value / 100)).toLocaleString()
+                                      : Math.max(0, l.variations[0].price - hasDiscount.discount_value).toLocaleString()
+                                    } RWF
+                                  </span>
+                                  <span className="ml-1 text-primary text-[10px]">
+                                    (-{hasDiscount.discount_value}{hasDiscount.discount_type === "percentage" ? "%" : " RWF"})
+                                  </span>
+                                </>
+                              ) : (
+                                <span>{l.variations[0].price.toLocaleString()} RWF</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                     {p.listings.length === 0 && <span className="text-xs text-muted-foreground">No listings</span>}
                   </div>
                 </TableCell>
