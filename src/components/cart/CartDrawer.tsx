@@ -157,9 +157,8 @@ const CartDrawer = () => {
   // Commission visibility depends on mode
   const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount
     : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
-    : commissionResult.commissionMode === "embedded" ? commissionAmount
-    : 0; // seller mode: buyer pays nothing extra
-  const showCommissionToBuyer = commissionResult.commissionMode !== "seller";
+    : 0; // seller and embedded modes: buyer pays nothing extra (embedded is already in product price)
+  const showCommissionToBuyer = commissionResult.commissionMode === "buyer" || commissionResult.commissionMode === "shared";
   const grandTotal = total + transportFee + buyerCommission;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
