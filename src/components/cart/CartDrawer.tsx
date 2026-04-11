@@ -221,14 +221,15 @@ const CartDrawer = () => {
         unit_quantity: item.unit_quantity,
       }));
 
-      // For manual mode without GPS, estimate 5km
+      // For manual mode without GPS, use manual distance or estimate 5km
       let finalLat = deliveryLat;
       let finalLng = deliveryLng;
       let finalDistance = distanceKm;
-      if (deliveryMode === "new" && !deliveryLat) {
-        finalLat = marketLat + 0.045;
-        finalLng = marketLng + 0.045;
-        finalDistance = 5;
+      if (!deliveryLat && !deliveryLng) {
+        const manualDist = parseFloat(manualDistanceKm);
+        finalDistance = manualDist > 0 ? manualDist : 5;
+        finalLat = marketLat + (finalDistance * 0.009);
+        finalLng = marketLng + (finalDistance * 0.009);
       }
 
       // Save new address if requested
