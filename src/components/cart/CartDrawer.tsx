@@ -97,10 +97,33 @@ const CartDrawer = () => {
     }
   }, [user]);
 
+  const [calculatingDistance, setCalculatingDistance] = useState(false);
+
+  // Calculate distance using Mapbox edge function
+  const calculateMapboxDistance = async (lat: number, lng: number) => {
+    if (!marketLat || !marketLng) return;
+    setCalculatingDistance(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("calculate-distance", {
+        body: { origin_lat: marketLat, origin_lng: marketLng, dest_lat: lat, dest_lng: lng },
+      });
+      if (!error && data?.distance_km) {
+        setDistanceKm(data.distance_km);
+      } else {
+        // Fallback to Haversine
+        const d = haversineDistance(marketLat, marketLng, lat, lng);
+        setDistanceKm(Math.round(d * 10) / 10);
+      }
+    } catch {
+      const d = haversineDistance(marketLat, marketLng, lat, lng);
+      setDistanceKm(Math.round(d * 10) / 10);
+    }
+    setCalculatingDistance(false);
+  };
+
   useEffect(() => {
     if (deliveryLat && deliveryLng && marketLat && marketLng) {
-      const d = haversineDistance(marketLat, marketLng, deliveryLat, deliveryLng);
-      setDistanceKm(Math.round(d * 10) / 10);
+      calculateMapboxDistance(deliveryLat, deliveryLng);
     } else {
       setDistanceKm(0);
     }
@@ -131,10 +154,12 @@ const CartDrawer = () => {
   const perItemPrices = cart?.items.map(i => i.unit_price * i.quantity) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemPrices);
   const commissionAmount = commissionResult.totalCommission;
+  // Commission visibility depends on mode
   const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount
     : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
     : commissionResult.commissionMode === "embedded" ? commissionAmount
-    : 0;
+    : 0; // seller mode: buyer pays nothing extra
+  const showCommissionToBuyer = commissionResult.commissionMode !== "seller";
   const grandTotal = total + transportFee + buyerCommission;
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -202,6 +227,10 @@ const CartDrawer = () => {
 
   const handleConfirmPayment = async () => {
     if (!deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if ((deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
+      toast.error("Please provide a location description to help the driver find you");
+      return;
+    }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
     const paidAmount = Number(paymentAmount);
@@ -379,15 +408,18 @@ const CartDrawer = () => {
                   <span>Subtotal</span>
                   <span>{total.toLocaleString()} RWF</span>
                 </div>
-                {buyerCommission > 0 && (
+                {showCommissionToBuyer && buyerCommission > 0 && (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Service Fee ({commissionModeLabels[commissionResult.commissionMode]?.split(" ")[0] || ""})</span>
+                    <span>
+                      Service Fee
+                      {commissionResult.commissionMode === "shared" ? " (your share)" : ""}
+                    </span>
                     <span>{buyerCommission.toLocaleString()} RWF</span>
                   </div>
                 )}
                 {fees.delivery_mode === "calculated" ? (
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
+                    <span>Transport ({calculatingDistance ? "calculating..." : distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
                     <span>{transportFee.toLocaleString()} RWF</span>
                   </div>
                 ) : (
@@ -438,11 +470,14 @@ const CartDrawer = () => {
               ))}
               <div className="border-t pt-2 mt-2 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                {buyerCommission > 0 && (
-                  <div className="flex justify-between text-muted-foreground"><span>Service Fee</span><span>{buyerCommission.toLocaleString()} RWF</span></div>
+                {showCommissionToBuyer && buyerCommission > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
                 )}
                 {fees.delivery_mode === "calculated" ? (
-                  <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
                 ) : (
                   <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
                 )}
@@ -586,7 +621,7 @@ const CartDrawer = () => {
                     <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
                   </div>
                   <div>
-                    <Label className="text-xs">Location description (helps drivers find you)</Label>
+                    <Label className="text-xs">Location description <span className="text-destructive">*</span> (helps drivers find you)</Label>
                     <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
                   </div>
                   {!deliveryLat && (

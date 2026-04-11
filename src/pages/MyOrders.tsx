@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle } from "lucide-react";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -34,6 +34,8 @@ const MyOrders = () => {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [detailOrder, setDetailOrder] = useState<any>(null);
+  const [detailSellers, setDetailSellers] = useState<Record<string, { full_name: string; phone: string }>>({});
+  const [detailSellerMap, setDetailSellerMap] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -46,6 +48,33 @@ const MyOrders = () => {
   };
 
   useEffect(() => { fetchOrders(); }, [user]);
+
+  const openDetail = async (order: any) => {
+    setDetailOrder(order);
+    // Resolve sellers for this order's products
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    let lsMap: Record<string, string> = {};
+    if (productIds.length > 0) {
+      const { data: listings } = await supabase
+        .from("product_market_listings")
+        .select("product_id, seller_id")
+        .in("product_id", productIds)
+        .eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => { lsMap[l.product_id] = l.seller_id; });
+    }
+    setDetailSellerMap(lsMap);
+
+    const allSellerIds = [...new Set(Object.values(lsMap))];
+    if (allSellerIds.length > 0) {
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", allSellerIds);
+      const sm: Record<string, { full_name: string; phone: string }> = {};
+      (profiles || []).forEach((p: any) => { sm[p.user_id] = { full_name: p.full_name || "Seller", phone: p.phone || "" }; });
+      setDetailSellers(sm);
+    } else {
+      setDetailSellers({});
+    }
+  };
 
   const handleConfirmReceipt = async (order: any) => {
     const { error } = await supabase.from("orders").update({ status: "buyer_confirmed" }).eq("id", order.id);
@@ -81,6 +110,21 @@ const MyOrders = () => {
       </div>
     );
   }
+
+  // Group cart items by seller for the detail view
+  const getGroupedItems = (order: any) => {
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[] }> = {};
+    cartItems.forEach((ci: any) => {
+      const sellerId = ci.seller_id || detailSellerMap[ci.product_id] || "unknown";
+      if (!grouped[sellerId]) {
+        const sp = detailSellers[sellerId];
+        grouped[sellerId] = { sellerName: sp?.full_name || "Seller", sellerPhone: sp?.phone || "", items: [] };
+      }
+      grouped[sellerId].items.push(ci);
+    });
+    return grouped;
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -120,7 +164,7 @@ const MyOrders = () => {
                   <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)}>
                         <Eye className="h-4 w-4" />
                       </Button>
                        {o.status === "delivered" && (
@@ -157,42 +201,64 @@ const MyOrders = () => {
       <Footer />
 
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Placed on {detailOrder && new Date(detailOrder.created_at).toLocaleString()}</DialogDescription>
           </DialogHeader>
-          {detailOrder && (
-             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                <div><span className="text-muted-foreground">Service Fee:</span> <span className="ml-1">{((detailOrder.commission_snapshot as any)?.total_commission || detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
-              </div>
-              {detailOrder.delivery_address && (
-                <div className="flex items-start gap-2 rounded-lg border p-3">
-                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
-                  </div>
+          {detailOrder && (() => {
+            const snap = detailOrder.commission_snapshot || {};
+            const showServiceFee = snap.commission_mode !== "seller";
+            const grouped = getGroupedItems(detailOrder);
+
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                  {showServiceFee && (snap.total_commission || detailOrder.platform_fee) > 0 && (
+                    <div><span className="text-muted-foreground">Service Fee:</span> <span className="ml-1">{(snap.total_commission || detailOrder.platform_fee || 0).toLocaleString()} RWF</span></div>
+                  )}
+                  <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
                 </div>
-              )}
-              <h4 className="font-semibold text-foreground">Products</h4>
-              <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                  <div key={i} className="flex justify-between rounded-lg border p-3">
+                {detailOrder.delivery_address && (
+                  <div className="flex items-start gap-2 rounded-lg border p-3">
+                    <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                     <div>
-                      <p className="font-medium text-foreground">{item.product_name}</p>
-                      <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
+                      <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
+                      {detailOrder.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{detailOrder.delivery_distance_km}km from market</p>}
                     </div>
-                    <span className="font-semibold">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                   </div>
-                ))}
+                )}
+                <h4 className="font-semibold text-foreground">Products by Seller</h4>
+                <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                  {Object.entries(grouped).map(([sellerId, group]) => (
+                    <div key={sellerId} className="rounded-xl border p-3">
+                      <div className="mb-2 flex items-center gap-2">
+                        <Store className="h-4 w-4 text-primary" />
+                        <span className="font-semibold text-sm text-foreground">{group.sellerName}</span>
+                        {group.sellerPhone && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="h-3 w-3" /> {group.sellerPhone}
+                          </span>
+                        )}
+                      </div>
+                      {group.items.map((item: any, i: number) => (
+                        <div key={i} className="flex justify-between rounded-lg border p-2 mb-1">
+                          <div>
+                            <p className="font-medium text-foreground text-sm">{item.product_name}</p>
+                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                          </div>
+                          <span className="font-semibold text-sm">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
             {detailOrder?.status === "delivered" && (

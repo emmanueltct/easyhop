@@ -130,9 +130,11 @@ export default function AdminOrderManagement() {
     const agent = agents.find(a => a.user_id === selectedAgent);
     if (agent?.has_active_order) { toast.error("This agent has an active order."); return; }
 
-    const { data: fees } = await supabase.from("platform_fees").select("*").limit(1).single();
-    const agentCommission = fees ? Math.round(assignDialog.total * Number(fees.agent_commission_percent) / 100) : 0;
-    const platformFee = fees ? Math.round(assignDialog.total * Number(fees.client_fee_percent) / 100) : 0;
+    // Use the commission values already stored in the order (from checkout snapshot)
+    // Do NOT recalculate — the commission was set at order creation time
+    const snap = assignDialog.commission_snapshot || {};
+    const agentCommission = snap.agent_commission ?? assignDialog.agent_commission ?? 0;
+    const platformFee = snap.platform_fee ?? assignDialog.platform_fee ?? 0;
 
     const { error } = await supabase.from("orders").update({
       assigned_agent_id: selectedAgent,
