@@ -470,11 +470,14 @@ const CartDrawer = () => {
               ))}
               <div className="border-t pt-2 mt-2 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                {buyerCommission > 0 && (
-                  <div className="flex justify-between text-muted-foreground"><span>Service Fee</span><span>{buyerCommission.toLocaleString()} RWF</span></div>
+                {showCommissionToBuyer && buyerCommission > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
                 )}
                 {fees.delivery_mode === "calculated" ? (
-                  <div className="flex justify-between text-muted-foreground"><span>Transport ({distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
                 ) : (
                   <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
                 )}
