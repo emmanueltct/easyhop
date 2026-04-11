@@ -70,13 +70,18 @@ const AdminProductManagement = () => {
       const { data: listingsData } = await supabase.from("product_market_listings").select("*").eq("product_id", prod.id);
       const listingsWithVars: Listing[] = [];
       for (const l of (listingsData || []) as any[]) {
-        const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
+        const [{ data: vars }, { data: discounts }] = await Promise.all([
+          supabase.from("product_variations").select("*").eq("listing_id", l.id),
+          supabase.from("product_discounts").select("*").eq("listing_id", l.id).eq("active", true).limit(1),
+        ]);
         const market = (mkts as Market[] || []).find(m => m.id === l.market_id);
+        const activeDiscount = (discounts || [])[0] || null;
         listingsWithVars.push({
           ...l,
           variations: (vars || []) as Variation[],
           market_name: market?.name || "Unknown",
           seller_name: sellerMap[l.seller_id] || "Unknown",
+          discount: activeDiscount,
         });
       }
       const cat = (cats as Category[] || []).find(c => c.id === prod.category_id);
