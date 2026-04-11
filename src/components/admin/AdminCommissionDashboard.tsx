@@ -82,9 +82,15 @@ export default function AdminCommissionDashboard() {
       return true;
     });
 
-    const totalCommission = filtered.reduce((s, o) => s + (o.platform_fee || 0), 0);
+    const totalCommission = filtered.reduce((s, o) => {
+      const snap = o.commission_snapshot;
+      return s + (snap?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0)));
+    }, 0);
     const totalRevenue = filtered.reduce((s, o) => s + (o.total || 0), 0);
-    const totalAgentComm = filtered.reduce((s, o) => s + (o.agent_commission || 0), 0);
+    const totalAgentComm = filtered.reduce((s, o) => {
+      const snap = o.commission_snapshot;
+      return s + (snap?.agent_commission ?? (o.agent_commission || 0));
+    }, 0);
     const totalPlatformComm = totalCommission - totalAgentComm;
 
     const totalSellerAmount = filtered.reduce((s, o) => {

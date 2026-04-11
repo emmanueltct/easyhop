@@ -104,6 +104,16 @@ export default function AdminFeeConfiguration() {
   const handleSaveAll = async () => {
     setSaving(true);
     try {
+      // Sync client_fee_percent + seller_fee_percent from the rule's effective percentage
+      // This ensures the fallback values always match the configured rule
+      let syncedClientFee = fees.client_fee_percent;
+      let syncedSellerFee = fees.seller_fee_percent;
+      if (calcMethod === "global_percentage" && calcRanges[0]?.percentage !== undefined) {
+        const rulePct = Number(calcRanges[0].percentage);
+        syncedClientFee = rulePct;
+        syncedSellerFee = 0;
+      }
+
       // 1. Update platform_fees
       const { error: feeErr } = await supabase.from("platform_fees").update({
         delivery_mode: fees.delivery_mode,
@@ -112,8 +122,8 @@ export default function AdminFeeConfiguration() {
         delivery_extra_per_km: fees.delivery_extra_per_km,
         min_order_amount: fees.min_order_amount,
         commission_mode: fees.commission_mode,
-        client_fee_percent: fees.client_fee_percent,
-        seller_fee_percent: fees.seller_fee_percent,
+        client_fee_percent: syncedClientFee,
+        seller_fee_percent: syncedSellerFee,
         agent_commission_percent: fees.agent_commission_percent,
         commission_buyer_share: fees.commission_buyer_share,
         commission_seller_share: fees.commission_seller_share,
