@@ -31,7 +31,7 @@ export default function AdminDiscountManagement() {
   const fetchData = async () => {
     setLoading(true);
     const [{ data: d }, { data: l }] = await Promise.all([
-      supabase.from("product_discounts").select("*, product_market_listings(product_id, products(name), markets(name), seller_id, profiles!product_market_listings_seller_id_fkey(full_name))"),
+      supabase.from("product_discounts").select("*, product_market_listings(product_id, products(name), markets(name), seller_id, profiles!product_market_listings_seller_id_fkey(full_name), product_variations(price))"),
       supabase.from("product_market_listings").select("id, product_id, products(name), markets(name)"),
     ]);
     setDiscounts(d || []);
