@@ -101,7 +101,19 @@ export default function AdminRefundManagement() {
       supabase.from("refund_items").select("*").eq("refund_id", refund.id),
       supabase.from("refund_logs").select("*").eq("refund_id", refund.id).order("created_at", { ascending: true }),
     ]);
-    setDetailItems(items || []);
+    // Resolve seller names for items
+    const sellerIds = [...new Set((items || []).map((i: any) => i.seller_id).filter(Boolean))] as string[];
+    let sellerNameMap: Record<string, string> = {};
+    if (sellerIds.length > 0) {
+      const { data: sp } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", sellerIds);
+      (sp || []).forEach((p: any) => { sellerNameMap[p.user_id] = p.full_name || "Unknown"; });
+    }
+    // Group items by seller
+    const enrichedItems = (items || []).map((item: any) => ({
+      ...item,
+      seller_name: item.seller_id ? sellerNameMap[item.seller_id] || "Unknown" : "Unknown",
+    }));
+    setDetailItems(enrichedItems);
     setDetailLogs(logs || []);
   };
 
@@ -253,16 +265,30 @@ export default function AdminRefundManagement() {
                   <p className="text-muted-foreground text-xs">No items</p>
                 ) : (
                   <div className="space-y-2">
-                    {detailItems.map(item => (
-                      <div key={item.id} className="rounded-lg border p-3">
-                        <div className="flex justify-between">
-                          <span className="font-medium text-foreground">{item.product_name}</span>
-                          <span className="font-bold text-destructive">{item.refund_amount?.toLocaleString()} RWF</span>
+                    {(() => {
+                      // Group items by seller
+                      const grouped: Record<string, any[]> = {};
+                      detailItems.forEach(item => {
+                        const key = item.seller_name || "Unknown Seller";
+                        if (!grouped[key]) grouped[key] = [];
+                        grouped[key].push(item);
+                      });
+                      return Object.entries(grouped).map(([sellerName, items]) => (
+                        <div key={sellerName} className="space-y-1">
+                          <p className="text-xs font-semibold text-foreground border-b pb-1">🏪 {sellerName}</p>
+                          {items.map((item: any) => (
+                            <div key={item.id} className="rounded-lg border p-3">
+                              <div className="flex justify-between">
+                                <span className="font-medium text-foreground">{item.product_name}</span>
+                                <span className="font-bold text-destructive">{item.refund_amount?.toLocaleString()} RWF</span>
+                              </div>
+                              <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                              {item.reason && <p className="text-xs text-muted-foreground mt-1">Reason: {item.reason}</p>}
+                            </div>
+                          ))}
                         </div>
-                        <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
-                        {item.reason && <p className="text-xs text-muted-foreground mt-1">Reason: {item.reason}</p>}
-                      </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
                 )}
               </div>
