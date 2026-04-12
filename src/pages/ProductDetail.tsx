@@ -58,7 +58,7 @@ const ProductDetail = () => {
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const rawVariation = pricing?.variations[selectedVariation];
   // Create a version with commission-applied price for display
-  const commissionPrice = rawVariation ? applyCommission(rawVariation.price) : 0;
+  const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket) : 0;
   // Apply discount on top of commission price
   const discountInfo = pricing?.listingId && rawVariation
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
@@ -150,7 +150,7 @@ const ProductDetail = () => {
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
-                    const vCommissionPrice = applyCommission(v.price);
+                    const vCommissionPrice = applyCommission(v.price, selectedMarket);
                     const vDiscountInfo = pricing.listingId
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
@@ -316,7 +316,7 @@ const ProductDetail = () => {
                           <div className="flex flex-wrap gap-2">
                             {mp.variations.map((v) => (
                               <span key={v.id} className="rounded-lg bg-muted px-3 py-1 text-xs">
-                                {v.quantity} {v.unit}: <strong>{applyCommission(v.price).toLocaleString()} RWF</strong>
+                                {v.quantity} {v.unit}: <strong>{applyCommission(v.price, mp.marketId).toLocaleString()} RWF</strong>
                               </span>
                             ))}
                           </div>

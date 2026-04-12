@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { type CommissionRule } from "@/hooks/useCommissionCalculator";
 
 export interface PlatformFees {
   id: string;
@@ -17,13 +18,48 @@ export interface PlatformFees {
   commission_buyer_share: number;
 }
 
+/**
+ * Calculate commission from a base value using rule_type and ranges.
+ * Mirrors calculateFromRule in useCommissionCalculator.ts
+ */
+function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fallbackPercent: number): number {
+  if (ruleType === "global_percentage") {
+    const pct = Array.isArray(ranges) && ranges.length > 0 ? Number(ranges[0]?.percentage || fallbackPercent) : fallbackPercent;
+    return Math.round(baseValue * pct / 100);
+  }
+
+  if (ruleType === "fixed_range" && Array.isArray(ranges) && ranges.length > 0) {
+    const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
+    if (match) return Number(match.fixed_amount || 0);
+    const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
+    const last = sorted[sorted.length - 1];
+    if (baseValue > Number(last.max)) return Number(last.fixed_amount || 0);
+    return 0;
+  }
+
+  if (ruleType === "percentage_range" && Array.isArray(ranges) && ranges.length > 0) {
+    const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
+    if (match) return Math.round(baseValue * Number(match.percentage || 0) / 100);
+    const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
+    const last = sorted[sorted.length - 1];
+    if (baseValue > Number(last.max)) return Math.round(baseValue * Number(last.percentage || 0) / 100);
+    return 0;
+  }
+
+  return Math.round(baseValue * fallbackPercent / 100);
+}
+
 export function usePlatformFees() {
   const [fees, setFees] = useState<PlatformFees | null>(null);
+  const [rules, setRules] = useState<CommissionRule[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetch = async () => {
-      const { data } = await supabase.from("platform_fees").select("*").limit(1).single();
+      const [{ data }, { data: rulesData }] = await Promise.all([
+        supabase.from("platform_fees").select("*").limit(1).single(),
+        supabase.from("commission_rules").select("*"),
+      ]);
       if (data) {
         setFees({
           id: data.id,
@@ -41,23 +77,40 @@ export function usePlatformFees() {
           commission_buyer_share: Number((data as any).commission_buyer_share || 100),
         });
       }
+      setRules((rulesData as CommissionRule[]) || []);
       setLoading(false);
     };
     fetch();
   }, []);
 
-  /** Apply embedded commission markup to a price if mode is "embedded" */
-  const applyCommission = (price: number): number => {
+  /** Resolve the active commission rule for a given market (or global) */
+  function resolveRule(marketId?: string): CommissionRule | null {
+    if (marketId) {
+      const marketRule = rules.find(r => r.market_id === marketId);
+      if (marketRule) return marketRule;
+    }
+    return rules.find(r => !r.market_id) || null;
+  }
+
+  /** Apply embedded commission markup to a product price using actual rules */
+  const applyCommission = (price: number, marketId?: string): number => {
     if (!fees || fees.commission_mode !== "embedded") return price;
-    const totalCommission = fees.client_fee_percent + fees.seller_fee_percent;
-    return Math.round(price * (1 + totalCommission / 100));
+    const rule = resolveRule(marketId);
+    const method = rule?.rule_type || "global_percentage";
+    const ranges = rule?.ranges || [];
+    const fallbackPct = fees.client_fee_percent + fees.seller_fee_percent;
+    const commission = calculateFromRule(method, ranges, price, fallbackPct);
+    return price + commission;
   };
 
-  /** Get commission amount from a price */
-  const getCommissionAmount = (price: number): number => {
+  /** Get commission amount from a price using actual rules */
+  const getCommissionAmount = (price: number, marketId?: string): number => {
     if (!fees) return 0;
-    const totalCommission = fees.client_fee_percent + fees.seller_fee_percent;
-    return Math.round(price * totalCommission / 100);
+    const rule = resolveRule(marketId);
+    const method = rule?.rule_type || "global_percentage";
+    const ranges = rule?.ranges || [];
+    const fallbackPct = fees.client_fee_percent + fees.seller_fee_percent;
+    return calculateFromRule(method, ranges, price, fallbackPct);
   };
 
   return { fees, loading, applyCommission, getCommissionAmount };
