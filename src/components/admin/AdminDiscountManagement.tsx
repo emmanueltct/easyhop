@@ -97,6 +97,8 @@ export default function AdminDiscountManagement() {
               <th className="px-4 py-3 text-left font-semibold text-foreground">Seller</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Type</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Value</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Original Price</th>
+              <th className="px-4 py-3 text-left font-semibold text-foreground">Discounted Price</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Schedule</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
               <th className="px-4 py-3 text-left font-semibold text-foreground">Active</th>
