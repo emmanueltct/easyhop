@@ -227,7 +227,11 @@ export default function AdminFeeConfiguration() {
       rule_type: calcMethod,
       ranges: calcRanges,
     };
-    return computeCommission(feesData, [currentRule], previewPrice);
+    // For embedded/seller modes, treat previewPrice as a single product unit price
+    const perItemData = (fees.commission_mode === "embedded" || fees.commission_mode === "seller")
+      ? [{ unitPrice: previewPrice, quantity: 1 }]
+      : undefined;
+    return computeCommission(feesData, [currentRule], previewPrice, undefined, perItemData);
   };
 
   if (loading) return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
