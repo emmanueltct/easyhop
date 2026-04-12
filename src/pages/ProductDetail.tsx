@@ -150,7 +150,10 @@ const ProductDetail = () => {
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
-                    const displayPrice = applyCommission(v.price);
+                    const vCommissionPrice = applyCommission(v.price);
+                    const vDiscountInfo = pricing.listingId
+                      ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
+                      : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
                     return (
                       <button
                         key={v.id}
@@ -161,7 +164,10 @@ const ProductDetail = () => {
                             : "border-border text-muted-foreground hover:border-accent/40"
                         }`}
                       >
-                        {v.quantity} {v.unit} — {displayPrice.toLocaleString()} RWF
+                        {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
+                        {vDiscountInfo.hasDiscount && (
+                          <span className="ml-1 text-xs text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                        )}
                       </button>
                     );
                   })}
