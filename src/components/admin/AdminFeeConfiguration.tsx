@@ -227,13 +227,17 @@ export default function AdminFeeConfiguration() {
       rule_type: calcMethod,
       ranges: calcRanges,
     };
-    return computeCommission(feesData, [currentRule], previewPrice);
+    // For embedded/seller modes, treat previewPrice as a single product unit price
+    const perItemData = (fees.commission_mode === "embedded" || fees.commission_mode === "seller")
+      ? [{ unitPrice: previewPrice, quantity: 1 }]
+      : undefined;
+    return computeCommission(feesData, [currentRule], previewPrice, undefined, perItemData);
   };
 
   if (loading) return <div className="flex items-center justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
   const preview = getPreview();
-  const methodLabel = calcMethod === "global_percentage" ? "Global Percentage" : calcMethod === "fixed_range" ? "Fixed Amount by Order Range" : "Percentage by Order Range";
+  const methodLabel = calcMethod === "global_percentage" ? "Global Percentage" : calcMethod === "fixed_range" ? (fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Fixed Amount by Product Price Range" : "Fixed Amount by Order Range") : (fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Percentage by Product Price Range" : "Percentage by Order Range");
 
   return (
     <div className="max-w-5xl">
@@ -288,8 +292,8 @@ export default function AdminFeeConfiguration() {
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1">
                   {calcMethod === "global_percentage" && "A single percentage applied to every order."}
-                  {calcMethod === "fixed_range" && "Fixed commission amount based on order value brackets."}
-                  {calcMethod === "percentage_range" && "Different percentage rates based on order value brackets."}
+                  {calcMethod === "fixed_range" && (fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Fixed commission amount based on product price brackets." : "Fixed commission amount based on order value brackets.")}
+                  {calcMethod === "percentage_range" && (fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Different percentage rates based on product price brackets." : "Different percentage rates based on order value brackets.")}
                 </p>
               </div>
             </div>

@@ -150,9 +150,9 @@ const CartDrawer = () => {
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
 
-  // Commission calculation
-  const perItemPrices = cart?.items.map(i => i.unit_price * i.quantity) || [];
-  const commissionResult = calculateCommission(total, cart?.market_id, perItemPrices);
+  // Commission calculation — pass unit prices for per-product calculation (embedded/seller modes)
+  const perItemData = cart?.items.map(i => ({ unitPrice: i.unit_price, quantity: i.quantity })) || [];
+  const commissionResult = calculateCommission(total, cart?.market_id, perItemData);
   const commissionAmount = commissionResult.totalCommission;
   // Commission visibility depends on mode
   const buyerCommission = commissionResult.commissionMode === "buyer" ? commissionAmount

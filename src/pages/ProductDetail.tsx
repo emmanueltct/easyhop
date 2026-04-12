@@ -4,6 +4,7 @@ import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import { useProduct } from "@/hooks/useProducts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
+import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide-react";
@@ -22,6 +23,7 @@ const ProductDetail = () => {
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission } = usePlatformFees();
+  const { getDiscountedPrice } = useDiscounts();
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -56,7 +58,12 @@ const ProductDetail = () => {
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const rawVariation = pricing?.variations[selectedVariation];
   // Create a version with commission-applied price for display
-  const variation = rawVariation ? { ...rawVariation, price: applyCommission(rawVariation.price) } : null;
+  const commissionPrice = rawVariation ? applyCommission(rawVariation.price) : 0;
+  // Apply discount on top of commission price
+  const discountInfo = pricing?.listingId && rawVariation
+    ? getDiscountedPrice(pricing.listingId, commissionPrice)
+    : { finalPrice: commissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: commissionPrice };
+  const variation = rawVariation ? { ...rawVariation, price: discountInfo.finalPrice } : null;
   const market = markets.find((m) => m.id === selectedMarket);
 
   const handleAddByAmount = () => {
@@ -143,7 +150,10 @@ const ProductDetail = () => {
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
-                    const displayPrice = applyCommission(v.price);
+                    const vCommissionPrice = applyCommission(v.price);
+                    const vDiscountInfo = pricing.listingId
+                      ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
+                      : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
                     return (
                       <button
                         key={v.id}
@@ -154,7 +164,10 @@ const ProductDetail = () => {
                             : "border-border text-muted-foreground hover:border-accent/40"
                         }`}
                       >
-                        {v.quantity} {v.unit} — {displayPrice.toLocaleString()} RWF
+                        {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
+                        {vDiscountInfo.hasDiscount && (
+                          <span className="ml-1 text-xs text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                        )}
                       </button>
                     );
                   })}
@@ -199,6 +212,16 @@ const ProductDetail = () => {
                     <span className="text-2xl font-extrabold text-foreground">
                       {(variation.price * quantity).toLocaleString()} RWF
                     </span>
+                    {discountInfo.hasDiscount && (
+                      <span className="ml-2 text-sm text-muted-foreground line-through">
+                        {(discountInfo.originalPrice * quantity).toLocaleString()} RWF
+                      </span>
+                    )}
+                    {discountInfo.hasDiscount && (
+                      <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
+                        -{discountInfo.discountPercent}%
+                      </span>
+                    )}
                     <span className="ml-2 text-sm text-muted-foreground">
                       {variation.quantity} {variation.unit} × {quantity}
                     </span>

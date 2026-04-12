@@ -141,6 +141,26 @@ const AgentDashboard = () => {
     setItemStatuses(prev => prev.map(i => i.id === itemId ? { ...i, status, refund_amount: refund } : i));
   };
 
+  // Seller resolution for order detail
+  const [detailSellers, setDetailSellers] = useState<Record<string, { full_name: string; phone: string; email: string }>>({});
+  const fetchSellersForOrder = async (order: any) => {
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    if (productIds.length === 0) { setDetailSellers({}); return; }
+    const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
+    const sellerIds = [...new Set((listings || []).map((l: any) => l.seller_id))] as string[];
+    if (sellerIds.length === 0) { setDetailSellers({}); return; }
+    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", sellerIds);
+    const map: Record<string, any> = {};
+    const listingMap: Record<string, string> = {};
+    (listings || []).forEach((l: any) => { listingMap[l.product_id] = l.seller_id; });
+    (profiles || []).forEach((p: any) => { map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" }; });
+    // Map by product_id for easy lookup
+    const result: Record<string, any> = {};
+    Object.entries(listingMap).forEach(([pid, sid]) => { result[pid] = map[sid]; });
+    setDetailSellers(result);
+  };
+
   const handleFinishPicking = async () => {
     if (!pickingOrder || !user) return;
     const totalRefund = itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
@@ -401,7 +421,7 @@ const AgentDashboard = () => {
                   <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailOrder(o)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setDetailOrder(o); fetchSellersForOrder(o); }}>
                         <Eye className="h-4 w-4" />
                       </Button>
                       {o.status === "assigned_to_agent" && (
@@ -454,7 +474,7 @@ const AgentDashboard = () => {
 
       {/* Detail Dialog */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Commission: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
@@ -479,15 +499,26 @@ const AgentDashboard = () => {
               )}
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                  <div key={i} className="flex justify-between rounded-lg border p-3">
-                    <div>
-                      <p className="font-medium text-foreground">{item.product_name}</p>
-                      <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
+                {detailOrder.cart_snapshot.map((item: any, i: number) => {
+                  const seller = detailSellers[item.product_id];
+                  return (
+                    <div key={i} className="rounded-lg border p-3">
+                      <div className="flex justify-between">
+                        <div>
+                          <p className="font-medium text-foreground">{item.product_name}</p>
+                          <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
+                        </div>
+                        <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                      </div>
+                      {seller && (
+                        <div className="mt-1 text-xs text-muted-foreground border-t pt-1">
+                          <span className="font-medium text-foreground">Seller:</span> {seller.full_name}
+                          {seller.phone && <span className="ml-2">📞 {seller.phone}</span>}
+                        </div>
+                      )}
                     </div>
-                    <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -530,8 +561,20 @@ const AgentDashboard = () => {
                     </Button>
                   </div>
                 )}
+                {item.status === "picked" && (
+                  <div className="flex gap-2 mt-3">
+                    <Button size="sm" variant="destructive" className="flex-1 rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "not_available")}>
+                      <XCircle className="h-3 w-3 mr-1" /> Mark Not Available
+                    </Button>
+                  </div>
+                )}
                 {item.status === "not_available" && (
-                  <p className="text-xs text-destructive mt-2">Refund: {((item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
+                  <div className="mt-2 space-y-1">
+                    <p className="text-xs text-destructive">Refund: {((item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
+                    <Button size="sm" className="rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "picked")}>
+                      <Check className="h-3 w-3 mr-1" /> Change to Picked
+                    </Button>
+                  </div>
                 )}
               </div>
             ))}
