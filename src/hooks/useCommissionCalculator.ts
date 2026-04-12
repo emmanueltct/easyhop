@@ -18,6 +18,11 @@ export interface PlatformFeesData {
   commission_seller_share: number;
 }
 
+export interface PerItemData {
+  unitPrice: number;
+  quantity: number;
+}
+
 export interface CommissionResult {
   commissionMode: string;
   calculationMethod: string;
@@ -57,10 +62,8 @@ function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fal
   }
 
   if (ruleType === "fixed_range" && Array.isArray(ranges) && ranges.length > 0) {
-    // Try exact match first, then find the closest range (last range where baseValue >= min)
     const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
     if (match) return Number(match.fixed_amount || 0);
-    // Fallback: use highest range if value exceeds all ranges
     const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
     const last = sorted[sorted.length - 1];
     if (baseValue > Number(last.max)) return Number(last.fixed_amount || 0);
@@ -70,7 +73,6 @@ function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fal
   if (ruleType === "percentage_range" && Array.isArray(ranges) && ranges.length > 0) {
     const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
     if (match) return Math.round(baseValue * Number(match.percentage || 0) / 100);
-    // Fallback: use highest range if value exceeds all ranges
     const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
     const last = sorted[sorted.length - 1];
     if (baseValue > Number(last.max)) return Math.round(baseValue * Number(last.percentage || 0) / 100);
@@ -83,13 +85,16 @@ function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fal
 
 /**
  * Full commission calculation engine
+ * 
+ * For "embedded" and "seller" modes, commission is calculated per product unit price.
+ * For "buyer" and "shared" modes, commission is calculated on the order total.
  */
 export function computeCommission(
   fees: PlatformFeesData,
   rules: CommissionRule[],
   orderAmount: number,
   marketId?: string,
-  perItemPrices?: number[] // for embedded mode
+  perItemData?: PerItemData[]
 ): CommissionResult {
   const rule = resolveRule(rules, marketId);
   const mode = rule?.commission_mode || fees.commission_mode || "buyer";
@@ -103,10 +108,11 @@ export function computeCommission(
   let baseValue = orderAmount;
   let totalCommission = 0;
 
-  if (mode === "embedded" && perItemPrices && perItemPrices.length > 0) {
-    // Calculate per-item then sum
-    totalCommission = perItemPrices.reduce((sum, price) => {
-      return sum + calculateFromRule(method, ranges, price, fallbackPct);
+  // Embedded & Seller modes: calculate per product unit price, then multiply by quantity
+  if ((mode === "embedded" || mode === "seller") && perItemData && perItemData.length > 0) {
+    totalCommission = perItemData.reduce((sum, item) => {
+      const commissionPerUnit = calculateFromRule(method, ranges, item.unitPrice, fallbackPct);
+      return sum + commissionPerUnit * item.quantity;
     }, 0);
     baseValue = orderAmount;
   } else {
@@ -178,7 +184,7 @@ export function useCommissionCalculator() {
     fetch();
   }, []);
 
-  const calculateCommission = (orderAmount: number, marketId?: string, perItemPrices?: number[]): CommissionResult => {
+  const calculateCommission = (orderAmount: number, marketId?: string, perItemData?: PerItemData[]): CommissionResult => {
     if (!fees) {
       return {
         commissionMode: "none",
@@ -194,7 +200,7 @@ export function useCommissionCalculator() {
         sellerShare: 0,
       };
     }
-    return computeCommission(fees, rules, orderAmount, marketId, perItemPrices);
+    return computeCommission(fees, rules, orderAmount, marketId, perItemData);
   };
 
   const applyCommission = (orderAmount: number, marketId?: string): number => {
