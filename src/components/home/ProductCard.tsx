@@ -27,7 +27,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     : null;
   // Apply embedded commission to the displayed price
   const rawPrice = lowestVariation?.price || 0;
-  const lowestPrice = applyCommission(rawPrice);
+  const lowestPrice = applyCommission(rawPrice, selectedMarket);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
 
