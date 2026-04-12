@@ -106,7 +106,17 @@ export default function AdminDiscountManagement() {
             </tr>
           </thead>
           <tbody>
-            {discounts.map(d => (
+            {discounts.map(d => {
+              // Get lowest variation price as representative original price
+              const variations = d.product_market_listings?.product_variations || [];
+              const lowestPrice = variations.length > 0
+                ? Math.min(...variations.map((v: any) => Number(v.price)))
+                : 0;
+              const discountedPrice = d.discount_type === "percentage"
+                ? Math.round(lowestPrice * (1 - d.discount_value / 100))
+                : Math.max(0, lowestPrice - d.discount_value);
+
+              return (
               <tr key={d.id} className="border-b hover:bg-muted/30 transition-colors">
                 <td className="px-4 py-3 text-foreground">{d.product_market_listings?.products?.name || "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{d.product_market_listings?.markets?.name || "—"}</td>
@@ -114,6 +124,12 @@ export default function AdminDiscountManagement() {
                 <td className="px-4 py-3 capitalize text-foreground">{d.discount_type}</td>
                 <td className="px-4 py-3 font-semibold text-foreground">
                   {d.discount_type === "percentage" ? `${d.discount_value}%` : `${Number(d.discount_value).toLocaleString()} RWF`}
+                </td>
+                <td className="px-4 py-3 text-muted-foreground line-through">
+                  {lowestPrice > 0 ? `${lowestPrice.toLocaleString()} RWF` : "—"}
+                </td>
+                <td className="px-4 py-3 font-semibold text-primary">
+                  {lowestPrice > 0 ? `${discountedPrice.toLocaleString()} RWF` : "—"}
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground">
                   {d.starts_at ? new Date(d.starts_at).toLocaleDateString() : "—"} → {d.expires_at ? new Date(d.expires_at).toLocaleDateString() : "∞"}
@@ -138,9 +154,10 @@ export default function AdminDiscountManagement() {
                   </Button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {discounts.length === 0 && (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No discounts configured</td></tr>
+              <tr><td colSpan={11} className="px-4 py-8 text-center text-muted-foreground">No discounts configured</td></tr>
             )}
           </tbody>
         </table>
