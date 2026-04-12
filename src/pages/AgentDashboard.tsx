@@ -145,10 +145,10 @@ const AgentDashboard = () => {
   const [detailSellers, setDetailSellers] = useState<Record<string, { full_name: string; phone: string; email: string }>>({});
   const fetchSellersForOrder = async (order: any) => {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
     if (productIds.length === 0) { setDetailSellers({}); return; }
     const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
-    const sellerIds = [...new Set((listings || []).map((l: any) => l.seller_id))];
+    const sellerIds = [...new Set((listings || []).map((l: any) => l.seller_id))] as string[];
     if (sellerIds.length === 0) { setDetailSellers({}); return; }
     const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", sellerIds);
     const map: Record<string, any> = {};
