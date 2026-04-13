@@ -133,7 +133,11 @@ const AgentDashboard = () => {
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
     const item = itemStatuses.find(i => i.id === itemId);
-    const refund = status === "not_available" ? (item?.unit_price || 0) * (item?.quantity || 1) : 0;
+    // Refund uses buyer price (includes commission) — full refund without deductions
+    const snapItems = pickingOrder?.commission_snapshot?.items || [];
+    const snapItem = snapItems.find((si: any) => si.product_name === item?.product_name || si.variation_id === item?.variation_id);
+    const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
+    const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
     await supabase.from("order_item_statuses").update({
       status, refund_amount: refund,
