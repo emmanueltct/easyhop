@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import { formatDateTime } from "@/lib/formatters";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -403,7 +404,7 @@ const AgentDashboard = () => {
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
-                <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
                 <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
@@ -418,7 +419,7 @@ const AgentDashboard = () => {
                       {statusLabels[o.status] || o.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setDetailOrder(o); fetchSellersForOrder(o); }}>
