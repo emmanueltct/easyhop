@@ -61,6 +61,7 @@ const CartDrawer = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   const [transportRules, setTransportRules] = useState<any[]>([]);
+  const [sellerMap, setSellerMap] = useState<Record<string, string>>({});
   const { calculateCommission, loading: commissionLoading } = useCommissionCalculator();
 
   useEffect(() => {
