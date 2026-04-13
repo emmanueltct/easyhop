@@ -162,8 +162,17 @@ const CartDrawer = () => {
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
 
-  // Commission calculation — pass unit prices for per-product calculation (embedded/seller modes)
-  const perItemData = cart?.items.map(i => ({ unitPrice: i.unit_price, quantity: i.quantity })) || [];
+  // Commission calculation — pass unit prices + sellerId for per-product calculation
+  const perItemData = cart?.items.map(i => ({
+    unitPrice: i.unit_price,
+    quantity: i.quantity,
+    productId: i.product_id,
+    variationId: i.variation_id,
+    productName: i.product_name,
+    unit: i.unit,
+    unitQuantity: i.unit_quantity,
+    sellerId: sellerMap[i.product_id] || null,
+  })) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemData);
   const commissionAmount = commissionResult.totalCommission;
   // Commission visibility depends on mode
