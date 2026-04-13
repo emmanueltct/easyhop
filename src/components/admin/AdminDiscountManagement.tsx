@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Tag, Plus, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
+import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -132,7 +133,7 @@ export default function AdminDiscountManagement() {
                   {lowestPrice > 0 ? `${discountedPrice.toLocaleString()} RWF` : "—"}
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground">
-                  {d.starts_at ? new Date(d.starts_at).toLocaleDateString() : "—"} → {d.expires_at ? new Date(d.expires_at).toLocaleDateString() : "∞"}
+                  {d.starts_at ? formatDateTime(d.starts_at) : "—"} → {d.expires_at ? formatDateTime(d.expires_at) : "∞"}
                 </td>
                 <td className="px-4 py-3">
                   {isExpired(d) ? (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -311,7 +312,7 @@ export default function AdminCommissionDashboard() {
                     <td className="px-3 py-2 text-primary font-semibold">{(o.commission_snapshot?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0))).toLocaleString()}</td>
                     <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.agent_commission ?? (o.agent_commission || 0)).toLocaleString()}</td>
                     <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.platform_fee ?? ((o.platform_fee || 0) - (o.agent_commission || 0))).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                     <td className="px-3 py-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary capitalize">{o.status.replace(/_/g, " ")}</span></td>
                     <td className="px-3 py-2 text-right">
                       <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => openDetail(o)}><Eye className="h-3 w-3 mr-1" /> Details</Button>

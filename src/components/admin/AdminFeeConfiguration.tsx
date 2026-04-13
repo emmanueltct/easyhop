@@ -286,8 +286,8 @@ export default function AdminFeeConfiguration() {
                   <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="global_percentage">Global Percentage</SelectItem>
-                    <SelectItem value="fixed_range">Fixed Amount by Order Range</SelectItem>
-                    <SelectItem value="percentage_range">Percentage by Order Range</SelectItem>
+                    <SelectItem value="fixed_range">{fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Fixed Amount by Product Price Range" : "Fixed Amount by Order Range"}</SelectItem>
+                    <SelectItem value="percentage_range">{fees.commission_mode === "embedded" || fees.commission_mode === "seller" ? "Percentage by Product Price Range" : "Percentage by Order Range"}</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1">

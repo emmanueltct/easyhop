@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import { formatDateTime } from "@/lib/formatters";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -132,7 +133,11 @@ const AgentDashboard = () => {
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
     const item = itemStatuses.find(i => i.id === itemId);
-    const refund = status === "not_available" ? (item?.unit_price || 0) * (item?.quantity || 1) : 0;
+    // Refund uses buyer price (includes commission) — full refund without deductions
+    const snapItems = pickingOrder?.commission_snapshot?.items || [];
+    const snapItem = snapItems.find((si: any) => si.product_name === item?.product_name || si.variation_id === item?.variation_id);
+    const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
+    const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
     await supabase.from("order_item_statuses").update({
       status, refund_amount: refund,
@@ -403,7 +408,7 @@ const AgentDashboard = () => {
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
-                <th className="px-4 py-3 text-left font-semibold text-foreground">Date</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
                 <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
@@ -418,7 +423,7 @@ const AgentDashboard = () => {
                       {statusLabels[o.status] || o.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setDetailOrder(o); fetchSellersForOrder(o); }}>

@@ -61,6 +61,7 @@ const CartDrawer = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   const [transportRules, setTransportRules] = useState<any[]>([]);
+  const [sellerMap, setSellerMap] = useState<Record<string, string>>({});
   const { calculateCommission, loading: commissionLoading } = useCommissionCalculator();
 
   useEffect(() => {
@@ -86,8 +87,19 @@ const CartDrawer = () => {
         setMarketLat(Number(data?.lat) || 0);
         setMarketLng(Number(data?.lng) || 0);
       });
+      // Resolve seller IDs for each product in cart
+      const productIds = [...new Set(cart.items.map(i => i.product_id).filter(Boolean))];
+      if (productIds.length > 0) {
+        supabase.from("product_market_listings").select("product_id, seller_id")
+          .in("product_id", productIds).eq("market_id", cart.market_id)
+          .then(({ data: listings }) => {
+            const map: Record<string, string> = {};
+            (listings || []).forEach((l: any) => { map[l.product_id] = l.seller_id; });
+            setSellerMap(map);
+          });
+      }
     }
-  }, [cart?.market_id]);
+  }, [cart?.market_id, cart?.items.length]);
 
   // Fetch saved addresses
   useEffect(() => {
@@ -150,8 +162,17 @@ const CartDrawer = () => {
   const quantityFee = calculateQuantityFee();
   const transportFee = distanceCost + quantityFee;
 
-  // Commission calculation — pass unit prices for per-product calculation (embedded/seller modes)
-  const perItemData = cart?.items.map(i => ({ unitPrice: i.unit_price, quantity: i.quantity })) || [];
+  // Commission calculation — pass unit prices + sellerId for per-product calculation
+  const perItemData = cart?.items.map(i => ({
+    unitPrice: i.unit_price,
+    quantity: i.quantity,
+    productId: i.product_id,
+    variationId: i.variation_id,
+    productName: i.product_name,
+    unit: i.unit,
+    unitQuantity: i.unit_quantity,
+    sellerId: sellerMap[i.product_id] || null,
+  })) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemData);
   const commissionAmount = commissionResult.totalCommission;
   // Commission visibility depends on mode
@@ -249,6 +270,7 @@ const CartDrawer = () => {
         unit_price: item.unit_price,
         unit: item.unit,
         unit_quantity: item.unit_quantity,
+        seller_id: sellerMap[item.product_id] || null,
       }));
 
       // For manual mode without GPS, use manual distance or estimate 5km
@@ -294,6 +316,7 @@ const CartDrawer = () => {
         agent_percentage: commissionResult.agentPercentage,
         buyer_share: commissionResult.buyerShare,
         seller_share: commissionResult.sellerShare,
+        items: commissionResult.items as any,
       };
 
       const { error } = await supabase.from("orders").insert({
