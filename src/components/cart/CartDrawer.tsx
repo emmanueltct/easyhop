@@ -316,7 +316,7 @@ const CartDrawer = () => {
         agent_percentage: commissionResult.agentPercentage,
         buyer_share: commissionResult.buyerShare,
         seller_share: commissionResult.sellerShare,
-        items: commissionResult.items,
+        items: commissionResult.items as any,
       };
 
       const { error } = await supabase.from("orders").insert({
