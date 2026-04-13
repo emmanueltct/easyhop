@@ -270,6 +270,7 @@ const CartDrawer = () => {
         unit_price: item.unit_price,
         unit: item.unit,
         unit_quantity: item.unit_quantity,
+        seller_id: sellerMap[item.product_id] || null,
       }));
 
       // For manual mode without GPS, use manual distance or estimate 5km
@@ -315,6 +316,7 @@ const CartDrawer = () => {
         agent_percentage: commissionResult.agentPercentage,
         buyer_share: commissionResult.buyerShare,
         seller_share: commissionResult.sellerShare,
+        items: commissionResult.items,
       };
 
       const { error } = await supabase.from("orders").insert({
