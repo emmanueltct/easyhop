@@ -87,8 +87,19 @@ const CartDrawer = () => {
         setMarketLat(Number(data?.lat) || 0);
         setMarketLng(Number(data?.lng) || 0);
       });
+      // Resolve seller IDs for each product in cart
+      const productIds = [...new Set(cart.items.map(i => i.product_id).filter(Boolean))];
+      if (productIds.length > 0) {
+        supabase.from("product_market_listings").select("product_id, seller_id")
+          .in("product_id", productIds).eq("market_id", cart.market_id)
+          .then(({ data: listings }) => {
+            const map: Record<string, string> = {};
+            (listings || []).forEach((l: any) => { map[l.product_id] = l.seller_id; });
+            setSellerMap(map);
+          });
+      }
     }
-  }, [cart?.market_id]);
+  }, [cart?.market_id, cart?.items.length]);
 
   // Fetch saved addresses
   useEffect(() => {
