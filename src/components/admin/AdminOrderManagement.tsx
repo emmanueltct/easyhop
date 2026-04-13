@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail } from "lucide-react";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
+import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -279,7 +280,7 @@ export default function AdminOrderManagement() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{o.agent_name || "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)} title="View">
@@ -381,10 +382,14 @@ export default function AdminOrderManagement() {
                           <div key={i} className={`flex items-center justify-between rounded-lg border p-2 ${item.isRefunded ? "bg-destructive/5" : ""}`}>
                             <div>
                               <p className="font-medium text-foreground text-sm">{item.product_name}</p>
-                              <p className="text-xs text-muted-foreground">{item.quantity || 1} × {item.sellerPrice?.toLocaleString()} RWF</p>
+                              <p className="text-xs text-muted-foreground">
+                                {item.quantity || 1} × Seller: {item.sellerPrice?.toLocaleString()} RWF
+                                {item.buyerPrice !== item.sellerPrice && <> | Buyer: {item.buyerPrice?.toLocaleString()} RWF</>}
+                              </p>
                             </div>
                             <div className="text-right">
                               <span className="font-semibold text-foreground text-sm">{((item.quantity || 1) * item.sellerPrice).toLocaleString()} RWF</span>
+                              {item.buyerPrice !== item.sellerPrice && <p className="text-xs text-primary">Buyer: {((item.quantity || 1) * item.buyerPrice).toLocaleString()} RWF</p>}
                               {item.isRefunded && <p className="text-xs text-destructive">Refunded: -{item.refundAmt.toLocaleString()}</p>}
                             </div>
                           </div>
