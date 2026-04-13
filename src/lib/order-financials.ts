@@ -1,0 +1,117 @@
+export interface NormalizedOrderItem {
+  productId?: string;
+  productName?: string;
+  variationId?: string;
+  quantity: number;
+  unit?: string;
+  unitQuantity?: number;
+  sellerId?: string | null;
+  sellerPrice: number;
+  sellerLineTotal: number;
+  buyerPrice: number;
+  buyerLineTotal: number;
+  commission: number;
+  commissionTotal: number;
+  buyerCommission: number;
+  buyerCommissionTotal: number;
+  sellerCommission: number;
+  sellerCommissionTotal: number;
+  isRefunded: boolean;
+  refundAmt: number;
+}
+
+function getRefundKey(item: any) {
+  return item?.variation_id || item?.product_id || item?.product_name || "";
+}
+
+export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
+  const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
+  const snapshotItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+
+  return cartItems.map((cartItem: any, index: number) => {
+    const snapshotItem = snapshotItems[index] || {};
+    const quantity = Number(cartItem.quantity ?? snapshotItem.quantity ?? 1);
+    const sellerPrice = Number(snapshotItem.seller_price ?? cartItem.unit_price ?? 0);
+    const sellerLineTotal = Number(snapshotItem.seller_line_total ?? sellerPrice * quantity);
+    const buyerPrice = Number(snapshotItem.buyer_price ?? cartItem.unit_price ?? sellerPrice);
+    const buyerLineTotal = Number(snapshotItem.buyer_line_total ?? buyerPrice * quantity);
+    const commissionTotal = Number(snapshotItem.commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
+    const buyerCommissionTotal = Number(snapshotItem.buyer_commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
+    const sellerCommissionTotal = Number(snapshotItem.seller_commission_total ?? 0);
+
+    return {
+      productId: cartItem.product_id,
+      productName: cartItem.product_name,
+      variationId: cartItem.variation_id,
+      quantity,
+      unit: cartItem.unit ?? snapshotItem.unit,
+      unitQuantity: Number(cartItem.unit_quantity ?? snapshotItem.unit_quantity ?? 1),
+      sellerId: cartItem.seller_id || snapshotItem.seller_id || null,
+      sellerPrice,
+      sellerLineTotal,
+      buyerPrice,
+      buyerLineTotal,
+      commission: Number(snapshotItem.commission ?? (quantity > 0 ? Math.round(commissionTotal / quantity) : commissionTotal)),
+      commissionTotal,
+      buyerCommission: Number(snapshotItem.buyer_commission ?? (quantity > 0 ? Math.round(buyerCommissionTotal / quantity) : buyerCommissionTotal)),
+      buyerCommissionTotal,
+      sellerCommission: Number(snapshotItem.seller_commission ?? (quantity > 0 ? Math.round(sellerCommissionTotal / quantity) : sellerCommissionTotal)),
+      sellerCommissionTotal,
+      isRefunded: false,
+      refundAmt: 0,
+    };
+  });
+}
+
+export function withRefundStatus(order: any, refundSources: any[] = []) {
+  const refundMap = new Map<string, number>();
+
+  refundSources.forEach((refundItem) => {
+    const key = getRefundKey(refundItem) || refundItem?.product_name;
+    if (!key) return;
+    refundMap.set(key, (refundMap.get(key) || 0) + Number(refundItem.refund_amount || 0));
+  });
+
+  return getOrderSnapshotItems(order).map((item) => {
+    const key = item.variationId || item.productId || item.productName || "";
+    const refundAmt = refundMap.get(key) ?? refundMap.get(item.productName || "") ?? 0;
+
+    return {
+      ...item,
+      isRefunded: refundAmt > 0,
+      refundAmt,
+    };
+  });
+}
+
+export function getAdjustedOrderFinancials(order: any, refundSources: any[] = []) {
+  const items = withRefundStatus(order, refundSources);
+  const activeItems = items.filter((item) => !item.isRefunded);
+  const orderAmount = items.reduce((sum, item) => sum + item.sellerLineTotal, 0);
+  const totalCommission = activeItems.reduce((sum, item) => sum + item.commissionTotal, 0);
+  const buyerCommission = activeItems.reduce((sum, item) => sum + item.buyerCommissionTotal, 0);
+  const sellerCommission = activeItems.reduce((sum, item) => sum + item.sellerCommissionTotal, 0);
+  const agentPercentage = Number(order?.commission_snapshot?.agent_percentage ?? 0);
+  const agentCommission = totalCommission > 0 ? Math.round(totalCommission * agentPercentage / 100) : 0;
+  const platformFee = totalCommission - agentCommission;
+  const sellerGross = activeItems.reduce((sum, item) => sum + item.sellerLineTotal, 0);
+  const sellerNet = sellerGross - sellerCommission;
+  const buyerItemsTotal = activeItems.reduce((sum, item) => sum + item.buyerLineTotal, 0);
+  const refundTotal = items.reduce((sum, item) => sum + item.refundAmt, 0);
+
+  return {
+    items,
+    activeItems,
+    orderAmount,
+    totalCommission,
+    buyerCommission,
+    sellerCommission,
+    agentCommission,
+    platformFee,
+    sellerGross,
+    sellerNet,
+    buyerItemsTotal,
+    refundTotal,
+    buyerPayableTotal: buyerItemsTotal + Number(order?.transport_fee || 0),
+  };
+}

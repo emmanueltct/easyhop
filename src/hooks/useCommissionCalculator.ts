@@ -21,6 +21,32 @@ export interface PlatformFeesData {
 export interface PerItemData {
   unitPrice: number;
   quantity: number;
+  productId?: string;
+  variationId?: string;
+  productName?: string;
+  unit?: string;
+  unitQuantity?: number;
+  sellerId?: string | null;
+}
+
+export interface CommissionItemBreakdown {
+  product_id?: string;
+  variation_id?: string;
+  product_name?: string;
+  unit?: string;
+  unit_quantity?: number;
+  seller_id?: string | null;
+  quantity: number;
+  seller_price: number;
+  seller_line_total: number;
+  buyer_price: number;
+  buyer_line_total: number;
+  commission: number;
+  commission_total: number;
+  buyer_commission: number;
+  buyer_commission_total: number;
+  seller_commission: number;
+  seller_commission_total: number;
 }
 
 export interface CommissionResult {
@@ -35,26 +61,18 @@ export interface CommissionResult {
   agentPercentage: number;
   buyerShare: number;
   sellerShare: number;
+  items: CommissionItemBreakdown[];
 }
 
-/**
- * Resolves which commission rule to use:
- * 1. Market-specific rule (if exists)
- * 2. Global rule (market_id IS NULL)
- * 3. Fallback to platform_fees defaults
- */
 function resolveRule(rules: CommissionRule[], marketId?: string): CommissionRule | null {
   if (marketId) {
-    const marketRule = rules.find(r => r.market_id === marketId);
+    const marketRule = rules.find((rule) => rule.market_id === marketId);
     if (marketRule) return marketRule;
   }
-  const globalRule = rules.find(r => !r.market_id);
-  return globalRule || null;
+
+  return rules.find((rule) => !rule.market_id) || null;
 }
 
-/**
- * Calculate commission amount from base value using rule_type and ranges
- */
 function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fallbackPercent: number): number {
   if (ruleType === "global_percentage") {
     const pct = Array.isArray(ranges) && ranges.length > 0 ? Number(ranges[0]?.percentage || fallbackPercent) : fallbackPercent;
@@ -62,33 +80,68 @@ function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fal
   }
 
   if (ruleType === "fixed_range" && Array.isArray(ranges) && ranges.length > 0) {
-    const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
+    const match = ranges.find((range: any) => baseValue >= Number(range.min) && baseValue <= Number(range.max));
     if (match) return Number(match.fixed_amount || 0);
+
     const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
     const last = sorted[sorted.length - 1];
-    if (baseValue > Number(last.max)) return Number(last.fixed_amount || 0);
+    if (last && baseValue > Number(last.max)) return Number(last.fixed_amount || 0);
+
     return 0;
   }
 
   if (ruleType === "percentage_range" && Array.isArray(ranges) && ranges.length > 0) {
-    const match = ranges.find((r: any) => baseValue >= Number(r.min) && baseValue <= Number(r.max));
+    const match = ranges.find((range: any) => baseValue >= Number(range.min) && baseValue <= Number(range.max));
     if (match) return Math.round(baseValue * Number(match.percentage || 0) / 100);
+
     const sorted = [...ranges].sort((a: any, b: any) => Number(a.min) - Number(b.min));
     const last = sorted[sorted.length - 1];
-    if (baseValue > Number(last.max)) return Math.round(baseValue * Number(last.percentage || 0) / 100);
+    if (last && baseValue > Number(last.max)) return Math.round(baseValue * Number(last.percentage || 0) / 100);
+
     return 0;
   }
 
-  // Fallback
   return Math.round(baseValue * fallbackPercent / 100);
 }
 
-/**
- * Full commission calculation engine
- * 
- * For "embedded" and "seller" modes, commission is calculated per product unit price.
- * For "buyer" and "shared" modes, commission is calculated on the order total.
- */
+function allocateIntegers(total: number, weights: number[]) {
+  if (total <= 0 || weights.length === 0) return weights.map(() => 0);
+
+  const positiveWeights = weights.map((weight) => Math.max(weight, 0));
+  const weightTotal = positiveWeights.reduce((sum, weight) => sum + weight, 0);
+
+  if (weightTotal === 0) {
+    const base = Math.floor(total / weights.length);
+    const remainder = total - base * weights.length;
+    return weights.map((_, index) => base + (index < remainder ? 1 : 0));
+  }
+
+  const raw = positiveWeights.map((weight) => (total * weight) / weightTotal);
+  const allocated = raw.map((value) => Math.floor(value));
+  let remainder = total - allocated.reduce((sum, value) => sum + value, 0);
+
+  raw
+    .map((value, index) => ({ index, remainder: value - allocated[index] }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .forEach(({ index }) => {
+      if (remainder <= 0) return;
+      allocated[index] += 1;
+      remainder -= 1;
+    });
+
+  return allocated;
+}
+
+export function getCalculationMethodLabel(method: string, commissionMode?: string) {
+  const productBased = commissionMode === "embedded" || commissionMode === "seller";
+
+  if (method === "global_percentage") return "Global Percentage";
+  if (method === "fixed_range") return productBased ? "Fixed Amount by Product Price Range" : "Fixed Amount by Order Range";
+  if (method === "percentage_range") return productBased ? "Percentage by Product Price Range" : "Percentage by Order Range";
+
+  return method || "—";
+}
+
 export function computeCommission(
   fees: PlatformFeesData,
   rules: CommissionRule[],
@@ -100,47 +153,88 @@ export function computeCommission(
   const mode = rule?.commission_mode || fees.commission_mode || "buyer";
   const method = rule?.rule_type || "global_percentage";
   const ranges = rule?.ranges || [];
-  const agentPct = fees.agent_commission_percent;
-  const fallbackPct = fees.client_fee_percent + fees.seller_fee_percent;
-  const buyerSharePct = fees.commission_buyer_share;
-  const sellerSharePct = fees.commission_seller_share;
+  const agentPct = Number(fees.agent_commission_percent || 0);
+  const fallbackPct = Number(fees.client_fee_percent || 0) + Number(fees.seller_fee_percent || 0);
+  const buyerSharePct = Number(fees.commission_buyer_share || 0);
+  const sellerSharePct = Number(fees.commission_seller_share || 0);
+  const itemsInput = (perItemData || []).filter((item) => Number(item.quantity || 0) > 0);
 
-  let baseValue = orderAmount;
+  const sellerSubtotal = itemsInput.length > 0
+    ? itemsInput.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0)
+    : orderAmount;
+
+  let baseValue = sellerSubtotal;
   let totalCommission = 0;
+  let itemCommissionTotals: number[] = [];
 
-  // Embedded & Seller modes: calculate per product unit price, then multiply by quantity
-  if ((mode === "embedded" || mode === "seller") && perItemData && perItemData.length > 0) {
-    totalCommission = perItemData.reduce((sum, item) => {
-      const commissionPerUnit = calculateFromRule(method, ranges, item.unitPrice, fallbackPct);
-      return sum + commissionPerUnit * item.quantity;
-    }, 0);
-    baseValue = orderAmount;
+  if (itemsInput.length > 0) {
+    if (mode === "embedded" || mode === "seller") {
+      itemCommissionTotals = itemsInput.map((item) => {
+        const commissionPerUnit = calculateFromRule(method, ranges, Number(item.unitPrice || 0), fallbackPct);
+        return commissionPerUnit * Number(item.quantity || 0);
+      });
+      totalCommission = itemCommissionTotals.reduce((sum, value) => sum + value, 0);
+    } else {
+      totalCommission = calculateFromRule(method, ranges, sellerSubtotal, fallbackPct);
+      itemCommissionTotals = allocateIntegers(
+        totalCommission,
+        itemsInput.map((item) => Number(item.unitPrice || 0) * Number(item.quantity || 0))
+      );
+    }
   } else {
     baseValue = orderAmount;
     totalCommission = calculateFromRule(method, ranges, baseValue, fallbackPct);
   }
 
+  let buyerCommissionTotals = itemCommissionTotals.map(() => 0);
+  let sellerCommissionTotals = itemCommissionTotals.map(() => 0);
+
+  if (mode === "buyer" || mode === "embedded") {
+    buyerCommissionTotals = [...itemCommissionTotals];
+  } else if (mode === "seller") {
+    sellerCommissionTotals = [...itemCommissionTotals];
+  } else if (mode === "shared") {
+    const totalBuyerCommission = Math.round(totalCommission * buyerSharePct / 100);
+    buyerCommissionTotals = allocateIntegers(totalBuyerCommission, itemCommissionTotals);
+    sellerCommissionTotals = itemCommissionTotals.map((lineCommission, index) => lineCommission - buyerCommissionTotals[index]);
+  }
+
+  const items: CommissionItemBreakdown[] = itemsInput.map((item, index) => {
+    const quantity = Number(item.quantity || 0);
+    const sellerPrice = Number(item.unitPrice || 0);
+    const sellerLineTotal = sellerPrice * quantity;
+    const commissionTotal = itemCommissionTotals[index] || 0;
+    const buyerCommissionTotal = buyerCommissionTotals[index] || 0;
+    const sellerCommissionTotal = sellerCommissionTotals[index] || 0;
+    const buyerLineTotal = sellerLineTotal + buyerCommissionTotal;
+
+    return {
+      product_id: item.productId,
+      variation_id: item.variationId,
+      product_name: item.productName,
+      unit: item.unit,
+      unit_quantity: item.unitQuantity,
+      seller_id: item.sellerId,
+      quantity,
+      seller_price: sellerPrice,
+      seller_line_total: sellerLineTotal,
+      buyer_price: quantity > 0 ? Math.round(buyerLineTotal / quantity) : buyerLineTotal,
+      buyer_line_total: buyerLineTotal,
+      commission: quantity > 0 ? Math.round(commissionTotal / quantity) : commissionTotal,
+      commission_total: commissionTotal,
+      buyer_commission: quantity > 0 ? Math.round(buyerCommissionTotal / quantity) : buyerCommissionTotal,
+      buyer_commission_total: buyerCommissionTotal,
+      seller_commission: quantity > 0 ? Math.round(sellerCommissionTotal / quantity) : sellerCommissionTotal,
+      seller_commission_total: sellerCommissionTotal,
+    };
+  });
+
   const agentCommission = totalCommission > 0 ? Math.round(totalCommission * agentPct / 100) : 0;
   const platformFee = totalCommission - agentCommission;
-
-  let buyerPays = orderAmount;
-  let sellerReceives = orderAmount;
-
-  if (mode === "buyer") {
-    buyerPays = orderAmount + totalCommission;
-    sellerReceives = orderAmount;
-  } else if (mode === "seller") {
-    buyerPays = orderAmount;
-    sellerReceives = orderAmount - totalCommission;
-  } else if (mode === "shared") {
-    const buyerPortion = Math.round(totalCommission * buyerSharePct / 100);
-    const sellerPortion = totalCommission - buyerPortion;
-    buyerPays = orderAmount + buyerPortion;
-    sellerReceives = orderAmount - sellerPortion;
-  } else if (mode === "embedded") {
-    buyerPays = orderAmount + totalCommission;
-    sellerReceives = orderAmount; // seller keeps original
-  }
+  const totalBuyerCommission = buyerCommissionTotals.reduce((sum, value) => sum + value, 0);
+  const totalSellerCommission = sellerCommissionTotals.reduce((sum, value) => sum + value, 0);
+  const buyerPays = sellerSubtotal + totalBuyerCommission;
+  const sellerReceives = sellerSubtotal - totalSellerCommission;
 
   return {
     commissionMode: mode,
@@ -154,6 +248,7 @@ export function computeCommission(
     agentPercentage: agentPct,
     buyerShare: mode === "shared" ? buyerSharePct : (mode === "buyer" || mode === "embedded" ? 100 : 0),
     sellerShare: mode === "shared" ? sellerSharePct : (mode === "seller" ? 100 : 0),
+    items,
   };
 }
 
@@ -168,6 +263,7 @@ export function useCommissionCalculator() {
         supabase.from("platform_fees").select("*").limit(1).single(),
         supabase.from("commission_rules").select("*"),
       ]);
+
       if (feesData) {
         setFees({
           commission_mode: feesData.commission_mode || "buyer",
@@ -178,14 +274,36 @@ export function useCommissionCalculator() {
           commission_seller_share: Number(feesData.commission_seller_share),
         });
       }
+
       setRules((rulesData as CommissionRule[]) || []);
       setLoading(false);
     };
+
     fetch();
   }, []);
 
   const calculateCommission = (orderAmount: number, marketId?: string, perItemData?: PerItemData[]): CommissionResult => {
     if (!fees) {
+      const fallbackItems = (perItemData || []).map((item) => ({
+        product_id: item.productId,
+        variation_id: item.variationId,
+        product_name: item.productName,
+        unit: item.unit,
+        unit_quantity: item.unitQuantity,
+        seller_id: item.sellerId,
+        quantity: Number(item.quantity || 0),
+        seller_price: Number(item.unitPrice || 0),
+        seller_line_total: Number(item.unitPrice || 0) * Number(item.quantity || 0),
+        buyer_price: Number(item.unitPrice || 0),
+        buyer_line_total: Number(item.unitPrice || 0) * Number(item.quantity || 0),
+        commission: 0,
+        commission_total: 0,
+        buyer_commission: 0,
+        buyer_commission_total: 0,
+        seller_commission: 0,
+        seller_commission_total: 0,
+      }));
+
       return {
         commissionMode: "none",
         calculationMethod: "none",
@@ -198,14 +316,21 @@ export function useCommissionCalculator() {
         agentPercentage: 0,
         buyerShare: 0,
         sellerShare: 0,
+        items: fallbackItems,
       };
     }
+
     return computeCommission(fees, rules, orderAmount, marketId, perItemData);
   };
 
-  const applyCommission = (orderAmount: number, marketId?: string): number => {
-    const result = calculateCommission(orderAmount, marketId);
-    return result.buyerPays;
+  const applyCommission = (amount: number, marketId?: string) => {
+    if (!fees) return amount;
+
+    const rule = resolveRule(rules, marketId);
+    const mode = rule?.commission_mode || fees.commission_mode || "buyer";
+    if (mode !== "embedded") return amount;
+
+    return calculateCommission(amount, marketId, [{ unitPrice: amount, quantity: 1 }]).buyerPays;
   };
 
   return { calculateCommission, applyCommission, loading, platformFees: fees, rules };
