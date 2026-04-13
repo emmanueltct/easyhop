@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { formatDateTime } from "@/lib/formatters";
 import { ShoppingCart, Trash2, Eye, X, ChevronLeft, ChevronRight, Search, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -169,7 +170,7 @@ export default function AdminCartManagement() {
                   <td className="px-4 py-3 text-muted-foreground">{c.market_id}</td>
                   <td className="px-4 py-3 text-foreground">{c.items.length}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{c.total.toLocaleString()} RWF</td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(c.updated_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(c.updated_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDetailCart(c)} title="View Details">
