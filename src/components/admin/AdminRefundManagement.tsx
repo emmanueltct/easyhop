@@ -19,6 +19,13 @@ const statusColors: Record<string, string> = {
   rejected: "bg-destructive/10 text-destructive",
 };
 
+const rowBgColors: Record<string, string> = {
+  pending: "bg-amber-50/60",
+  processing: "bg-blue-50/60",
+  refunded: "bg-emerald-50/60",
+  rejected: "bg-red-50/60",
+};
+
 export default function AdminRefundManagement() {
   const { user } = useAuth();
   const [refunds, setRefunds] = useState<any[]>([]);
@@ -185,7 +192,7 @@ export default function AdminRefundManagement() {
           <tbody>
             <AnimatePresence>
               {paginated.map(r => (
-                <motion.tr key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b hover:bg-muted/30 transition-colors">
+                <motion.tr key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`border-b transition-colors ${rowBgColors[r.status] || ""}`}>
                   <td className="px-4 py-3 font-mono text-xs">#{r.order_id?.slice(0, 8)}</td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-foreground">{r.buyer_name}</p>
@@ -256,7 +263,7 @@ export default function AdminRefundManagement() {
                 <div><span className="text-muted-foreground">Buyer:</span> <span className="ml-1 font-medium">{detailRefund.buyer_name}</span></div>
                 <div><span className="text-muted-foreground">Total:</span> <span className="ml-1 font-bold">{detailRefund.total_refund_amount?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailRefund.status]}`}>{detailRefund.status}</span></div>
-                <div><span className="text-muted-foreground">Date:</span> <span className="ml-1">{new Date(detailRefund.created_at).toLocaleString()}</span></div>
+                <div><span className="text-muted-foreground">Date:</span> <span className="ml-1">{formatDateTime(detailRefund.created_at)}</span></div>
               </div>
 
               {/* Items */}
@@ -278,7 +285,7 @@ export default function AdminRefundManagement() {
                         <div key={sellerName} className="space-y-1">
                           <p className="text-xs font-semibold text-foreground border-b pb-1">🏪 {sellerName}</p>
                           {items.map((item: any) => (
-                            <div key={item.id} className="rounded-lg border p-3">
+                            <div key={item.id} className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
                               <div className="flex justify-between">
                                 <span className="font-medium text-foreground">{item.product_name}</span>
                                 <span className="font-bold text-destructive">{item.refund_amount?.toLocaleString()} RWF</span>
@@ -303,7 +310,7 @@ export default function AdminRefundManagement() {
                   <div className="space-y-1">
                     {detailLogs.map(log => (
                       <div key={log.id} className="flex items-start gap-2 text-xs">
-                        <span className="text-muted-foreground whitespace-nowrap">{new Date(log.created_at).toLocaleString()}</span>
+                        <span className="text-muted-foreground whitespace-nowrap">{formatDateTime(log.created_at)}</span>
                         <span className="font-medium capitalize">{log.action.replace(/_/g, " ")}</span>
                         {log.old_status && <span className="text-muted-foreground">{log.old_status} → {log.new_status}</span>}
                         {log.note && <span className="text-muted-foreground">— {log.note}</span>}

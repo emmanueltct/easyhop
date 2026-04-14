@@ -7,7 +7,7 @@ import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote } from "lucide-react";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
@@ -25,14 +25,19 @@ const ProductDetail = () => {
   const { applyCommission } = usePlatformFees();
   const { getDiscountedPrice } = useDiscounts();
   const [selectedMarket, setSelectedMarket] = useState("");
+  const [selectedListingId, setSelectedListingId] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [amountMode, setAmountMode] = useState(false);
   const [amountValue, setAmountValue] = useState("");
 
-  // Set default market when product loads
+  // Set default market and listing when product loads
   if (product && !selectedMarket && product.marketPrices.length > 0) {
-    setTimeout(() => setSelectedMarket(product.marketPrices[0].marketId), 0);
+    const first = product.marketPrices[0];
+    setTimeout(() => {
+      setSelectedMarket(first.marketId);
+      setSelectedListingId(first.listingId);
+    }, 0);
   }
 
   if (loading) {
@@ -55,22 +60,33 @@ const ProductDetail = () => {
     );
   }
 
-  const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
+  // Get all listings for the selected market (multiple sellers possible)
+  const marketListings = product.marketPrices.filter((mp) => mp.marketId === selectedMarket);
+  // The selected pricing (specific seller)
+  const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
   const rawVariation = pricing?.variations[selectedVariation];
-  // Create a version with commission-applied price for display
   const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket) : 0;
-  // Apply discount on top of commission price
   const discountInfo = pricing?.listingId && rawVariation
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
     : { finalPrice: commissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: commissionPrice };
   const variation = rawVariation ? { ...rawVariation, price: discountInfo.finalPrice } : null;
   const market = markets.find((m) => m.id === selectedMarket);
 
+  const handleSelectMarket = (marketId: string) => {
+    setSelectedMarket(marketId);
+    const listings = product.marketPrices.filter(mp => mp.marketId === marketId);
+    setSelectedListingId(listings[0]?.listingId || "");
+    setSelectedVariation(0);
+  };
+
+  const handleSelectSeller = (listingId: string) => {
+    setSelectedListingId(listingId);
+    setSelectedVariation(0);
+  };
+
   const handleAddByAmount = () => {
     const amount = parseFloat(amountValue);
     if (!amount || amount <= 0 || !variation || !pricing) { toast.error("Enter a valid amount"); return; }
-    // Calculate quantity based on amount
-    const pricePerUnit = variation.price / variation.quantity;
     const calcQty = Math.floor(amount / variation.price);
     if (calcQty <= 0) { toast.error("Amount too low for this price"); return; }
     addToCart({
@@ -84,6 +100,9 @@ const ProductDetail = () => {
       quantity: calcQty,
     });
   };
+
+  // Unique markets
+  const uniqueMarketIds = [...new Set(product.marketPrices.map(mp => mp.marketId))];
 
   return (
     <div className="min-h-screen bg-background">
@@ -121,28 +140,51 @@ const ProductDetail = () => {
             <div className="mt-6">
               <h3 className="mb-2 text-sm font-semibold text-foreground">Select Market</h3>
               <div className="flex flex-wrap gap-2">
-                {product.marketPrices.map((mp) => {
-                  const m = markets.find((mk) => mk.id === mp.marketId);
+                {uniqueMarketIds.map((marketId) => {
+                  const m = markets.find((mk) => mk.id === marketId);
                   return (
                     <button
-                      key={mp.marketId}
-                      onClick={() => { setSelectedMarket(mp.marketId); setSelectedVariation(0); }}
+                      key={marketId}
+                      onClick={() => handleSelectMarket(marketId)}
                       className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
-                        selectedMarket === mp.marketId
+                        selectedMarket === marketId
                           ? "border-primary bg-primary/10 text-primary"
                           : "border-border text-muted-foreground hover:border-primary/40"
                       }`}
                     >
                       <MapPin className="h-3.5 w-3.5" />
                       {m?.name || "Unknown Market"}
-                      {mp.status !== "active" && (
-                        <span className="ml-1 text-[10px] text-destructive">({mp.status})</span>
-                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
+
+            {/* Seller selector — show when multiple sellers in same market */}
+            {marketListings.length > 1 && (
+              <div className="mt-4">
+                <h3 className="mb-2 text-sm font-semibold text-foreground">Select Seller</h3>
+                <div className="flex flex-wrap gap-2">
+                  {marketListings.map((ml) => (
+                    <button
+                      key={ml.listingId}
+                      onClick={() => handleSelectSeller(ml.listingId)}
+                      className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                        selectedListingId === ml.listingId
+                          ? "border-accent bg-accent/10 text-accent-foreground"
+                          : "border-border text-muted-foreground hover:border-accent/40"
+                      }`}
+                    >
+                      <User className="h-3.5 w-3.5" />
+                      {ml.sellerName}
+                      {ml.status !== "active" && (
+                        <span className="ml-1 text-[10px] text-destructive">({ml.status})</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Variation selector */}
             {pricing && pricing.variations.length > 0 && (
@@ -302,7 +344,7 @@ const ProductDetail = () => {
                   {product.marketPrices.map((mp) => {
                     const m = markets.find((mk) => mk.id === mp.marketId);
                     return (
-                      <tr key={mp.marketId} className="border-b">
+                      <tr key={mp.listingId} className="border-b">
                         <td className="py-3 font-medium text-foreground">{m?.name || "Unknown"}</td>
                         <td className="py-3 text-muted-foreground">{mp.sellerName}</td>
                         <td className="py-3">
