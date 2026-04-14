@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin, XCircle, Check } from "lucide-react";
+import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin, XCircle, Check, Phone, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,12 @@ const agentNextStatus: Record<string, string> = {
   shopping: "packed",
 };
 
+interface SellerProfile {
+  full_name: string;
+  phone: string;
+  email: string;
+}
+
 const AgentDashboard = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
@@ -56,6 +62,8 @@ const AgentDashboard = () => {
   // Item picking
   const [pickingOrder, setPickingOrder] = useState<any>(null);
   const [itemStatuses, setItemStatuses] = useState<any[]>([]);
+  // Seller profiles for picking and detail
+  const [pickingSellers, setPickingSellers] = useState<Record<string, SellerProfile>>({});
 
   const fetchOrders = async () => {
     if (!user) return;
@@ -81,23 +89,66 @@ const AgentDashboard = () => {
 
   useEffect(() => { fetchOrders(); }, [user]);
 
-  const handleStartShopping = async (order: any) => {
-    // Move to shopping and create item statuses
-    const { error } = await supabase.from("orders").update({ status: "shopping" }).eq("id", order.id);
-    if (error) { toast.error("Failed to update"); return; }
+  /** Resolve seller profiles from cart_snapshot seller_ids + product_market_listings */
+  const resolveSellers = async (order: any): Promise<Record<string, SellerProfile>> => {
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    // Collect seller_ids from cart_snapshot
+    const snapshotSellerIds = cartItems.map((ci: any) => ci.seller_id).filter(Boolean);
+    // Also look up from product_market_listings
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    let listingSellerIds: string[] = [];
+    if (productIds.length > 0 && order.market_id) {
+      const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
+      listingSellerIds = (listings || []).map((l: any) => l.seller_id);
+    }
+    const allIds = [...new Set([...snapshotSellerIds, ...listingSellerIds])];
+    if (allIds.length === 0) return {};
+    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", allIds);
+    const map: Record<string, SellerProfile> = {};
+    (profiles || []).forEach((p: any) => { map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" }; });
+    // Also build product_id -> seller_id mapping
+    if (productIds.length > 0 && order.market_id) {
+      const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => {
+        // Store by product_id for easy lookup
+        if (map[l.seller_id]) {
+          map[`product:${l.product_id}`] = map[l.seller_id];
+          map[`product_seller:${l.product_id}`] = { full_name: l.seller_id, phone: "", email: "" };
+        }
+      });
+    }
+    return map;
+  };
 
-    // Create item status records
-    const items = order.cart_snapshot.map((item: any) => ({
-      order_id: order.id,
-      product_name: item.product_name,
-      variation_id: item.variation_id || "",
-      quantity: item.quantity || 1,
-      unit_price: item.unit_price || 0,
-      unit: item.unit || "",
-      status: "pending",
-    }));
-    if (items.length > 0) {
-      await supabase.from("order_item_statuses").insert(items);
+  const handleStartShopping = async (order: any) => {
+    // Check if items already exist (prevent duplicates)
+    const { data: existing } = await supabase.from("order_item_statuses").select("id").eq("order_id", order.id).limit(1);
+    if (existing && existing.length > 0) {
+      // Items already exist, just update status
+      const { error } = await supabase.from("orders").update({ status: "shopping" }).eq("id", order.id);
+      if (error) { toast.error("Failed to update"); return; }
+    } else {
+      const { error } = await supabase.from("orders").update({ status: "shopping" }).eq("id", order.id);
+      if (error) { toast.error("Failed to update"); return; }
+
+      // Resolve sellers for seller_id
+      const sellers = await resolveSellers(order);
+      const items = order.cart_snapshot.map((item: any) => {
+        const sellerId = item.seller_id || (sellers[`product_seller:${item.product_id}`]?.full_name) || null;
+        return {
+          order_id: order.id,
+          product_name: item.product_name,
+          variation_id: item.variation_id || "",
+          quantity: item.quantity || 1,
+          unit_price: item.unit_price || 0,
+          unit: item.unit || "",
+          status: "pending",
+          seller_id: sellerId,
+        };
+      });
+      if (items.length > 0) {
+        await supabase.from("order_item_statuses").insert(items);
+      }
     }
 
     await supabase.from("notifications").insert({
@@ -110,23 +161,45 @@ const AgentDashboard = () => {
 
   const handleOpenPicking = async (order: any) => {
     const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    const sellers = await resolveSellers(order);
+    setPickingSellers(sellers);
+
     if (!data || data.length === 0) {
-      // Create items if not exists (backward compat)
-      const items = order.cart_snapshot.map((item: any) => ({
-        order_id: order.id,
-        product_name: item.product_name,
-        variation_id: item.variation_id || "",
-        quantity: item.quantity || 1,
-        unit_price: item.unit_price || 0,
-        unit: item.unit || "",
-        status: "pending",
-      }));
+      // Create items if not exists (backward compat) — with seller_id
+      const items = order.cart_snapshot.map((item: any) => {
+        const sellerId = item.seller_id || (sellers[`product_seller:${item.product_id}`]?.full_name) || null;
+        return {
+          order_id: order.id,
+          product_name: item.product_name,
+          variation_id: item.variation_id || "",
+          quantity: item.quantity || 1,
+          unit_price: item.unit_price || 0,
+          unit: item.unit || "",
+          status: "pending",
+          seller_id: sellerId,
+        };
+      });
       if (items.length > 0) {
         const { data: created } = await supabase.from("order_item_statuses").insert(items).select();
         setItemStatuses(created || []);
       }
     } else {
-      setItemStatuses(data);
+      // Deduplicate: group by variation_id+product_name, keep only one per unique combo
+      const seen = new Map<string, any>();
+      const duplicateIds: string[] = [];
+      data.forEach(item => {
+        const key = `${item.variation_id}|${item.product_name}`;
+        if (!seen.has(key)) {
+          seen.set(key, item);
+        } else {
+          duplicateIds.push(item.id);
+        }
+      });
+      // Clean up duplicates from DB
+      if (duplicateIds.length > 0) {
+        await supabase.from("order_item_statuses").delete().in("id", duplicateIds);
+      }
+      setItemStatuses([...seen.values()]);
     }
     setPickingOrder(order);
   };
@@ -147,30 +220,28 @@ const AgentDashboard = () => {
   };
 
   // Seller resolution for order detail
-  const [detailSellers, setDetailSellers] = useState<Record<string, { full_name: string; phone: string; email: string }>>({});
+  const [detailSellers, setDetailSellers] = useState<Record<string, SellerProfile>>({});
+  const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
   const fetchSellersForOrder = async (order: any) => {
-    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
-    if (productIds.length === 0) { setDetailSellers({}); return; }
-    const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
-    const sellerIds = [...new Set((listings || []).map((l: any) => l.seller_id))] as string[];
-    if (sellerIds.length === 0) { setDetailSellers({}); return; }
-    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", sellerIds);
-    const map: Record<string, any> = {};
-    const listingMap: Record<string, string> = {};
-    (listings || []).forEach((l: any) => { listingMap[l.product_id] = l.seller_id; });
-    (profiles || []).forEach((p: any) => { map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" }; });
-    // Map by product_id for easy lookup
-    const result: Record<string, any> = {};
-    Object.entries(listingMap).forEach(([pid, sid]) => { result[pid] = map[sid]; });
-    setDetailSellers(result);
+    const sellers = await resolveSellers(order);
+    setDetailSellers(sellers);
+    // Also fetch item statuses for refund highlighting
+    const { data: ois } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    setDetailItemStatuses(ois || []);
   };
 
   const handleFinishPicking = async () => {
     if (!pickingOrder || !user) return;
-    const totalRefund = itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
+    // Use buyer price for refund calculation
+    const snapItems = pickingOrder?.commission_snapshot?.items || [];
+    const totalRefund = itemStatuses
+      .filter(i => i.status === "not_available")
+      .reduce((s, i) => {
+        const snapItem = snapItems.find((si: any) => si.product_name === i.product_name || si.variation_id === i.variation_id);
+        const buyerPrice = snapItem?.buyer_price || i.unit_price || 0;
+        return s + buyerPrice * (i.quantity || 1);
+      }, 0);
 
-    // Update order with refund amount and move to packed
     await supabase.from("orders").update({
       status: "packed",
       refund_amount: totalRefund,
@@ -178,15 +249,12 @@ const AgentDashboard = () => {
 
     const unavailableItems = itemStatuses.filter(i => i.status === "not_available");
 
-    // Auto-create refund records for unavailable items
     if (unavailableItems.length > 0 && totalRefund > 0) {
-      // Check for existing refund for this order
       const { data: existingRefunds } = await supabase.from("refunds").select("id").eq("order_id", pickingOrder.id).limit(1);
       let refundId: string;
 
       if (existingRefunds && existingRefunds.length > 0) {
         refundId = existingRefunds[0].id;
-        // Update total
         await supabase.from("refunds").update({ total_refund_amount: totalRefund }).eq("id", refundId);
       } else {
         const { data: newRefund } = await supabase.from("refunds").insert({
@@ -200,20 +268,22 @@ const AgentDashboard = () => {
       }
 
       if (refundId) {
-        // Create refund items
-        const refundItemsData = unavailableItems.map((item: any) => ({
-          refund_id: refundId,
-          order_item_status_id: item.id,
-          product_name: item.product_name,
-          seller_id: item.seller_id || null,
-          quantity: item.quantity || 1,
-          unit_price: item.unit_price || 0,
-          refund_amount: (item.unit_price || 0) * (item.quantity || 1),
-          reason: "Item not available during shopping",
-        }));
+        const refundItemsData = unavailableItems.map((item: any) => {
+          const snapItem = snapItems.find((si: any) => si.product_name === item.product_name || si.variation_id === item.variation_id);
+          const buyerPrice = snapItem?.buyer_price || item.unit_price || 0;
+          return {
+            refund_id: refundId,
+            order_item_status_id: item.id,
+            product_name: item.product_name,
+            seller_id: item.seller_id || null,
+            quantity: item.quantity || 1,
+            unit_price: item.unit_price || 0,
+            refund_amount: buyerPrice * (item.quantity || 1),
+            reason: "Item not available during shopping",
+          };
+        });
         await supabase.from("refund_items").insert(refundItemsData);
 
-        // Create refund log
         await supabase.from("refund_logs").insert({
           refund_id: refundId,
           action: "created",
@@ -250,7 +320,6 @@ const AgentDashboard = () => {
         toast.error("Please fill all driver details"); return;
       }
 
-      // Use edge function to register driver with auth account
       const { data, error: fnError } = await supabase.functions.invoke("register-driver", {
         body: {
           name: driverForm.name.trim(),
@@ -266,8 +335,6 @@ const AgentDashboard = () => {
       }
 
       driverId = data.driver_id;
-
-      // Show credentials to agent
       toast.success(`Driver registered! Login: phone ${data.login_phone}, password: ${data.login_password}`, { duration: 10000 });
     } else {
       toast.error("Please select or register a driver"); return;
@@ -302,6 +369,57 @@ const AgentDashboard = () => {
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
     { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
+
+  /** Helper: get seller info for a cart item */
+  const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>) => {
+    if (item.seller_id && sellers[item.seller_id]) return sellers[item.seller_id];
+    if (sellers[`product:${item.product_id}`]) return sellers[`product:${item.product_id}`];
+    return null;
+  };
+
+  /** Helper: get seller_id for a cart item */
+  const getSellerIdForItem = (item: any, sellers: Record<string, SellerProfile>) => {
+    if (item.seller_id) return item.seller_id;
+    const ps = sellers[`product_seller:${item.product_id}`];
+    return ps?.full_name || "unknown";
+  };
+
+  /** Group cart items by seller for display */
+  const groupBySeller = (cartItems: any[], sellers: Record<string, SellerProfile>) => {
+    const groups: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
+    cartItems.forEach(item => {
+      const seller = getSellerForItem(item, sellers);
+      const sellerId = getSellerIdForItem(item, sellers);
+      const key = sellerId;
+      if (!groups[key]) groups[key] = { seller, sellerId, items: [] };
+      groups[key].items.push(item);
+    });
+    return Object.values(groups);
+  };
+
+  /** Group item statuses by seller for picking dialog */
+  const groupItemStatusesBySeller = (items: any[], sellers: Record<string, SellerProfile>, order: any) => {
+    const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
+    const groups: Record<string, { seller: SellerProfile | null; items: any[] }> = {};
+    items.forEach(item => {
+      // Try to find seller from item.seller_id or from cart_snapshot
+      let seller: SellerProfile | null = null;
+      let sellerId = item.seller_id || "unknown";
+      if (item.seller_id && sellers[item.seller_id]) {
+        seller = sellers[item.seller_id];
+      } else {
+        // Match to cart item by variation_id/product_name
+        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id || ci.product_name === item.product_name);
+        if (cartItem) {
+          seller = getSellerForItem(cartItem, sellers);
+          sellerId = getSellerIdForItem(cartItem, sellers);
+        }
+      }
+      if (!groups[sellerId]) groups[sellerId] = { seller, items: [] };
+      groups[sellerId].items.push(item);
+    });
+    return Object.values(groups);
+  };
 
   if (loading) {
     return (
@@ -477,7 +595,7 @@ const AgentDashboard = () => {
       </main>
       <Footer />
 
-      {/* Detail Dialog */}
+      {/* Detail Dialog — products grouped by seller, refunded items highlighted */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -503,27 +621,48 @@ const AgentDashboard = () => {
                 </div>
               )}
               <h4 className="font-semibold text-foreground">Shopping List</h4>
-              <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                {detailOrder.cart_snapshot.map((item: any, i: number) => {
-                  const seller = detailSellers[item.product_id];
-                  return (
-                    <div key={i} className="rounded-lg border p-3">
-                      <div className="flex justify-between">
-                        <div>
-                          <p className="font-medium text-foreground">{item.product_name}</p>
-                          <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
+              <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                {(() => {
+                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers);
+                  return groups.map((group, gi) => {
+                    // Check refund status for items
+                    const getItemRefundStatus = (item: any) => {
+                      return detailItemStatuses.find(
+                        (ois: any) => (ois.variation_id === item.variation_id || ois.product_name === item.product_name) && ois.status === "not_available"
+                      );
+                    };
+                    return (
+                      <div key={gi} className="space-y-2">
+                        <div className="flex items-center gap-2 border-b pb-1">
+                          <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
+                          {group.seller?.phone && (
+                            <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
+                          )}
+                          {group.seller?.email && (
+                            <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Mail className="h-2.5 w-2.5" />{group.seller.email}</span>
+                          )}
                         </div>
-                        <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                        {group.items.map((item: any, i: number) => {
+                          const refunded = getItemRefundStatus(item);
+                          return (
+                            <div key={i} className={`rounded-lg border p-3 ${refunded ? "border-destructive/40 bg-destructive/5" : ""}`}>
+                              <div className="flex justify-between">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-foreground">{item.product_name}</p>
+                                  {refunded && <Badge variant="destructive" className="text-[10px] h-5">Refunded</Badge>}
+                                </div>
+                                <span className={`font-semibold ${refunded ? "text-destructive line-through" : "text-foreground"}`}>
+                                  {((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF
+                                </span>
+                              </div>
+                              <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
+                            </div>
+                          );
+                        })}
                       </div>
-                      {seller && (
-                        <div className="mt-1 text-xs text-muted-foreground border-t pt-1">
-                          <span className="font-medium text-foreground">Seller:</span> {seller.full_name}
-                          {seller.phone && <span className="ml-2">📞 {seller.phone}</span>}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
             </div>
           )}
@@ -533,56 +672,72 @@ const AgentDashboard = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Item Picking Dialog */}
+      {/* Item Picking Dialog — grouped by seller, no duplicates */}
       <Dialog open={!!pickingOrder} onOpenChange={() => setPickingOrder(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Pick Items — Order #{pickingOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Mark each item as Picked or Not Available</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 max-h-[400px] overflow-y-auto">
-            {itemStatuses.map(item => (
-              <div key={item.id} className={`rounded-xl border p-4 ${
-                item.status === "picked" ? "border-primary/30 bg-primary/5" :
-                item.status === "not_available" ? "border-destructive/30 bg-destructive/5" :
-                "bg-card"
-              }`}>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-medium text-foreground">{item.product_name}</p>
-                    <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF ({item.unit})</p>
+          <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            {(() => {
+              const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder);
+              return groups.map((group, gi) => (
+                <div key={gi} className="space-y-2">
+                  <div className="flex items-center gap-2 border-b pb-1">
+                    <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
+                    {group.seller?.phone && (
+                      <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
+                    )}
+                    {group.seller?.email && (
+                      <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Mail className="h-2.5 w-2.5" />{group.seller.email}</span>
+                    )}
                   </div>
-                  <Badge variant={item.status === "picked" ? "default" : item.status === "not_available" ? "destructive" : "secondary"} className="capitalize text-xs">
-                    {item.status === "not_available" ? "N/A" : item.status}
-                  </Badge>
+                  {group.items.map(item => (
+                    <div key={item.id} className={`rounded-xl border p-4 ${
+                      item.status === "picked" ? "border-primary/30 bg-primary/5" :
+                      item.status === "not_available" ? "border-destructive/30 bg-destructive/5" :
+                      "bg-card"
+                    }`}>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-medium text-foreground">{item.product_name}</p>
+                          <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF ({item.unit})</p>
+                        </div>
+                        <Badge variant={item.status === "picked" ? "default" : item.status === "not_available" ? "destructive" : "secondary"} className="capitalize text-xs">
+                          {item.status === "not_available" ? "N/A" : item.status}
+                        </Badge>
+                      </div>
+                      {item.status === "pending" && (
+                        <div className="flex gap-2 mt-3">
+                          <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "picked")}>
+                            <Check className="h-3 w-3 mr-1" /> Picked
+                          </Button>
+                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "not_available")}>
+                            <XCircle className="h-3 w-3 mr-1" /> Not Available
+                          </Button>
+                        </div>
+                      )}
+                      {item.status === "picked" && (
+                        <div className="flex gap-2 mt-3">
+                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "not_available")}>
+                            <XCircle className="h-3 w-3 mr-1" /> Mark Not Available
+                          </Button>
+                        </div>
+                      )}
+                      {item.status === "not_available" && (
+                        <div className="mt-2 space-y-1">
+                          <p className="text-xs text-destructive">Refund: {((item.refund_amount || 0) > 0 ? item.refund_amount : (item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
+                          <Button size="sm" className="rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "picked")}>
+                            <Check className="h-3 w-3 mr-1" /> Change to Picked
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {item.status === "pending" && (
-                  <div className="flex gap-2 mt-3">
-                    <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "picked")}>
-                      <Check className="h-3 w-3 mr-1" /> Picked
-                    </Button>
-                    <Button size="sm" variant="destructive" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "not_available")}>
-                      <XCircle className="h-3 w-3 mr-1" /> Not Available
-                    </Button>
-                  </div>
-                )}
-                {item.status === "picked" && (
-                  <div className="flex gap-2 mt-3">
-                    <Button size="sm" variant="destructive" className="flex-1 rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "not_available")}>
-                      <XCircle className="h-3 w-3 mr-1" /> Mark Not Available
-                    </Button>
-                  </div>
-                )}
-                {item.status === "not_available" && (
-                  <div className="mt-2 space-y-1">
-                    <p className="text-xs text-destructive">Refund: {((item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
-                    <Button size="sm" className="rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "picked")}>
-                      <Check className="h-3 w-3 mr-1" /> Change to Picked
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
+              ));
+            })()}
           </div>
           {itemStatuses.length > 0 && itemStatuses.every(i => i.status !== "pending") && (
             <div className="rounded-lg border bg-muted/50 p-3 text-sm">
@@ -593,7 +748,7 @@ const AgentDashboard = () => {
               </p>
               {itemStatuses.some(i => i.status === "not_available") && (
                 <p className="text-destructive font-medium mt-1">
-                  Total Refund: {itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + (i.unit_price || 0) * (i.quantity || 1), 0).toLocaleString()} RWF
+                  Total Refund: {itemStatuses.filter(i => i.status === "not_available").reduce((s, i) => s + (i.refund_amount || (i.unit_price || 0) * (i.quantity || 1)), 0).toLocaleString()} RWF
                 </p>
               )}
             </div>
