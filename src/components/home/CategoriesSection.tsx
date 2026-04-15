@@ -1,31 +1,10 @@
 import { motion } from "framer-motion";
 import { useCategories } from "@/hooks/useProducts";
-import { useRef, useEffect, useState } from "react";
+import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const CategoriesSection = () => {
   const { categories, loading } = useCategories();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 640);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  // Auto-slide on mobile
-  useEffect(() => {
-    if (!isMobile || !scrollRef.current || categories.length === 0) return;
-    const el = scrollRef.current;
-    let scrollPos = 0;
-    const interval = setInterval(() => {
-      scrollPos += 1;
-      if (scrollPos >= el.scrollWidth - el.clientWidth) scrollPos = 0;
-      el.scrollTo({ left: scrollPos, behavior: "smooth" });
-    }, 50);
-    return () => clearInterval(interval);
-  }, [isMobile, categories]);
+  const scrollRef = useAutoSlide(categories.length, 1500);
 
   if (loading) return null;
 
@@ -40,7 +19,7 @@ const CategoriesSection = () => {
         Shop by Category
       </motion.h2>
 
-      {/* Mobile: horizontal scroll */}
+      {/* Mobile: horizontal scroll with auto-slide + manual scroll */}
       <div
         ref={scrollRef}
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
