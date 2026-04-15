@@ -376,29 +376,24 @@ const AgentDashboard = () => {
     { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
 
-  /** Helper: get seller info for a cart item */
-  const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>) => {
-    if (item.seller_id && sellers[item.seller_id]) return sellers[item.seller_id];
-    if (sellers[`product:${item.product_id}`]) return sellers[`product:${item.product_id}`];
-    return null;
-  };
-
-  /** Helper: get seller_id for a cart item */
-  const getSellerIdForItem = (item: any, sellers: Record<string, SellerProfile>) => {
-    if (item.seller_id) return item.seller_id;
-    const ps = sellers[`product_seller:${item.product_id}`];
-    return ps?.full_name || "unknown";
+  /** Helper: get seller info for a cart item using seller_id directly */
+  const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>, order?: any) => {
+    // 1. Direct seller_id from cart_snapshot
+    if (item.seller_id && sellers[item.seller_id]) return { seller: sellers[item.seller_id], sellerId: item.seller_id };
+    // 2. From commission_snapshot items (matched by index or variation_id)
+    const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+    const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id) || {};
+    if (snapItem.seller_id && sellers[snapItem.seller_id]) return { seller: sellers[snapItem.seller_id], sellerId: snapItem.seller_id };
+    return { seller: null, sellerId: item.seller_id || "unknown" };
   };
 
   /** Group cart items by seller for display */
-  const groupBySeller = (cartItems: any[], sellers: Record<string, SellerProfile>) => {
+  const groupBySeller = (cartItems: any[], sellers: Record<string, SellerProfile>, order?: any) => {
     const groups: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
     cartItems.forEach(item => {
-      const seller = getSellerForItem(item, sellers);
-      const sellerId = getSellerIdForItem(item, sellers);
-      const key = sellerId;
-      if (!groups[key]) groups[key] = { seller, sellerId, items: [] };
-      groups[key].items.push(item);
+      const { seller, sellerId } = getSellerForItem(item, sellers, order);
+      if (!groups[sellerId]) groups[sellerId] = { seller, sellerId, items: [] };
+      groups[sellerId].items.push(item);
     });
     return Object.values(groups);
   };
