@@ -194,7 +194,7 @@ const AgentDashboard = () => {
       const seen = new Map<string, any>();
       const duplicateIds: string[] = [];
       data.forEach(item => {
-        const key = `${item.variation_id}|${item.product_name}`;
+        const key = `${item.variation_id}|${item.product_name}|${item.seller_id || ""}`;
         if (!seen.has(key)) {
           seen.set(key, item);
         } else {
