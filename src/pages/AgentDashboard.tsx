@@ -626,7 +626,7 @@ const AgentDashboard = () => {
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {(() => {
-                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers);
+                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers, detailOrder);
                   return groups.map((group, gi) => {
                     // Check refund status for items
                     const getItemRefundStatus = (item: any) => {
