@@ -243,7 +243,7 @@ const AgentDashboard = () => {
     const totalRefund = itemStatuses
       .filter(i => i.status === "not_available")
       .reduce((s, i) => {
-        const snapItem = snapItems.find((si: any) => si.product_name === i.product_name || si.variation_id === i.variation_id);
+        const snapItem = snapItems.find((si: any) => si.variation_id === i.variation_id) || snapItems.find((si: any) => si.product_name === i.product_name);
         const buyerPrice = snapItem?.buyer_price || i.unit_price || 0;
         return s + buyerPrice * (i.quantity || 1);
       }, 0);
