@@ -113,16 +113,21 @@ export default function AdminOrderAnalysis() {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const snap = order.commission_snapshot;
     const snapItems = snap && Array.isArray(snap.items) ? snap.items : [];
-    const refundedItems = new Set<string>();
-    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => refundedItems.add(ri.product_name)));
+    const refundedVariations = new Set<string>();
+    const refundedNames = new Set<string>();
+    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
+      if (ri.variation_id) refundedVariations.add(ri.variation_id);
+      refundedNames.add(ri.product_name);
+    }));
 
     const items = cartItems.map((ci: any, idx: number) => {
       const si = snapItems[idx] || {};
       const sellerPrice = si.seller_price || ci.unit_price || 0;
       const buyerPrice = si.buyer_price || ci.unit_price || 0;
-      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.product_name === ci.product_name)?.seller_id || "unknown";
-      const isRefunded = refundedItems.has(ci.product_name);
-      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
+      const isRefunded = (ci.variation_id && refundedVariations.has(ci.variation_id)) ||
+        detailItemStatuses.some((is: any) => is.variation_id === ci.variation_id && is.status === "not_available");
+      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.variation_id === ci.variation_id || ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
       return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
     });
 
