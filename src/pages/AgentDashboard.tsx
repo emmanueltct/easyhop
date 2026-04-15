@@ -89,34 +89,36 @@ const AgentDashboard = () => {
 
   useEffect(() => { fetchOrders(); }, [user]);
 
-  /** Resolve seller profiles from cart_snapshot seller_ids + product_market_listings */
+  /** Resolve seller profiles from cart_snapshot + commission_snapshot seller_ids */
   const resolveSellers = async (order: any): Promise<Record<string, SellerProfile>> => {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    // Collect seller_ids from cart_snapshot
-    const snapshotSellerIds = cartItems.map((ci: any) => ci.seller_id).filter(Boolean);
-    // Also look up from product_market_listings
-    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
-    let listingSellerIds: string[] = [];
-    if (productIds.length > 0 && order.market_id) {
-      const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
-      listingSellerIds = (listings || []).map((l: any) => l.seller_id);
+    const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+
+    // Collect all seller_ids from cart_snapshot and commission_snapshot
+    const sellerIds = new Set<string>();
+    cartItems.forEach((ci: any) => { if (ci.seller_id) sellerIds.add(ci.seller_id); });
+    snapItems.forEach((si: any) => { if (si.seller_id) sellerIds.add(si.seller_id); });
+
+    // Also check order_item_statuses
+    const { data: ois } = await supabase.from("order_item_statuses").select("seller_id").eq("order_id", order.id);
+    (ois || []).forEach((o: any) => { if (o.seller_id) sellerIds.add(o.seller_id); });
+
+    // Fallback: look up via product_market_listings if no seller_ids found
+    if (sellerIds.size === 0) {
+      const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+      if (productIds.length > 0 && order.market_id) {
+        const { data: listings } = await supabase.from("product_market_listings").select("seller_id").in("product_id", productIds).eq("market_id", order.market_id);
+        (listings || []).forEach((l: any) => { if (l.seller_id) sellerIds.add(l.seller_id); });
+      }
     }
-    const allIds = [...new Set([...snapshotSellerIds, ...listingSellerIds])];
-    if (allIds.length === 0) return {};
-    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", allIds);
+
+    if (sellerIds.size === 0) return {};
+
+    const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", [...sellerIds]);
     const map: Record<string, SellerProfile> = {};
-    (profiles || []).forEach((p: any) => { map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" }; });
-    // Also build product_id -> seller_id mapping
-    if (productIds.length > 0 && order.market_id) {
-      const { data: listings } = await supabase.from("product_market_listings").select("product_id, seller_id").in("product_id", productIds).eq("market_id", order.market_id);
-      (listings || []).forEach((l: any) => {
-        // Store by product_id for easy lookup
-        if (map[l.seller_id]) {
-          map[`product:${l.product_id}`] = map[l.seller_id];
-          map[`product_seller:${l.product_id}`] = { full_name: l.seller_id, phone: "", email: "" };
-        }
-      });
-    }
+    (profiles || []).forEach((p: any) => {
+      map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" };
+    });
     return map;
   };
 
@@ -133,8 +135,10 @@ const AgentDashboard = () => {
 
       // Resolve sellers for seller_id
       const sellers = await resolveSellers(order);
-      const items = order.cart_snapshot.map((item: any) => {
-        const sellerId = item.seller_id || (sellers[`product_seller:${item.product_id}`]?.full_name) || null;
+      const items = order.cart_snapshot.map((item: any, idx: number) => {
+        const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+        const snapItem = snapItems[idx] || {};
+        const sellerId = item.seller_id || snapItem.seller_id || null;
         return {
           order_id: order.id,
           product_name: item.product_name,
@@ -166,8 +170,10 @@ const AgentDashboard = () => {
 
     if (!data || data.length === 0) {
       // Create items if not exists (backward compat) — with seller_id
-      const items = order.cart_snapshot.map((item: any) => {
-        const sellerId = item.seller_id || (sellers[`product_seller:${item.product_id}`]?.full_name) || null;
+      const items = order.cart_snapshot.map((item: any, idx: number) => {
+        const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+        const snapItem = snapItems[idx] || {};
+        const sellerId = item.seller_id || snapItem.seller_id || null;
         return {
           order_id: order.id,
           product_name: item.product_name,
@@ -188,7 +194,7 @@ const AgentDashboard = () => {
       const seen = new Map<string, any>();
       const duplicateIds: string[] = [];
       data.forEach(item => {
-        const key = `${item.variation_id}|${item.product_name}`;
+        const key = `${item.variation_id}|${item.product_name}|${item.seller_id || ""}`;
         if (!seen.has(key)) {
           seen.set(key, item);
         } else {
@@ -208,7 +214,7 @@ const AgentDashboard = () => {
     const item = itemStatuses.find(i => i.id === itemId);
     // Refund uses buyer price (includes commission) — full refund without deductions
     const snapItems = pickingOrder?.commission_snapshot?.items || [];
-    const snapItem = snapItems.find((si: any) => si.product_name === item?.product_name || si.variation_id === item?.variation_id);
+    const snapItem = snapItems.find((si: any) => si.variation_id === item?.variation_id) || snapItems.find((si: any) => si.product_name === item?.product_name);
     const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
     const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
@@ -237,7 +243,7 @@ const AgentDashboard = () => {
     const totalRefund = itemStatuses
       .filter(i => i.status === "not_available")
       .reduce((s, i) => {
-        const snapItem = snapItems.find((si: any) => si.product_name === i.product_name || si.variation_id === i.variation_id);
+        const snapItem = snapItems.find((si: any) => si.variation_id === i.variation_id) || snapItems.find((si: any) => si.product_name === i.product_name);
         const buyerPrice = snapItem?.buyer_price || i.unit_price || 0;
         return s + buyerPrice * (i.quantity || 1);
       }, 0);
@@ -269,7 +275,7 @@ const AgentDashboard = () => {
 
       if (refundId) {
         const refundItemsData = unavailableItems.map((item: any) => {
-          const snapItem = snapItems.find((si: any) => si.product_name === item.product_name || si.variation_id === item.variation_id);
+          const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id) || snapItems.find((si: any) => si.product_name === item.product_name);
           const buyerPrice = snapItem?.buyer_price || item.unit_price || 0;
           return {
             refund_id: refundId,
@@ -370,29 +376,24 @@ const AgentDashboard = () => {
     { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
 
-  /** Helper: get seller info for a cart item */
-  const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>) => {
-    if (item.seller_id && sellers[item.seller_id]) return sellers[item.seller_id];
-    if (sellers[`product:${item.product_id}`]) return sellers[`product:${item.product_id}`];
-    return null;
-  };
-
-  /** Helper: get seller_id for a cart item */
-  const getSellerIdForItem = (item: any, sellers: Record<string, SellerProfile>) => {
-    if (item.seller_id) return item.seller_id;
-    const ps = sellers[`product_seller:${item.product_id}`];
-    return ps?.full_name || "unknown";
+  /** Helper: get seller info for a cart item using seller_id directly */
+  const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>, order?: any) => {
+    // 1. Direct seller_id from cart_snapshot
+    if (item.seller_id && sellers[item.seller_id]) return { seller: sellers[item.seller_id], sellerId: item.seller_id };
+    // 2. From commission_snapshot items (matched by index or variation_id)
+    const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+    const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id) || {};
+    if (snapItem.seller_id && sellers[snapItem.seller_id]) return { seller: sellers[snapItem.seller_id], sellerId: snapItem.seller_id };
+    return { seller: null, sellerId: item.seller_id || "unknown" };
   };
 
   /** Group cart items by seller for display */
-  const groupBySeller = (cartItems: any[], sellers: Record<string, SellerProfile>) => {
+  const groupBySeller = (cartItems: any[], sellers: Record<string, SellerProfile>, order?: any) => {
     const groups: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
     cartItems.forEach(item => {
-      const seller = getSellerForItem(item, sellers);
-      const sellerId = getSellerIdForItem(item, sellers);
-      const key = sellerId;
-      if (!groups[key]) groups[key] = { seller, sellerId, items: [] };
-      groups[key].items.push(item);
+      const { seller, sellerId } = getSellerForItem(item, sellers, order);
+      if (!groups[sellerId]) groups[sellerId] = { seller, sellerId, items: [] };
+      groups[sellerId].items.push(item);
     });
     return Object.values(groups);
   };
@@ -400,19 +401,21 @@ const AgentDashboard = () => {
   /** Group item statuses by seller for picking dialog */
   const groupItemStatusesBySeller = (items: any[], sellers: Record<string, SellerProfile>, order: any) => {
     const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
+    const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
     const groups: Record<string, { seller: SellerProfile | null; items: any[] }> = {};
     items.forEach(item => {
-      // Try to find seller from item.seller_id or from cart_snapshot
       let seller: SellerProfile | null = null;
       let sellerId = item.seller_id || "unknown";
       if (item.seller_id && sellers[item.seller_id]) {
         seller = sellers[item.seller_id];
       } else {
-        // Match to cart item by variation_id/product_name
-        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id || ci.product_name === item.product_name);
-        if (cartItem) {
-          seller = getSellerForItem(cartItem, sellers);
-          sellerId = getSellerIdForItem(cartItem, sellers);
+        // Match to cart/snap item by variation_id
+        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id);
+        const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id);
+        const resolvedId = cartItem?.seller_id || snapItem?.seller_id;
+        if (resolvedId && sellers[resolvedId]) {
+          seller = sellers[resolvedId];
+          sellerId = resolvedId;
         }
       }
       if (!groups[sellerId]) groups[sellerId] = { seller, items: [] };
@@ -623,7 +626,7 @@ const AgentDashboard = () => {
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {(() => {
-                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers);
+                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers, detailOrder);
                   return groups.map((group, gi) => {
                     // Check refund status for items
                     const getItemRefundStatus = (item: any) => {
