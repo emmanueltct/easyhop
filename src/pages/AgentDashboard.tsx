@@ -401,19 +401,21 @@ const AgentDashboard = () => {
   /** Group item statuses by seller for picking dialog */
   const groupItemStatusesBySeller = (items: any[], sellers: Record<string, SellerProfile>, order: any) => {
     const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
+    const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
     const groups: Record<string, { seller: SellerProfile | null; items: any[] }> = {};
     items.forEach(item => {
-      // Try to find seller from item.seller_id or from cart_snapshot
       let seller: SellerProfile | null = null;
       let sellerId = item.seller_id || "unknown";
       if (item.seller_id && sellers[item.seller_id]) {
         seller = sellers[item.seller_id];
       } else {
-        // Match to cart item by variation_id/product_name
-        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id || ci.product_name === item.product_name);
-        if (cartItem) {
-          seller = getSellerForItem(cartItem, sellers);
-          sellerId = getSellerIdForItem(cartItem, sellers);
+        // Match to cart/snap item by variation_id
+        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id);
+        const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id);
+        const resolvedId = cartItem?.seller_id || snapItem?.seller_id;
+        if (resolvedId && sellers[resolvedId]) {
+          seller = sellers[resolvedId];
+          sellerId = resolvedId;
         }
       }
       if (!groups[sellerId]) groups[sellerId] = { seller, items: [] };
