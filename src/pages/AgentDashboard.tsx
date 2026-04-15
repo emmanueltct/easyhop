@@ -170,8 +170,10 @@ const AgentDashboard = () => {
 
     if (!data || data.length === 0) {
       // Create items if not exists (backward compat) — with seller_id
-      const items = order.cart_snapshot.map((item: any) => {
-        const sellerId = item.seller_id || (sellers[`product_seller:${item.product_id}`]?.full_name) || null;
+      const items = order.cart_snapshot.map((item: any, idx: number) => {
+        const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+        const snapItem = snapItems[idx] || {};
+        const sellerId = item.seller_id || snapItem.seller_id || null;
         return {
           order_id: order.id,
           product_name: item.product_name,
