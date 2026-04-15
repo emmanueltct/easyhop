@@ -275,7 +275,7 @@ const AgentDashboard = () => {
 
       if (refundId) {
         const refundItemsData = unavailableItems.map((item: any) => {
-          const snapItem = snapItems.find((si: any) => si.product_name === item.product_name || si.variation_id === item.variation_id);
+          const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id) || snapItems.find((si: any) => si.product_name === item.product_name);
           const buyerPrice = snapItem?.buyer_price || item.unit_price || 0;
           return {
             refund_id: refundId,
