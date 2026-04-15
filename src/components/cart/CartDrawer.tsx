@@ -87,14 +87,24 @@ const CartDrawer = () => {
         setMarketLat(Number(data?.lat) || 0);
         setMarketLng(Number(data?.lng) || 0);
       });
-      // Resolve seller IDs for each product in cart
-      const productIds = [...new Set(cart.items.map(i => i.product_id).filter(Boolean))];
-      if (productIds.length > 0) {
-        supabase.from("product_market_listings").select("product_id, seller_id")
-          .in("product_id", productIds).eq("market_id", cart.market_id)
-          .then(({ data: listings }) => {
+      // Resolve seller IDs for each item via variation_id -> listing -> seller
+      const variationIds = [...new Set(cart.items.map(i => i.variation_id).filter(Boolean))];
+      if (variationIds.length > 0) {
+        supabase.from("product_variations").select("id, listing_id")
+          .in("id", variationIds)
+          .then(async ({ data: variations }) => {
+            const listingIds = [...new Set((variations || []).map((v: any) => v.listing_id).filter(Boolean))];
+            if (listingIds.length === 0) { setSellerMap({}); return; }
+            const { data: listings } = await supabase.from("product_market_listings").select("id, product_id, seller_id").in("id", listingIds);
+            const listingMap: Record<string, string> = {};
+            (listings || []).forEach((l: any) => { listingMap[l.id] = l.seller_id; });
             const map: Record<string, string> = {};
-            (listings || []).forEach((l: any) => { map[l.product_id] = l.seller_id; });
+            (variations || []).forEach((v: any) => {
+              if (listingMap[v.listing_id]) {
+                // Map by variation_id for unique seller per item
+                map[v.id] = listingMap[v.listing_id];
+              }
+            });
             setSellerMap(map);
           });
       }
@@ -171,7 +181,7 @@ const CartDrawer = () => {
     productName: i.product_name,
     unit: i.unit,
     unitQuantity: i.unit_quantity,
-    sellerId: sellerMap[i.product_id] || null,
+    sellerId: sellerMap[i.variation_id] || sellerMap[i.product_id] || null,
   })) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemData);
   const commissionAmount = commissionResult.totalCommission;
@@ -270,7 +280,7 @@ const CartDrawer = () => {
         unit_price: item.unit_price,
         unit: item.unit,
         unit_quantity: item.unit_quantity,
-        seller_id: sellerMap[item.product_id] || null,
+        seller_id: sellerMap[item.variation_id] || sellerMap[item.product_id] || null,
       }));
 
       // For manual mode without GPS, use manual distance or estimate 5km
