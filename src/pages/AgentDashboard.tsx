@@ -214,7 +214,7 @@ const AgentDashboard = () => {
     const item = itemStatuses.find(i => i.id === itemId);
     // Refund uses buyer price (includes commission) — full refund without deductions
     const snapItems = pickingOrder?.commission_snapshot?.items || [];
-    const snapItem = snapItems.find((si: any) => si.product_name === item?.product_name || si.variation_id === item?.variation_id);
+    const snapItem = snapItems.find((si: any) => si.variation_id === item?.variation_id) || snapItems.find((si: any) => si.product_name === item?.product_name);
     const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
     const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
