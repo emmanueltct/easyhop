@@ -123,7 +123,7 @@ export default function AdminCommissionDashboard() {
     }));
 
     return { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, totalSellerAmount, chartData };
-  }, [orders, range, customFrom, customTo, searchQ, statusFilter, marketFilter, profiles]);
+  }, [orders, range, customFrom, customTo, searchQ, statusFilter, marketFilter, profiles, refundsByOrder]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
