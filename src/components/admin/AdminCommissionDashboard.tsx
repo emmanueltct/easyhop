@@ -349,11 +349,12 @@ export default function AdminCommissionDashboard() {
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
           {detailOrder && (() => {
             const grouped = getGroupedItems(detailOrder);
-            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
-            const totalBuyerPaid = detailOrder.total || 0;
-            const totalFee = detailOrder.platform_fee || 0;
-            const agentFee = detailOrder.agent_commission || 0;
-            const platformFee = totalFee - agentFee;
+            const fin = getAdjustedOrderFinancials(detailOrder, refundsByOrder[detailOrder.id] || detailRefunds.flatMap((r: any) => r.refund_items || []));
+            const totalRefunds = fin.refundTotal;
+            const totalBuyerPaid = fin.buyerPayableTotal - fin.refundTotal;
+            const totalFee = fin.totalCommission;
+            const agentFee = fin.agentCommission;
+            const platformFee = fin.platformFee;
 
             return (
               <div className="space-y-5 text-sm">
