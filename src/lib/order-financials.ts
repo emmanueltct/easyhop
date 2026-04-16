@@ -20,8 +20,28 @@ export interface NormalizedOrderItem {
   refundAmt: number;
 }
 
+/** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
 function getRefundKey(item: any) {
-  return item?.variation_id || item?.product_id || item?.product_name || "";
+  const seller = item?.seller_id || "";
+  const variation = item?.variation_id || "";
+  const product = item?.product_id || "";
+  const name = item?.product_name || "";
+  // Use multiple keys to maximize match chance
+  return `${seller}|${variation}|${product}|${name}`;
+}
+
+function getItemMatchKeys(item: any) {
+  const seller = item?.sellerId || item?.seller_id || "";
+  const variation = item?.variationId || item?.variation_id || "";
+  const product = item?.productId || item?.product_id || "";
+  const name = item?.productName || item?.product_name || "";
+  return [
+    `${seller}|${variation}|${product}|${name}`,
+    `${seller}||${product}|${name}`,
+    `${seller}|||${name}`,
+    `|${variation}||${name}`,
+    `||${product}|${name}`,
+  ];
 }
 
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
