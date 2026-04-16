@@ -67,20 +67,28 @@ const SellerDashboard = () => {
 
     setListings(myListings || []);
 
-    // Get seller's product IDs for filtering cart snapshots
-    const myProductIds = new Set((myListings || []).map((l: any) => l.product_id?.toString()));
+    // Build set of seller's variation IDs (more precise than product_id since same product can have multiple sellers)
+    const myVariationIds = new Set<string>();
+    const { data: myVariations } = await supabase
+      .from("product_variations")
+      .select("id, listing_id")
+      .in("listing_id", (myListings || []).map((l: any) => l.id));
+    (myVariations || []).forEach((v: any) => myVariationIds.add(v.id?.toString()));
     const myMarketIds = (myListings || []).map((l: any) => l.market_id?.toString());
 
-    // Filter orders from seller's markets AND filter cart_snapshot to only show seller's products
+    // Filter orders: only items where seller_id matches OR variation_id is in seller's variations
     const sellerOrders = (ordersData || [])
       .filter((o: any) => myMarketIds.includes(o.market_id?.toString()))
       .map((o: any) => {
         const allItems = Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [];
-        // Only show items that belong to this seller's products
-        const sellerItems = allItems.filter((item: any) => myProductIds.has(item.product_id?.toString()));
+        // Match strictly by seller_id (preferred) or variation_id (fallback)
+        const sellerItems = allItems.filter((item: any) => {
+          if (item.seller_id) return item.seller_id === user.id;
+          return myVariationIds.has(item.variation_id?.toString());
+        });
         return { ...o, cart_snapshot: sellerItems };
       })
-      .filter((o: any) => o.cart_snapshot.length > 0); // Only show orders that have seller's products
+      .filter((o: any) => o.cart_snapshot.length > 0);
 
     const enrichedOrders = sellerOrders.map((o: any) => {
       const profile = profiles?.find((p: any) => p.user_id === o.user_id);

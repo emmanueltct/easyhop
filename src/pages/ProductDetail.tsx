@@ -22,7 +22,7 @@ const ProductDetail = () => {
   const { markets } = useMarkets();
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
-  const { applyCommission } = usePlatformFees();
+  const { applyCommission, fees, getCommissionAmount } = usePlatformFees();
   const { getDiscountedPrice } = useDiscounts();
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedListingId, setSelectedListingId] = useState("");
@@ -267,6 +267,12 @@ const ProductDetail = () => {
                     <span className="ml-2 text-sm text-muted-foreground">
                       {variation.quantity} {variation.unit} × {quantity}
                     </span>
+                    {fees?.commission_mode === "embedded" && rawVariation && (
+                      <p className="mt-1 text-xs text-primary">
+                        ✓ Includes {getCommissionAmount(rawVariation.price, selectedMarket).toLocaleString()} RWF service fee
+                        {discountInfo.hasDiscount && ` (also applied to discounted price)`}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <button

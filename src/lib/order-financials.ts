@@ -20,8 +20,28 @@ export interface NormalizedOrderItem {
   refundAmt: number;
 }
 
+/** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
 function getRefundKey(item: any) {
-  return item?.variation_id || item?.product_id || item?.product_name || "";
+  const seller = item?.seller_id || "";
+  const variation = item?.variation_id || "";
+  const product = item?.product_id || "";
+  const name = item?.product_name || "";
+  // Use multiple keys to maximize match chance
+  return `${seller}|${variation}|${product}|${name}`;
+}
+
+function getItemMatchKeys(item: any) {
+  const seller = item?.sellerId || item?.seller_id || "";
+  const variation = item?.variationId || item?.variation_id || "";
+  const product = item?.productId || item?.product_id || "";
+  const name = item?.productName || item?.product_name || "";
+  return [
+    `${seller}|${variation}|${product}|${name}`,
+    `${seller}||${product}|${name}`,
+    `${seller}|||${name}`,
+    `|${variation}||${name}`,
+    `||${product}|${name}`,
+  ];
 }
 
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
@@ -67,14 +87,31 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
   const refundMap = new Map<string, number>();
 
   refundSources.forEach((refundItem) => {
-    const key = getRefundKey(refundItem) || refundItem?.product_name;
+    const key = getRefundKey(refundItem);
     if (!key) return;
     refundMap.set(key, (refundMap.get(key) || 0) + Number(refundItem.refund_amount || 0));
   });
 
   return getOrderSnapshotItems(order).map((item) => {
-    const key = item.variationId || item.productId || item.productName || "";
-    const refundAmt = refundMap.get(key) ?? refundMap.get(item.productName || "") ?? 0;
+    const candidateKeys = getItemMatchKeys(item);
+    let refundAmt = 0;
+    for (const k of candidateKeys) {
+      // Match exact composite key first, then loose match
+      for (const [refundKey, amt] of refundMap.entries()) {
+        if (refundKey === k) { refundAmt = amt; break; }
+      }
+      if (refundAmt > 0) break;
+    }
+    // Loose fallback: match by seller_id + product_name only
+    if (refundAmt === 0) {
+      const sellerName = `${item.sellerId || ""}|||${item.productName || ""}`;
+      for (const [refundKey, amt] of refundMap.entries()) {
+        const parts = refundKey.split("|");
+        if (parts[0] === (item.sellerId || "") && parts[3] === (item.productName || "") && (item.sellerId || item.productName)) {
+          refundAmt = amt; break;
+        }
+      }
+    }
 
     return {
       ...item,
