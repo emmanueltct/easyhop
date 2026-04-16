@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 15;
@@ -32,19 +33,28 @@ export default function AdminCommissionDashboard() {
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
   const [sellerProfiles, setSellerProfiles] = useState<Record<string, SellerInfo>>({});
   const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
+  const [refundsByOrder, setRefundsByOrder] = useState<Record<string, any[]>>({});
 
   useEffect(() => {
     const fetch = async () => {
-      const [{ data: ordersData }, { data: feesData }, { data: marketsData }] = await Promise.all([
+      const [{ data: ordersData }, { data: feesData }, { data: marketsData }, { data: refundsData }] = await Promise.all([
         supabase.from("orders").select("*").order("created_at", { ascending: false }),
         supabase.from("platform_fees").select("*").limit(1).single(),
         supabase.from("markets").select("id, name"),
+        supabase.from("refunds").select("*, refund_items(*)"),
       ]);
       setOrders(ordersData || []);
       setFees(feesData);
       const mMap: Record<string, string> = {};
       (marketsData || []).forEach((m: any) => { mMap[m.id] = m.name; });
       setMarkets(mMap);
+
+      const rMap: Record<string, any[]> = {};
+      (refundsData || []).forEach((r: any) => {
+        if (!rMap[r.order_id]) rMap[r.order_id] = [];
+        (r.refund_items || []).forEach((ri: any) => rMap[r.order_id].push(ri));
+      });
+      setRefundsByOrder(rMap);
 
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
@@ -83,36 +93,28 @@ export default function AdminCommissionDashboard() {
       return true;
     });
 
-    const totalCommission = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      return s + (snap?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0)));
-    }, 0);
-    const totalRevenue = filtered.reduce((s, o) => s + (o.total || 0), 0);
-    const totalAgentComm = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      return s + (snap?.agent_commission ?? (o.agent_commission || 0));
-    }, 0);
+    let totalCommission = 0;
+    let totalRevenue = 0;
+    let totalAgentComm = 0;
+    let totalSellerAmount = 0;
+    const dayMap: Record<string, { commission: number; agent: number; platform: number }> = {};
+
+    for (const o of filtered) {
+      const fin = getAdjustedOrderFinancials(o, refundsByOrder[o.id] || []);
+      totalCommission += fin.totalCommission;
+      totalAgentComm += fin.agentCommission;
+      // Buyer total minus refunds = effective revenue
+      totalRevenue += fin.buyerPayableTotal - fin.refundTotal;
+      totalSellerAmount += fin.activeItems.reduce((s, it) => s + it.sellerLineTotal, 0);
+
+      const key = o.created_at.split("T")[0];
+      if (!dayMap[key]) dayMap[key] = { commission: 0, agent: 0, platform: 0 };
+      dayMap[key].commission += fin.totalCommission;
+      dayMap[key].agent += fin.agentCommission;
+      dayMap[key].platform += fin.platformFee;
+    }
     const totalPlatformComm = totalCommission - totalAgentComm;
 
-    const totalSellerAmount = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      if (snap && Array.isArray(snap.items)) {
-        return s + snap.items.reduce((is: number, item: any) => is + ((item.seller_price || item.unit_price || 0) * (item.quantity || 1)), 0);
-      }
-      return s + (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
-    }, 0);
-
-    const dayMap: Record<string, { commission: number; agent: number; platform: number }> = {};
-    for (const o of filtered) {
-      const key = o.created_at.split("T")[0];
-      const snap = o.commission_snapshot;
-      const tc = snap?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0));
-      const ac = snap?.agent_commission ?? (o.agent_commission || 0);
-      if (!dayMap[key]) dayMap[key] = { commission: 0, agent: 0, platform: 0 };
-      dayMap[key].commission += tc;
-      dayMap[key].agent += ac;
-      dayMap[key].platform += tc - ac;
-    }
     const chartData = Object.entries(dayMap).sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({
       date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       "Total Commission": v.commission,
@@ -121,7 +123,7 @@ export default function AdminCommissionDashboard() {
     }));
 
     return { filtered, totalCommission, totalRevenue, totalAgentComm, totalPlatformComm, totalSellerAmount, chartData };
-  }, [orders, range, customFrom, customTo, searchQ, statusFilter, marketFilter, profiles]);
+  }, [orders, range, customFrom, customTo, searchQ, statusFilter, marketFilter, profiles, refundsByOrder]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -302,21 +304,22 @@ export default function AdminCommissionDashboard() {
             </thead>
             <tbody>
               {paginated.map(o => {
-                const sellerAmt = (() => {
-                  const snap = o.commission_snapshot;
-                  if (snap && Array.isArray(snap.items)) return snap.items.reduce((s: number, it: any) => s + ((it.seller_price || it.unit_price || 0) * (it.quantity || 1)), 0);
-                  return (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
-                })();
+                const fin = getAdjustedOrderFinancials(o, refundsByOrder[o.id] || []);
+                const sellerAmt = fin.activeItems.reduce((s, it) => s + it.sellerLineTotal, 0);
+                const effectiveTotal = fin.buyerPayableTotal - fin.refundTotal;
                 return (
                   <tr key={o.id} className="border-b hover:bg-muted/30">
                     <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
                     <td className="px-3 py-2 text-foreground">{profiles[o.user_id]?.full_name || "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground text-xs">{markets[o.market_id] || "—"}</td>
-                    <td className="px-3 py-2 font-semibold">{(o.total || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {effectiveTotal.toLocaleString()}
+                      {fin.refundTotal > 0 && <span className="ml-1 text-[10px] text-destructive">(-{fin.refundTotal.toLocaleString()})</span>}
+                    </td>
                     <td className="px-3 py-2 text-muted-foreground">{sellerAmt.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-primary font-semibold">{(o.commission_snapshot?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0))).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.agent_commission ?? (o.agent_commission || 0)).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.platform_fee ?? ((o.platform_fee || 0) - (o.agent_commission || 0))).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-primary font-semibold">{fin.totalCommission.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{fin.agentCommission.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{fin.platformFee.toLocaleString()}</td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                     <td className="px-3 py-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary capitalize">{o.status.replace(/_/g, " ")}</span></td>
                     <td className="px-3 py-2 text-right">
@@ -346,11 +349,12 @@ export default function AdminCommissionDashboard() {
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
           {detailOrder && (() => {
             const grouped = getGroupedItems(detailOrder);
-            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
-            const totalBuyerPaid = detailOrder.total || 0;
-            const totalFee = detailOrder.platform_fee || 0;
-            const agentFee = detailOrder.agent_commission || 0;
-            const platformFee = totalFee - agentFee;
+            const fin = getAdjustedOrderFinancials(detailOrder, refundsByOrder[detailOrder.id] || detailRefunds.flatMap((r: any) => r.refund_items || []));
+            const totalRefunds = fin.refundTotal;
+            const totalBuyerPaid = fin.buyerPayableTotal - fin.refundTotal;
+            const totalFee = fin.totalCommission;
+            const agentFee = fin.agentCommission;
+            const platformFee = fin.platformFee;
 
             return (
               <div className="space-y-5 text-sm">
@@ -409,7 +413,7 @@ export default function AdminCommissionDashboard() {
                             <td className="py-1.5 text-right">{item.quantity || 1}</td>
                             <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
                             <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
-                            <td className="py-1.5 text-right text-primary">{(item.commission || 0).toLocaleString()}</td>
+                            <td className={`py-1.5 text-right ${item.isRefunded ? "line-through text-muted-foreground" : "text-primary"}`}>{(item.commission || 0).toLocaleString()}</td>
                             <td className="py-1.5 text-right">
                               {item.isRefunded ? (
                                 <span className="text-destructive font-semibold">🔴 Refunded ({item.refundAmt.toLocaleString()})</span>
