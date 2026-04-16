@@ -256,8 +256,10 @@ const CartDrawer = () => {
   };
 
   const handleConfirmPayment = async () => {
-    if (!deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
-    if ((deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
+    const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
+    // Address is optional when transport is paid on delivery
+    if (!transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if (!transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
       toast.error("Please provide a location description to help the driver find you");
       return;
     }
@@ -544,7 +546,7 @@ const CartDrawer = () => {
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="new" id="loc-new" />
-                  <Label htmlFor="loc-new" className="text-sm">Add a new address</Label>
+                  <Label htmlFor="loc-new" className="text-sm">Delivery to Different Location</Label>
                 </div>
               </RadioGroup>
 
@@ -699,7 +701,7 @@ const CartDrawer = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim() || !deliveryAddress.trim()}>
+            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim() || (fees.delivery_mode !== "negotiable" && !deliveryAddress.trim())}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (
