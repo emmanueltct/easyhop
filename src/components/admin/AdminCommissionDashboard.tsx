@@ -413,7 +413,7 @@ export default function AdminCommissionDashboard() {
                             <td className="py-1.5 text-right">{item.quantity || 1}</td>
                             <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
                             <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
-                            <td className="py-1.5 text-right text-primary">{(item.commission || 0).toLocaleString()}</td>
+                            <td className={`py-1.5 text-right ${item.isRefunded ? "line-through text-muted-foreground" : "text-primary"}`}>{(item.commission || 0).toLocaleString()}</td>
                             <td className="py-1.5 text-right">
                               {item.isRefunded ? (
                                 <span className="text-destructive font-semibold">🔴 Refunded ({item.refundAmt.toLocaleString()})</span>
