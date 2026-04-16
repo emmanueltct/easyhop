@@ -304,21 +304,22 @@ export default function AdminCommissionDashboard() {
             </thead>
             <tbody>
               {paginated.map(o => {
-                const sellerAmt = (() => {
-                  const snap = o.commission_snapshot;
-                  if (snap && Array.isArray(snap.items)) return snap.items.reduce((s: number, it: any) => s + ((it.seller_price || it.unit_price || 0) * (it.quantity || 1)), 0);
-                  return (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
-                })();
+                const fin = getAdjustedOrderFinancials(o, refundsByOrder[o.id] || []);
+                const sellerAmt = fin.activeItems.reduce((s, it) => s + it.sellerLineTotal, 0);
+                const effectiveTotal = fin.buyerPayableTotal - fin.refundTotal;
                 return (
                   <tr key={o.id} className="border-b hover:bg-muted/30">
                     <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
                     <td className="px-3 py-2 text-foreground">{profiles[o.user_id]?.full_name || "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground text-xs">{markets[o.market_id] || "—"}</td>
-                    <td className="px-3 py-2 font-semibold">{(o.total || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {effectiveTotal.toLocaleString()}
+                      {fin.refundTotal > 0 && <span className="ml-1 text-[10px] text-destructive">(-{fin.refundTotal.toLocaleString()})</span>}
+                    </td>
                     <td className="px-3 py-2 text-muted-foreground">{sellerAmt.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-primary font-semibold">{(o.commission_snapshot?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0))).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.agent_commission ?? (o.agent_commission || 0)).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{(o.commission_snapshot?.platform_fee ?? ((o.platform_fee || 0) - (o.agent_commission || 0))).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-primary font-semibold">{fin.totalCommission.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{fin.agentCommission.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{fin.platformFee.toLocaleString()}</td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</td>
                     <td className="px-3 py-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary capitalize">{o.status.replace(/_/g, " ")}</span></td>
                     <td className="px-3 py-2 text-right">
