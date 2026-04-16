@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 15;
