@@ -631,34 +631,41 @@ const CartDrawer = () => {
 
               {deliveryMode === "new" && (
                 <div className="space-y-3">
+                  {fees.delivery_mode === "negotiable" && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800">
+                      💡 Transport is <strong>paid on delivery</strong> — no need to share your GPS location. Just describe the address.
+                    </div>
+                  )}
                   <div>
                     <Label className="text-xs">Address label (e.g. "Home", "Office")</Label>
                     <Input value={newAddressLabel} onChange={e => setNewAddressLabel(e.target.value)} placeholder="Home" className="mt-1" />
                   </div>
+                  {fees.delivery_mode !== "negotiable" && (
+                    <div>
+                      <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full mb-2">
+                        {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
+                        Pick location from map
+                      </Button>
+                      {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
+                      {locationError && !deliveryAddress && (
+                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-2">
+                          <p className="text-xs text-destructive flex items-start gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                            {locationError}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div>
-                    <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full mb-2">
-                      {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
-                      Pick location from map
-                    </Button>
-                    {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
-                    {locationError && !deliveryAddress && (
-                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-2">
-                        <p className="text-xs text-destructive flex items-start gap-1.5">
-                          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                          {locationError}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <Label className="text-xs">Street address (type manually if GPS failed)</Label>
+                    <Label className="text-xs">Street address {fees.delivery_mode !== "negotiable" && <span className="text-muted-foreground">(type manually if GPS failed)</span>}</Label>
                     <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
                   </div>
                   <div>
-                    <Label className="text-xs">Location description <span className="text-destructive">*</span> (helps drivers find you)</Label>
+                    <Label className="text-xs">Location description {fees.delivery_mode !== "negotiable" && <span className="text-destructive">*</span>} (helps drivers find you)</Label>
                     <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
                   </div>
-                  {!deliveryLat && (
+                  {fees.delivery_mode !== "negotiable" && !deliveryLat && (
                     <div>
                       <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
                       <Input
@@ -678,7 +685,9 @@ const CartDrawer = () => {
                     <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
                     <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
                   </div>
-                  <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : manualDistanceKm ? `${manualDistanceKm}km` : "5km"}</p>
+                  {fees.delivery_mode !== "negotiable" && (
+                    <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : manualDistanceKm ? `${manualDistanceKm}km` : "5km"}</p>
+                  )}
                 </div>
               )}
             </div>
