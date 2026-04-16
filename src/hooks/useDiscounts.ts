@@ -32,18 +32,29 @@ export function useDiscounts() {
   const getDiscountedPrice = (listingId: string, originalPrice: number) => {
     const discount = discounts.get(listingId);
     if (!discount) return { finalPrice: originalPrice, hasDiscount: false, discountPercent: 0, originalPrice };
-    
+
     let finalPrice: number;
     let discountPercent: number;
-    
+    const safeValue = Math.max(0, Number(discount.discount_value) || 0);
+
     if (discount.discount_type === "percentage") {
-      discountPercent = discount.discount_value;
-      finalPrice = Math.round(originalPrice * (1 - discount.discount_value / 100));
+      // Clamp percentage between 0 and 100 to prevent inverted/exceeding pricing
+      const pct = Math.min(100, safeValue);
+      discountPercent = pct;
+      finalPrice = Math.round(originalPrice * (1 - pct / 100));
     } else {
-      finalPrice = Math.max(0, originalPrice - discount.discount_value);
-      discountPercent = Math.round((discount.discount_value / originalPrice) * 100);
+      finalPrice = Math.max(0, originalPrice - safeValue);
+      discountPercent = originalPrice > 0 ? Math.round((safeValue / originalPrice) * 100) : 0;
     }
-    
+
+    // Safety: discounted price must never exceed original
+    finalPrice = Math.min(finalPrice, originalPrice);
+
+    // No actual reduction → treat as no discount
+    if (finalPrice >= originalPrice) {
+      return { finalPrice: originalPrice, hasDiscount: false, discountPercent: 0, originalPrice };
+    }
+
     return { finalPrice, hasDiscount: true, discountPercent, originalPrice };
   };
 
