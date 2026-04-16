@@ -37,16 +37,24 @@ export default function AdminCommissionDashboard() {
 
   useEffect(() => {
     const fetch = async () => {
-      const [{ data: ordersData }, { data: feesData }, { data: marketsData }] = await Promise.all([
+      const [{ data: ordersData }, { data: feesData }, { data: marketsData }, { data: refundsData }] = await Promise.all([
         supabase.from("orders").select("*").order("created_at", { ascending: false }),
         supabase.from("platform_fees").select("*").limit(1).single(),
         supabase.from("markets").select("id, name"),
+        supabase.from("refunds").select("*, refund_items(*)"),
       ]);
       setOrders(ordersData || []);
       setFees(feesData);
       const mMap: Record<string, string> = {};
       (marketsData || []).forEach((m: any) => { mMap[m.id] = m.name; });
       setMarkets(mMap);
+
+      const rMap: Record<string, any[]> = {};
+      (refundsData || []).forEach((r: any) => {
+        if (!rMap[r.order_id]) rMap[r.order_id] = [];
+        (r.refund_items || []).forEach((ri: any) => rMap[r.order_id].push(ri));
+      });
+      setRefundsByOrder(rMap);
 
       const userIds = [...new Set((ordersData || []).flatMap((o: any) => [o.user_id, o.assigned_agent_id].filter(Boolean)))];
       if (userIds.length > 0) {
