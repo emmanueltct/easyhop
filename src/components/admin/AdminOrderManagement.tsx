@@ -196,21 +196,32 @@ export default function AdminOrderManagement() {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const snap = order.commission_snapshot;
     const snapItems = snap && Array.isArray(snap?.items) ? snap.items : [];
-    const refundedVariations = new Set<string>();
-    const refundedNames = new Set<string>();
+    // Match refunds using seller_id + variation_id (or product_name) — same product from different sellers must be differentiated
+    const refundedKeys = new Set<string>();
+    const refundAmtMap = new Map<string, number>();
     detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
-      if (ri.variation_id) refundedVariations.add(ri.variation_id);
-      refundedNames.add(ri.product_name);
+      // Resolve variation_id via order_item_status_id
+      const ois = (detailItemStatuses || []).find((s: any) => s.id === ri.order_item_status_id);
+      const variationId = ois?.variation_id || "";
+      const sellerId = ri.seller_id || ois?.seller_id || "";
+      const key = `${sellerId}|${variationId}|${ri.product_name}`;
+      refundedKeys.add(key);
+      refundAmtMap.set(key, (refundAmtMap.get(key) || 0) + Number(ri.refund_amount || 0));
     }));
+    detailItemStatuses.forEach((is: any) => {
+      if (is.status === "not_available") {
+        refundedKeys.add(`${is.seller_id || ""}|${is.variation_id || ""}|${is.product_name}`);
+      }
+    });
 
     const items = cartItems.map((ci: any, idx: number) => {
       const si = snapItems[idx] || {};
       const sellerPrice = si.seller_price || ci.unit_price || 0;
       const buyerPrice = si.buyer_price || ci.unit_price || 0;
       const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
-      const isRefunded = (ci.variation_id && refundedVariations.has(ci.variation_id)) ||
-        detailItemStatuses.some((is: any) => is.variation_id === ci.variation_id && is.status === "not_available");
-      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.variation_id === ci.variation_id || ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      const matchKey = `${sellerId}|${ci.variation_id || ""}|${ci.product_name}`;
+      const isRefunded = refundedKeys.has(matchKey);
+      const refundAmt = isRefunded ? (refundAmtMap.get(matchKey) || buyerPrice * (ci.quantity || 1)) : 0;
       return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
     });
 

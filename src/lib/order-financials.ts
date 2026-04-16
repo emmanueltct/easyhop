@@ -87,14 +87,31 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
   const refundMap = new Map<string, number>();
 
   refundSources.forEach((refundItem) => {
-    const key = getRefundKey(refundItem) || refundItem?.product_name;
+    const key = getRefundKey(refundItem);
     if (!key) return;
     refundMap.set(key, (refundMap.get(key) || 0) + Number(refundItem.refund_amount || 0));
   });
 
   return getOrderSnapshotItems(order).map((item) => {
-    const key = item.variationId || item.productId || item.productName || "";
-    const refundAmt = refundMap.get(key) ?? refundMap.get(item.productName || "") ?? 0;
+    const candidateKeys = getItemMatchKeys(item);
+    let refundAmt = 0;
+    for (const k of candidateKeys) {
+      // Match exact composite key first, then loose match
+      for (const [refundKey, amt] of refundMap.entries()) {
+        if (refundKey === k) { refundAmt = amt; break; }
+      }
+      if (refundAmt > 0) break;
+    }
+    // Loose fallback: match by seller_id + product_name only
+    if (refundAmt === 0) {
+      const sellerName = `${item.sellerId || ""}|||${item.productName || ""}`;
+      for (const [refundKey, amt] of refundMap.entries()) {
+        const parts = refundKey.split("|");
+        if (parts[0] === (item.sellerId || "") && parts[3] === (item.productName || "") && (item.sellerId || item.productName)) {
+          refundAmt = amt; break;
+        }
+      }
+    }
 
     return {
       ...item,
