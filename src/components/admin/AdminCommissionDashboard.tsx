@@ -93,36 +93,28 @@ export default function AdminCommissionDashboard() {
       return true;
     });
 
-    const totalCommission = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      return s + (snap?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0)));
-    }, 0);
-    const totalRevenue = filtered.reduce((s, o) => s + (o.total || 0), 0);
-    const totalAgentComm = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      return s + (snap?.agent_commission ?? (o.agent_commission || 0));
-    }, 0);
+    let totalCommission = 0;
+    let totalRevenue = 0;
+    let totalAgentComm = 0;
+    let totalSellerAmount = 0;
+    const dayMap: Record<string, { commission: number; agent: number; platform: number }> = {};
+
+    for (const o of filtered) {
+      const fin = getAdjustedOrderFinancials(o, refundsByOrder[o.id] || []);
+      totalCommission += fin.totalCommission;
+      totalAgentComm += fin.agentCommission;
+      // Buyer total minus refunds = effective revenue
+      totalRevenue += fin.buyerPayableTotal - fin.refundTotal;
+      totalSellerAmount += fin.activeItems.reduce((s, it) => s + it.sellerLineTotal, 0);
+
+      const key = o.created_at.split("T")[0];
+      if (!dayMap[key]) dayMap[key] = { commission: 0, agent: 0, platform: 0 };
+      dayMap[key].commission += fin.totalCommission;
+      dayMap[key].agent += fin.agentCommission;
+      dayMap[key].platform += fin.platformFee;
+    }
     const totalPlatformComm = totalCommission - totalAgentComm;
 
-    const totalSellerAmount = filtered.reduce((s, o) => {
-      const snap = o.commission_snapshot;
-      if (snap && Array.isArray(snap.items)) {
-        return s + snap.items.reduce((is: number, item: any) => is + ((item.seller_price || item.unit_price || 0) * (item.quantity || 1)), 0);
-      }
-      return s + (o.total || 0) - (o.platform_fee || 0) - (o.transport_fee || 0);
-    }, 0);
-
-    const dayMap: Record<string, { commission: number; agent: number; platform: number }> = {};
-    for (const o of filtered) {
-      const key = o.created_at.split("T")[0];
-      const snap = o.commission_snapshot;
-      const tc = snap?.total_commission ?? ((o.platform_fee || 0) + (o.agent_commission || 0));
-      const ac = snap?.agent_commission ?? (o.agent_commission || 0);
-      if (!dayMap[key]) dayMap[key] = { commission: 0, agent: 0, platform: 0 };
-      dayMap[key].commission += tc;
-      dayMap[key].agent += ac;
-      dayMap[key].platform += tc - ac;
-    }
     const chartData = Object.entries(dayMap).sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({
       date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       "Total Commission": v.commission,
