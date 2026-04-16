@@ -212,9 +212,12 @@ const AgentDashboard = () => {
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
     const item = itemStatuses.find(i => i.id === itemId);
-    // Refund uses buyer price (includes commission) — full refund without deductions
+    // Match snap item by (seller_id + variation_id) to differentiate same product from different sellers
     const snapItems = pickingOrder?.commission_snapshot?.items || [];
-    const snapItem = snapItems.find((si: any) => si.variation_id === item?.variation_id) || snapItems.find((si: any) => si.product_name === item?.product_name);
+    const snapItem =
+      snapItems.find((si: any) => si.variation_id === item?.variation_id && (si.seller_id || "") === (item?.seller_id || "")) ||
+      snapItems.find((si: any) => si.variation_id === item?.variation_id) ||
+      snapItems.find((si: any) => si.product_name === item?.product_name && (si.seller_id || "") === (item?.seller_id || ""));
     const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
     const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
@@ -243,7 +246,10 @@ const AgentDashboard = () => {
     const totalRefund = itemStatuses
       .filter(i => i.status === "not_available")
       .reduce((s, i) => {
-        const snapItem = snapItems.find((si: any) => si.variation_id === i.variation_id) || snapItems.find((si: any) => si.product_name === i.product_name);
+        const snapItem =
+          snapItems.find((si: any) => si.variation_id === i.variation_id && (si.seller_id || "") === (i.seller_id || "")) ||
+          snapItems.find((si: any) => si.variation_id === i.variation_id) ||
+          snapItems.find((si: any) => si.product_name === i.product_name && (si.seller_id || "") === (i.seller_id || ""));
         const buyerPrice = snapItem?.buyer_price || i.unit_price || 0;
         return s + buyerPrice * (i.quantity || 1);
       }, 0);
@@ -275,7 +281,10 @@ const AgentDashboard = () => {
 
       if (refundId) {
         const refundItemsData = unavailableItems.map((item: any) => {
-          const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id) || snapItems.find((si: any) => si.product_name === item.product_name);
+          const snapItem =
+            snapItems.find((si: any) => si.variation_id === item.variation_id && (si.seller_id || "") === (item.seller_id || "")) ||
+            snapItems.find((si: any) => si.variation_id === item.variation_id) ||
+            snapItems.find((si: any) => si.product_name === item.product_name && (si.seller_id || "") === (item.seller_id || ""));
           const buyerPrice = snapItem?.buyer_price || item.unit_price || 0;
           return {
             refund_id: refundId,
