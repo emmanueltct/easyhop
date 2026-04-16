@@ -637,10 +637,13 @@ const AgentDashboard = () => {
                 {(() => {
                   const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers, detailOrder);
                   return groups.map((group, gi) => {
-                    // Check refund status for items
+                    // Refund match must include seller_id to differentiate same product from different sellers
                     const getItemRefundStatus = (item: any) => {
                       return detailItemStatuses.find(
-                        (ois: any) => (ois.variation_id === item.variation_id || ois.product_name === item.product_name) && ois.status === "not_available"
+                        (ois: any) =>
+                          ois.status === "not_available" &&
+                          (ois.seller_id || "") === (item.seller_id || "") &&
+                          (ois.variation_id === item.variation_id || ois.product_name === item.product_name)
                       );
                     };
                     return (
