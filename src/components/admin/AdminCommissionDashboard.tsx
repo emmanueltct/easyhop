@@ -33,6 +33,7 @@ export default function AdminCommissionDashboard() {
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
   const [sellerProfiles, setSellerProfiles] = useState<Record<string, SellerInfo>>({});
   const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
+  const [refundsByOrder, setRefundsByOrder] = useState<Record<string, any[]>>({});
 
   useEffect(() => {
     const fetch = async () => {
