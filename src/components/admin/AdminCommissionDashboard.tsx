@@ -10,6 +10,7 @@ import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, C
 import { motion } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { createRefundLookup, normalizeRefundItems } from "@/lib/refund-utils";
 
 type DateRange = "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 15;
@@ -52,7 +53,7 @@ export default function AdminCommissionDashboard() {
       const rMap: Record<string, any[]> = {};
       (refundsData || []).forEach((r: any) => {
         if (!rMap[r.order_id]) rMap[r.order_id] = [];
-        (r.refund_items || []).forEach((ri: any) => rMap[r.order_id].push(ri));
+        rMap[r.order_id].push(...normalizeRefundItems(r.refund_items || []));
       });
       setRefundsByOrder(rMap);
 
@@ -166,12 +167,7 @@ export default function AdminCommissionDashboard() {
     const snap = order.commission_snapshot;
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const snapItems = snap && Array.isArray(snap.items) ? snap.items : [];
-    const refundedVariations = new Set<string>();
-    const refundedNames = new Set<string>();
-    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
-      if (ri.variation_id) refundedVariations.add(ri.variation_id);
-      refundedNames.add(ri.product_name);
-    }));
+    const refundLookup = createRefundLookup(detailRefunds, detailItemStatuses);
 
     const items = cartItems.map((ci: any, idx: number) => {
       const si = snapItems[idx] || {};
@@ -179,9 +175,15 @@ export default function AdminCommissionDashboard() {
       const buyerPrice = si.buyer_price || ci.unit_price || 0;
       const commission = si.commission || 0;
       const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
-      const isRefunded = (ci.variation_id && refundedVariations.has(ci.variation_id)) ||
-        detailItemStatuses.some((is: any) => is.variation_id === ci.variation_id && is.status === "not_available");
-      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.variation_id === ci.variation_id || ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
+      const statusMatch = detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id && (is.seller_id || "") === (sellerId || "") && is.product_name === ci.product_name);
+      const refundAmt = refundLookup.getRefundAmount({
+        id: statusMatch?.id,
+        seller_id: sellerId,
+        variation_id: ci.variation_id,
+        product_name: ci.product_name,
+        product_id: ci.product_id,
+      });
+      const isRefunded = refundAmt > 0;
       return { ...ci, sellerPrice, buyerPrice, commission, sellerId, isRefunded, refundAmt };
     });
 
@@ -349,7 +351,7 @@ export default function AdminCommissionDashboard() {
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
           {detailOrder && (() => {
             const grouped = getGroupedItems(detailOrder);
-            const fin = getAdjustedOrderFinancials(detailOrder, refundsByOrder[detailOrder.id] || detailRefunds.flatMap((r: any) => r.refund_items || []));
+            const fin = getAdjustedOrderFinancials(detailOrder, refundsByOrder[detailOrder.id] || normalizeRefundItems(detailRefunds.flatMap((r: any) => r.refund_items || [])));
             const totalRefunds = fin.refundTotal;
             const totalBuyerPaid = fin.buyerPayableTotal - fin.refundTotal;
             const totalFee = fin.totalCommission;

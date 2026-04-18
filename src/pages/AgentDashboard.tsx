@@ -18,6 +18,8 @@ import {
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { formatDateTime } from "@/lib/formatters";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { normalizeRefundItems } from "@/lib/refund-utils";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -297,7 +299,39 @@ const AgentDashboard = () => {
             reason: "Item not available during shopping",
           };
         });
-        await supabase.from("refund_items").insert(refundItemsData);
+
+        const { data: existingRefundItems } = await supabase
+          .from("refund_items")
+          .select("id, order_item_status_id")
+          .eq("refund_id", refundId);
+
+        const existingByStatusId = new Map((existingRefundItems || []).map((item: any) => [item.order_item_status_id, item]));
+        const updates = refundItemsData.filter((item: any) => existingByStatusId.has(item.order_item_status_id));
+        const inserts = refundItemsData.filter((item: any) => !existingByStatusId.has(item.order_item_status_id));
+
+        await Promise.all([
+          ...updates.map((item: any) => supabase.from("refund_items").update(item).eq("id", existingByStatusId.get(item.order_item_status_id)?.id)),
+          inserts.length > 0 ? supabase.from("refund_items").insert(inserts) : Promise.resolve(),
+        ]);
+
+        const { data: allRefunds } = await supabase.from("refunds").select("*, refund_items(*)").eq("order_id", pickingOrder.id);
+        const normalizedRefundItems = normalizeRefundItems((allRefunds || []).flatMap((refund: any) => refund.refund_items || []));
+        const adjusted = getAdjustedOrderFinancials(pickingOrder, normalizedRefundItems);
+
+        await supabase.from("orders").update({
+          refund_amount: adjusted.refundTotal,
+          platform_fee: adjusted.platformFee,
+          agent_commission: adjusted.agentCommission,
+          commission_snapshot: {
+            ...(pickingOrder.commission_snapshot || {}),
+            total_commission: adjusted.totalCommission,
+            agent_commission: adjusted.agentCommission,
+            platform_fee: adjusted.platformFee,
+            seller_receives: adjusted.sellerNet,
+            buyer_pays: adjusted.buyerPayableTotal,
+            refund_total: adjusted.refundTotal,
+          },
+        } as any).eq("id", pickingOrder.id);
 
         await supabase.from("refund_logs").insert({
           refund_id: refundId,
