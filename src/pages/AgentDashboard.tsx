@@ -19,7 +19,7 @@ import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
-import { normalizeRefundItems } from "@/lib/refund-utils";
+import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -233,12 +233,16 @@ const AgentDashboard = () => {
   // Seller resolution for order detail
   const [detailSellers, setDetailSellers] = useState<Record<string, SellerProfile>>({});
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
+  const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
   const fetchSellersForOrder = async (order: any) => {
     const sellers = await resolveSellers(order);
     setDetailSellers(sellers);
-    // Also fetch item statuses for refund highlighting
-    const { data: ois } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    const [{ data: ois }, { data: refunds }] = await Promise.all([
+      supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
+      supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+    ]);
     setDetailItemStatuses(ois || []);
+    setDetailRefunds(refunds || []);
   };
 
   const handleFinishPicking = async () => {
