@@ -1,3 +1,5 @@
+import { buildRefundCompositeKey, normalizeRefundItems } from "@/lib/refund-utils";
+
 export interface NormalizedOrderItem {
   productId?: string;
   productName?: string;
@@ -22,12 +24,7 @@ export interface NormalizedOrderItem {
 
 /** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
 function getRefundKey(item: any) {
-  const seller = item?.seller_id || "";
-  const variation = item?.variation_id || "";
-  const product = item?.product_id || "";
-  const name = item?.product_name || "";
-  // Use multiple keys to maximize match chance
-  return `${seller}|${variation}|${product}|${name}`;
+  return buildRefundCompositeKey(item);
 }
 
 function getItemMatchKeys(item: any) {
@@ -47,17 +44,30 @@ function getItemMatchKeys(item: any) {
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
   const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
   const snapshotItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+  const commissionMode = order?.commission_snapshot?.commission_mode;
 
   return cartItems.map((cartItem: any, index: number) => {
     const snapshotItem = snapshotItems[index] || {};
     const quantity = Number(cartItem.quantity ?? snapshotItem.quantity ?? 1);
-    const sellerPrice = Number(snapshotItem.seller_price ?? cartItem.unit_price ?? 0);
-    const sellerLineTotal = Number(snapshotItem.seller_line_total ?? sellerPrice * quantity);
-    const buyerPrice = Number(snapshotItem.buyer_price ?? cartItem.unit_price ?? sellerPrice);
-    const buyerLineTotal = Number(snapshotItem.buyer_line_total ?? buyerPrice * quantity);
-    const commissionTotal = Number(snapshotItem.commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
-    const buyerCommissionTotal = Number(snapshotItem.buyer_commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
-    const sellerCommissionTotal = Number(snapshotItem.seller_commission_total ?? 0);
+    const cartBuyerPrice = Number(cartItem.unit_price ?? 0);
+
+    let sellerPrice = Number(snapshotItem.seller_price ?? cartBuyerPrice ?? 0);
+    let sellerLineTotal = Number(snapshotItem.seller_line_total ?? sellerPrice * quantity);
+    let buyerPrice = Number(snapshotItem.buyer_price ?? cartBuyerPrice ?? sellerPrice);
+    let buyerLineTotal = Number(snapshotItem.buyer_line_total ?? buyerPrice * quantity);
+    let commissionTotal = Number(snapshotItem.commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
+    let buyerCommissionTotal = Number(snapshotItem.buyer_commission_total ?? Math.max(0, buyerLineTotal - sellerLineTotal));
+    let sellerCommissionTotal = Number(snapshotItem.seller_commission_total ?? 0);
+
+    if (commissionMode === "embedded") {
+      buyerPrice = cartBuyerPrice || Number(snapshotItem.buyer_price ?? snapshotItem.seller_price ?? 0);
+      buyerLineTotal = buyerPrice * quantity;
+      commissionTotal = Number(snapshotItem.commission_total ?? snapshotItem.buyer_commission_total ?? 0);
+      buyerCommissionTotal = Number(snapshotItem.buyer_commission_total ?? commissionTotal);
+      sellerCommissionTotal = Number(snapshotItem.seller_commission_total ?? 0);
+      sellerLineTotal = Math.max(0, buyerLineTotal - buyerCommissionTotal);
+      sellerPrice = quantity > 0 ? Math.round(sellerLineTotal / quantity) : sellerLineTotal;
+    }
 
     return {
       productId: cartItem.product_id,
@@ -86,10 +96,10 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
 export function withRefundStatus(order: any, refundSources: any[] = []) {
   const refundMap = new Map<string, number>();
 
-  refundSources.forEach((refundItem) => {
+  normalizeRefundItems(refundSources).forEach((refundItem) => {
     const key = getRefundKey(refundItem);
     if (!key) return;
-    refundMap.set(key, (refundMap.get(key) || 0) + Number(refundItem.refund_amount || 0));
+    refundMap.set(key, Math.max(refundMap.get(key) || 0, Number(refundItem.refund_amount || 0)));
   });
 
   return getOrderSnapshotItems(order).map((item) => {

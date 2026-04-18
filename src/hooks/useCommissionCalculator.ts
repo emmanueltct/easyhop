@@ -27,6 +27,7 @@ export interface PerItemData {
   unit?: string;
   unitQuantity?: number;
   sellerId?: string | null;
+  priceIncludesCommission?: boolean;
 }
 
 export interface CommissionItemBreakdown {
@@ -132,6 +133,39 @@ function allocateIntegers(total: number, weights: number[]) {
   return allocated;
 }
 
+function inferEmbeddedUnitAmounts(ruleType: string, ranges: any, buyerUnitPrice: number, fallbackPercent: number) {
+  const safeBuyerPrice = Math.max(0, Number(buyerUnitPrice || 0));
+
+  if (ruleType === "global_percentage") {
+    const pct = Array.isArray(ranges) && ranges.length > 0 ? Number(ranges[0]?.percentage || fallbackPercent) : fallbackPercent;
+    const sellerPrice = pct > 0 ? Math.round((safeBuyerPrice * 100) / (100 + pct)) : safeBuyerPrice;
+    return { sellerPrice, commission: Math.max(0, safeBuyerPrice - sellerPrice) };
+  }
+
+  if (Array.isArray(ranges) && ranges.length > 0) {
+    for (const range of ranges) {
+      if (ruleType === "fixed_range") {
+        const commission = Math.max(0, Number(range.fixed_amount || 0));
+        const sellerPrice = Math.max(0, safeBuyerPrice - commission);
+        if (sellerPrice >= Number(range.min || 0) && sellerPrice <= Number(range.max || 0)) {
+          return { sellerPrice, commission: Math.max(0, safeBuyerPrice - sellerPrice) };
+        }
+      }
+
+      if (ruleType === "percentage_range") {
+        const pct = Math.max(0, Number(range.percentage || 0));
+        const sellerPrice = pct > 0 ? Math.round((safeBuyerPrice * 100) / (100 + pct)) : safeBuyerPrice;
+        if (sellerPrice >= Number(range.min || 0) && sellerPrice <= Number(range.max || 0)) {
+          return { sellerPrice, commission: Math.max(0, safeBuyerPrice - sellerPrice) };
+        }
+      }
+    }
+  }
+
+  const fallbackSellerPrice = fallbackPercent > 0 ? Math.round((safeBuyerPrice * 100) / (100 + fallbackPercent)) : safeBuyerPrice;
+  return { sellerPrice: fallbackSellerPrice, commission: Math.max(0, safeBuyerPrice - fallbackSellerPrice) };
+}
+
 export function getCalculationMethodLabel(method: string, commissionMode?: string) {
   const productBased = commissionMode === "embedded" || commissionMode === "seller";
 
@@ -158,9 +192,37 @@ export function computeCommission(
   const buyerSharePct = Number(fees.commission_buyer_share || 0);
   const sellerSharePct = Number(fees.commission_seller_share || 0);
   const itemsInput = (perItemData || []).filter((item) => Number(item.quantity || 0) > 0);
+  const embeddedItemBreakdown = itemsInput.map((item) => {
+    const quantity = Number(item.quantity || 0);
+    if (mode === "embedded" && item.priceIncludesCommission) {
+      const buyerPrice = Number(item.unitPrice || 0);
+      const inferred = inferEmbeddedUnitAmounts(method, ranges, buyerPrice, fallbackPct);
+      return {
+        sellerPrice: inferred.sellerPrice,
+        buyerPrice,
+        sellerLineTotal: inferred.sellerPrice * quantity,
+        buyerLineTotal: buyerPrice * quantity,
+        commissionTotal: inferred.commission * quantity,
+      };
+    }
+
+    const sellerPrice = Number(item.unitPrice || 0);
+    const commissionPerUnit = mode === "embedded"
+      ? calculateFromRule(method, ranges, sellerPrice, fallbackPct)
+      : 0;
+    return {
+      sellerPrice,
+      buyerPrice: sellerPrice + commissionPerUnit,
+      sellerLineTotal: sellerPrice * quantity,
+      buyerLineTotal: (sellerPrice + commissionPerUnit) * quantity,
+      commissionTotal: commissionPerUnit * quantity,
+    };
+  });
 
   const sellerSubtotal = itemsInput.length > 0
-    ? itemsInput.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0)
+    ? (mode === "embedded"
+      ? embeddedItemBreakdown.reduce((sum, item) => sum + item.sellerLineTotal, 0)
+      : itemsInput.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0))
     : orderAmount;
 
   let baseValue = sellerSubtotal;
@@ -170,6 +232,9 @@ export function computeCommission(
   if (itemsInput.length > 0) {
     if (mode === "embedded" || mode === "seller") {
       itemCommissionTotals = itemsInput.map((item) => {
+        if (mode === "embedded" && item.priceIncludesCommission) {
+          return inferEmbeddedUnitAmounts(method, ranges, Number(item.unitPrice || 0), fallbackPct).commission * Number(item.quantity || 0);
+        }
         const commissionPerUnit = calculateFromRule(method, ranges, Number(item.unitPrice || 0), fallbackPct);
         return commissionPerUnit * Number(item.quantity || 0);
       });
@@ -201,12 +266,18 @@ export function computeCommission(
 
   const items: CommissionItemBreakdown[] = itemsInput.map((item, index) => {
     const quantity = Number(item.quantity || 0);
-    const sellerPrice = Number(item.unitPrice || 0);
-    const sellerLineTotal = sellerPrice * quantity;
     const commissionTotal = itemCommissionTotals[index] || 0;
     const buyerCommissionTotal = buyerCommissionTotals[index] || 0;
     const sellerCommissionTotal = sellerCommissionTotals[index] || 0;
-    const buyerLineTotal = sellerLineTotal + buyerCommissionTotal;
+    const embeddedBreakdown = mode === "embedded" ? embeddedItemBreakdown[index] : null;
+    const sellerPrice = embeddedBreakdown ? embeddedBreakdown.sellerPrice : Number(item.unitPrice || 0);
+    const sellerLineTotal = embeddedBreakdown ? embeddedBreakdown.sellerLineTotal : sellerPrice * quantity;
+    const buyerLineTotal = mode === "embedded"
+      ? (embeddedBreakdown?.buyerLineTotal || sellerLineTotal)
+      : sellerLineTotal + buyerCommissionTotal;
+    const buyerPrice = mode === "embedded"
+      ? (embeddedBreakdown?.buyerPrice || Number(item.unitPrice || 0))
+      : (quantity > 0 ? Math.round(buyerLineTotal / quantity) : buyerLineTotal);
 
     return {
       product_id: item.productId,
@@ -218,7 +289,7 @@ export function computeCommission(
       quantity,
       seller_price: sellerPrice,
       seller_line_total: sellerLineTotal,
-      buyer_price: quantity > 0 ? Math.round(buyerLineTotal / quantity) : buyerLineTotal,
+      buyer_price: buyerPrice,
       buyer_line_total: buyerLineTotal,
       commission: quantity > 0 ? Math.round(commissionTotal / quantity) : commissionTotal,
       commission_total: commissionTotal,

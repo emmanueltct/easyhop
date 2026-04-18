@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { commissionModeLabels, getCalculationMethodLabel } from "@/hooks/useCommissionCalculator";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { normalizeRefundItems } from "@/lib/refund-utils";
 import { formatDateTime } from "@/lib/formatters";
 import { Eye, Search, ChevronLeft, ChevronRight, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default function AdminCommissionReports() {
       const rMap: Record<string, any[]> = {};
       (refunds || []).forEach((r: any) => {
         if (!rMap[r.order_id]) rMap[r.order_id] = [];
-        (r.refund_items || []).forEach((ri: any) => rMap[r.order_id].push(ri));
+        rMap[r.order_id].push(...normalizeRefundItems(r.refund_items || []));
       });
       setRefundsByOrder(rMap);
       setLoading(false);
