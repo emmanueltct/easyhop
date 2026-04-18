@@ -345,11 +345,12 @@ export default function AdminOrderAnalysis() {
                 ))}
 
                 <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
-                  <h4 className="font-semibold text-foreground mb-2">Order Summary</h4>
+                  <h4 className="font-semibold text-foreground mb-2">Order Summary (Refund-Adjusted)</h4>
                   <div className="flex justify-between"><span>Total Buyer Paid</span><strong>{(detailOrder.total || 0).toLocaleString()} RWF</strong></div>
-                  <div className="flex justify-between"><span>Total Fee</span><strong className="text-primary">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</strong></div>
-                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{(detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
-                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{((detailOrder.platform_fee || 0) - (detailOrder.agent_commission || 0)).toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between"><span>Total Commission</span><strong className="text-primary">{adjusted.totalCommission.toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{adjusted.agentCommission.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{adjusted.platformFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Seller Net (after commission)</span><span>{adjusted.sellerNet.toLocaleString()} RWF</span></div>
                   <div className="flex justify-between text-muted-foreground"><span>Transport</span><span>{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
                   {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
                     <div className="flex justify-between text-muted-foreground text-xs"><span>↳ Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</span></div>
