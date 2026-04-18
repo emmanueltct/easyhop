@@ -93,12 +93,12 @@ export default function AdminOrderAnalysis() {
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const totals = filtered.reduce((acc, o) => ({
-    revenue: acc.revenue + o.total,
+    revenue: acc.revenue + o.total - (o.refund_total || 0),
     seller: acc.seller + o.seller_revenue,
-    agent: acc.agent + (o.agent_commission || 0),
+    agent: acc.agent + (o.adjusted_agent_commission ?? o.agent_commission ?? 0),
     transport: acc.transport + (o.transport_fee || 0),
     system: acc.system + o.system_commission,
-    platform: acc.platform + (o.platform_fee || 0),
+    platform: acc.platform + (o.adjusted_total_commission ?? o.platform_fee ?? 0),
   }), { revenue: 0, seller: 0, agent: 0, transport: 0, system: 0, platform: 0 });
 
   const openDetail = async (order: any) => {
@@ -219,7 +219,7 @@ export default function AdminOrderAnalysis() {
                   <td className="px-3 py-3 font-bold text-foreground">{o.total.toLocaleString()}</td>
                   <td className="px-3 py-3 text-foreground">{o.seller_revenue.toLocaleString()}</td>
                   <td className="px-3 py-3">
-                    <p className="text-foreground">{(o.agent_commission || 0).toLocaleString()}</p>
+                    <p className="text-foreground">{(o.adjusted_agent_commission ?? o.agent_commission ?? 0).toLocaleString()}</p>
                     <p className="text-xs text-muted-foreground">{o.agent_name}</p>
                   </td>
                   <td className="px-3 py-3">
