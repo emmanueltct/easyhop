@@ -19,7 +19,7 @@ import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
-import { normalizeRefundItems } from "@/lib/refund-utils";
+import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -233,12 +233,16 @@ const AgentDashboard = () => {
   // Seller resolution for order detail
   const [detailSellers, setDetailSellers] = useState<Record<string, SellerProfile>>({});
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
+  const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
   const fetchSellersForOrder = async (order: any) => {
     const sellers = await resolveSellers(order);
     setDetailSellers(sellers);
-    // Also fetch item statuses for refund highlighting
-    const { data: ois } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    const [{ data: ois }, { data: refunds }] = await Promise.all([
+      supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
+      supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+    ]);
     setDetailItemStatuses(ois || []);
+    setDetailRefunds(refunds || []);
   };
 
   const handleFinishPicking = async () => {
@@ -648,13 +652,22 @@ const AgentDashboard = () => {
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Commission: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
           </DialogHeader>
-          {detailOrder && (
+          {detailOrder && (() => {
+            const refundSources = [
+              ...detailRefunds.flatMap((r: any) => r.refund_items || []),
+              ...detailItemStatuses.filter((s: any) => s.status === "not_available"),
+            ];
+            const adjusted = getAdjustedOrderFinancials(detailOrder, refundSources);
+            const refundLookup = createRefundLookup(detailRefunds, detailItemStatuses);
+            return (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1 text-foreground">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                {(detailOrder as any).refund_amount > 0 && (
-                  <div className="col-span-2"><span className="text-muted-foreground">Refund:</span> <span className="font-bold ml-1 text-destructive">{(detailOrder as any).refund_amount.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Commission:</span> <span className="font-semibold ml-1 text-primary">{adjusted.totalCommission.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Agent Fee:</span> <span className="font-semibold ml-1 text-foreground">{adjusted.agentCommission.toLocaleString()} RWF</span></div>
+                {adjusted.refundTotal > 0 && (
+                  <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
               </div>
               {detailOrder.delivery_address && (
@@ -669,20 +682,22 @@ const AgentDashboard = () => {
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {(() => {
-                  const groups = groupBySeller(detailOrder.cart_snapshot, detailSellers, detailOrder);
+                  // Group adjusted items by seller for consistent refund-aware display
+                  const groupsMap: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
+                  adjusted.items.forEach((item: any) => {
+                    const sid = item.sellerId || "unknown";
+                    if (!groupsMap[sid]) {
+                      groupsMap[sid] = { seller: detailSellers[sid] || null, sellerId: sid, items: [] };
+                    }
+                    groupsMap[sid].items.push(item);
+                  });
+                  const groups = Object.values(groupsMap);
                   return groups.map((group, gi) => {
-                    // Refund match must include seller_id to differentiate same product from different sellers
-                    const getItemRefundStatus = (item: any) => {
-                      return detailItemStatuses.find(
-                        (ois: any) =>
-                          ois.status === "not_available" &&
-                          (ois.seller_id || "") === (item.seller_id || "") &&
-                          (ois.variation_id === item.variation_id || ois.product_name === item.product_name)
-                      );
-                    };
+                    const sellerCommission = group.items.filter((i: any) => !i.isRefunded).reduce((s: number, i: any) => s + i.commissionTotal, 0);
+                    const sellerRefund = group.items.reduce((s: number, i: any) => s + (i.isRefunded ? i.refundAmt : 0), 0);
                     return (
                       <div key={gi} className="space-y-2">
-                        <div className="flex items-center gap-2 border-b pb-1">
+                        <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
                           <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
                           {group.seller?.phone && (
                             <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
@@ -691,30 +706,37 @@ const AgentDashboard = () => {
                             <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Mail className="h-2.5 w-2.5" />{group.seller.email}</span>
                           )}
                         </div>
-                        {group.items.map((item: any, i: number) => {
-                          const refunded = getItemRefundStatus(item);
-                          return (
-                            <div key={i} className={`rounded-lg border p-3 ${refunded ? "border-destructive/40 bg-destructive/5" : ""}`}>
-                              <div className="flex justify-between">
-                                <div className="flex items-center gap-2">
-                                  <p className="font-medium text-foreground">{item.product_name}</p>
-                                  {refunded && <Badge variant="destructive" className="text-[10px] h-5">Refunded</Badge>}
-                                </div>
-                                <span className={`font-semibold ${refunded ? "text-destructive line-through" : "text-foreground"}`}>
-                                  {((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF
-                                </span>
+                        {group.items.map((item: any, i: number) => (
+                          <div key={i} className={`rounded-lg border p-3 ${item.isRefunded ? "border-destructive/40 bg-destructive/5" : ""}`}>
+                            <div className="flex justify-between">
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium text-foreground">{item.productName}</p>
+                                {item.isRefunded && <Badge variant="destructive" className="text-[10px] h-5">Refunded</Badge>}
                               </div>
-                              <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_quantity} {item.unit} @ {item.unit_price?.toLocaleString()} RWF</p>
+                              <span className={`font-semibold ${item.isRefunded ? "text-destructive line-through" : "text-foreground"}`}>
+                                {(item.quantity * item.buyerPrice).toLocaleString()} RWF
+                              </span>
                             </div>
-                          );
-                        })}
+                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unitQuantity || 1} {item.unit} @ Buyer {item.buyerPrice?.toLocaleString()} RWF</p>
+                            {item.commissionTotal > 0 && (
+                              <p className={`text-[10px] ${item.isRefunded ? "text-muted-foreground line-through" : "text-primary"}`}>
+                                Commission: {item.commissionTotal.toLocaleString()} RWF
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                        <div className="flex justify-between text-[11px] px-1">
+                          <span className="text-muted-foreground">Seller commission: <strong className="text-foreground">{sellerCommission.toLocaleString()} RWF</strong></span>
+                          {sellerRefund > 0 && <span className="text-destructive">Refund: -{sellerRefund.toLocaleString()} RWF</span>}
+                        </div>
                       </div>
                     );
                   });
                 })()}
               </div>
             </div>
-          )}
+            );
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
           </DialogFooter>

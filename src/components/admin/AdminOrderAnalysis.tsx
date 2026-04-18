@@ -6,6 +6,7 @@ import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone, Mail } from "l
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 
 const PAGE_SIZE = 10;
 
@@ -23,25 +24,40 @@ export default function AdminOrderAnalysis() {
   useEffect(() => {
     const fetch = async () => {
       setLoading(true);
-      const [{ data: ordersData }, { data: profiles }, { data: drivers }] = await Promise.all([
+      const [{ data: ordersData }, { data: profiles }, { data: drivers }, { data: allRefunds }, { data: allItemStatuses }] = await Promise.all([
         supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
         supabase.from("profiles").select("user_id, full_name, phone, email"),
         supabase.from("drivers").select("id, name, phone, email"),
+        supabase.from("refunds").select("*, refund_items(*)"),
+        supabase.from("order_item_statuses").select("*"),
       ]);
-      
+
       const profileMap: Record<string, any> = {};
       (profiles || []).forEach((p: any) => { profileMap[p.user_id] = p; });
       const driverMap: Record<string, any> = {};
       (drivers || []).forEach((d: any) => { driverMap[d.id] = d; });
 
+      // Group refunds and item statuses by order_id for fast lookup
+      const refundsByOrder: Record<string, any[]> = {};
+      (allRefunds || []).forEach((r: any) => {
+        if (!refundsByOrder[r.order_id]) refundsByOrder[r.order_id] = [];
+        refundsByOrder[r.order_id].push(r);
+      });
+      const statusesByOrder: Record<string, any[]> = {};
+      (allItemStatuses || []).forEach((s: any) => {
+        if (!statusesByOrder[s.order_id]) statusesByOrder[s.order_id] = [];
+        statusesByOrder[s.order_id].push(s);
+      });
+
       setOrders((ordersData || []).map((o: any) => {
         const buyer = profileMap[o.user_id];
         const agent = o.assigned_agent_id ? profileMap[o.assigned_agent_id] : null;
         const driver = o.driver_id ? driverMap[o.driver_id] : null;
-        const itemsTotal = Array.isArray(o.cart_snapshot)
-          ? o.cart_snapshot.reduce((s: number, i: any) => s + (i.unit_price || 0) * (i.quantity || 1), 0)
-          : 0;
-        const systemCommission = (o.platform_fee || 0) - (o.agent_commission || 0);
+        const refundSources = [
+          ...(refundsByOrder[o.id] || []).flatMap((r: any) => r.refund_items || []),
+          ...((statusesByOrder[o.id] || []).filter((s: any) => s.status === "not_available")),
+        ];
+        const adjusted = getAdjustedOrderFinancials(o, refundSources);
         return {
           ...o,
           buyer_name: buyer?.full_name || "Unknown",
@@ -53,9 +69,12 @@ export default function AdminOrderAnalysis() {
           driver_name: driver?.name || "—",
           driver_phone: driver?.phone || "",
           driver_email: driver?.email || "",
-          items_total: itemsTotal,
-          seller_revenue: itemsTotal,
-          system_commission: Math.max(0, systemCommission),
+          items_total: adjusted.buyerItemsTotal,
+          seller_revenue: adjusted.sellerGross,
+          system_commission: adjusted.platformFee,
+          adjusted_agent_commission: adjusted.agentCommission,
+          adjusted_total_commission: adjusted.totalCommission,
+          refund_total: adjusted.refundTotal,
           _profileMap: profileMap,
         };
       }));
@@ -74,12 +93,12 @@ export default function AdminOrderAnalysis() {
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const totals = filtered.reduce((acc, o) => ({
-    revenue: acc.revenue + o.total,
+    revenue: acc.revenue + o.total - (o.refund_total || 0),
     seller: acc.seller + o.seller_revenue,
-    agent: acc.agent + (o.agent_commission || 0),
+    agent: acc.agent + (o.adjusted_agent_commission ?? o.agent_commission ?? 0),
     transport: acc.transport + (o.transport_fee || 0),
     system: acc.system + o.system_commission,
-    platform: acc.platform + (o.platform_fee || 0),
+    platform: acc.platform + (o.adjusted_total_commission ?? o.platform_fee ?? 0),
   }), { revenue: 0, seller: 0, agent: 0, transport: 0, system: 0, platform: 0 });
 
   const openDetail = async (order: any) => {
@@ -110,39 +129,36 @@ export default function AdminOrderAnalysis() {
   };
 
   const getGroupedItems = (order: any) => {
-    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const snap = order.commission_snapshot;
-    const snapItems = snap && Array.isArray(snap.items) ? snap.items : [];
-    const refundedVariations = new Set<string>();
-    const refundedNames = new Set<string>();
-    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
-      if (ri.variation_id) refundedVariations.add(ri.variation_id);
-      refundedNames.add(ri.product_name);
-    }));
+    const refundSources = [
+      ...detailRefunds.flatMap((r: any) => r.refund_items || []),
+      ...detailItemStatuses.filter((s: any) => s.status === "not_available"),
+    ];
+    const adjusted = getAdjustedOrderFinancials(order, refundSources);
 
-    const items = cartItems.map((ci: any, idx: number) => {
-      const si = snapItems[idx] || {};
-      const sellerPrice = si.seller_price || ci.unit_price || 0;
-      const buyerPrice = si.buyer_price || ci.unit_price || 0;
-      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
-      const isRefunded = (ci.variation_id && refundedVariations.has(ci.variation_id)) ||
-        detailItemStatuses.some((is: any) => is.variation_id === ci.variation_id && is.status === "not_available");
-      const refundAmt = isRefunded ? detailRefunds.flatMap((r: any) => r.refund_items || []).find((ri: any) => ri.variation_id === ci.variation_id || ri.product_name === ci.product_name)?.refund_amount || 0 : 0;
-      return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
-    });
-
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
-    items.forEach((item: any) => {
-      const key = item.sellerId;
-      if (!grouped[key]) {
-        const sp = sellerProfiles[key];
-        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0 };
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number; commissionTotal: number }> = {};
+    adjusted.items.forEach((item: any) => {
+      const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
+      if (!grouped[sellerId]) {
+        const sp = sellerProfiles[sellerId];
+        grouped[sellerId] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
       }
-      grouped[key].items.push(item);
-      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
-      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
+      grouped[sellerId].items.push({
+        product_name: item.productName,
+        quantity: item.quantity,
+        sellerPrice: item.sellerPrice,
+        buyerPrice: item.buyerPrice,
+        isRefunded: item.isRefunded,
+        refundAmt: item.refundAmt,
+        commissionTotal: item.commissionTotal,
+      });
+      if (!item.isRefunded) {
+        grouped[sellerId].sellerTotal += item.sellerLineTotal;
+        grouped[sellerId].commissionTotal += item.commissionTotal;
+      } else {
+        grouped[sellerId].refundTotal += item.refundAmt;
+      }
     });
-    return grouped;
+    return { grouped, adjusted };
   };
 
   if (loading) return <div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
@@ -203,7 +219,7 @@ export default function AdminOrderAnalysis() {
                   <td className="px-3 py-3 font-bold text-foreground">{o.total.toLocaleString()}</td>
                   <td className="px-3 py-3 text-foreground">{o.seller_revenue.toLocaleString()}</td>
                   <td className="px-3 py-3">
-                    <p className="text-foreground">{(o.agent_commission || 0).toLocaleString()}</p>
+                    <p className="text-foreground">{(o.adjusted_agent_commission ?? o.agent_commission ?? 0).toLocaleString()}</p>
                     <p className="text-xs text-muted-foreground">{o.agent_name}</p>
                   </td>
                   <td className="px-3 py-3">
@@ -245,8 +261,8 @@ export default function AdminOrderAnalysis() {
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Financial Detail</DialogTitle></DialogHeader>
           {detailOrder && (() => {
-            const grouped = getGroupedItems(detailOrder);
-            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
+            const { grouped, adjusted } = getGroupedItems(detailOrder);
+            const totalRefunds = adjusted.refundTotal;
 
             return (
               <div className="space-y-5 text-sm">
@@ -329,11 +345,12 @@ export default function AdminOrderAnalysis() {
                 ))}
 
                 <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
-                  <h4 className="font-semibold text-foreground mb-2">Order Summary</h4>
+                  <h4 className="font-semibold text-foreground mb-2">Order Summary (Refund-Adjusted)</h4>
                   <div className="flex justify-between"><span>Total Buyer Paid</span><strong>{(detailOrder.total || 0).toLocaleString()} RWF</strong></div>
-                  <div className="flex justify-between"><span>Total Fee</span><strong className="text-primary">{(detailOrder.platform_fee || 0).toLocaleString()} RWF</strong></div>
-                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{(detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
-                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{((detailOrder.platform_fee || 0) - (detailOrder.agent_commission || 0)).toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between"><span>Total Commission</span><strong className="text-primary">{adjusted.totalCommission.toLocaleString()} RWF</strong></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Agent Fee</span><span>{adjusted.agentCommission.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>↳ Platform Fee</span><span>{adjusted.platformFee.toLocaleString()} RWF</span></div>
+                  <div className="flex justify-between text-muted-foreground"><span>Seller Net (after commission)</span><span>{adjusted.sellerNet.toLocaleString()} RWF</span></div>
                   <div className="flex justify-between text-muted-foreground"><span>Transport</span><span>{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
                   {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
                     <div className="flex justify-between text-muted-foreground text-xs"><span>↳ Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</span></div>

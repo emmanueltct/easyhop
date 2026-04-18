@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail } from "lucide-react";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { formatDateTime } from "@/lib/formatters";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { createRefundLookup } from "@/lib/refund-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -192,51 +194,42 @@ export default function AdminOrderManagement() {
     setSellerProfiles(sellers);
   };
 
+  const getOrderAdjusted = (order: OrderRow) => {
+    const refundLookup = createRefundLookup(detailRefunds, detailItemStatuses);
+    const adjusted = getAdjustedOrderFinancials(order, [
+      ...detailRefunds.flatMap((r: any) => r.refund_items || []),
+      ...detailItemStatuses.filter((s: any) => s.status === "not_available"),
+    ]);
+    return { adjusted, refundLookup };
+  };
+
   const getGroupedItems = (order: OrderRow) => {
-    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const snap = order.commission_snapshot;
-    const snapItems = snap && Array.isArray(snap?.items) ? snap.items : [];
-    // Match refunds using seller_id + variation_id (or product_name) — same product from different sellers must be differentiated
-    const refundedKeys = new Set<string>();
-    const refundAmtMap = new Map<string, number>();
-    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
-      // Resolve variation_id via order_item_status_id
-      const ois = (detailItemStatuses || []).find((s: any) => s.id === ri.order_item_status_id);
-      const variationId = ois?.variation_id || "";
-      const sellerId = ri.seller_id || ois?.seller_id || "";
-      const key = `${sellerId}|${variationId}|${ri.product_name}`;
-      refundedKeys.add(key);
-      refundAmtMap.set(key, (refundAmtMap.get(key) || 0) + Number(ri.refund_amount || 0));
-    }));
-    detailItemStatuses.forEach((is: any) => {
-      if (is.status === "not_available") {
-        refundedKeys.add(`${is.seller_id || ""}|${is.variation_id || ""}|${is.product_name}`);
+    const { adjusted } = getOrderAdjusted(order);
+
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number; commissionTotal: number }> = {};
+    adjusted.items.forEach((item: any) => {
+      const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
+      if (!grouped[sellerId]) {
+        const sp = sellerProfiles[sellerId];
+        grouped[sellerId] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
+      }
+      grouped[sellerId].items.push({
+        product_name: item.productName,
+        quantity: item.quantity,
+        sellerPrice: item.sellerPrice,
+        buyerPrice: item.buyerPrice,
+        isRefunded: item.isRefunded,
+        refundAmt: item.refundAmt,
+        commissionTotal: item.commissionTotal,
+      });
+      if (!item.isRefunded) {
+        grouped[sellerId].sellerTotal += item.sellerLineTotal;
+        grouped[sellerId].commissionTotal += item.commissionTotal;
+      } else {
+        grouped[sellerId].refundTotal += item.refundAmt;
       }
     });
-
-    const items = cartItems.map((ci: any, idx: number) => {
-      const si = snapItems[idx] || {};
-      const sellerPrice = si.seller_price || ci.unit_price || 0;
-      const buyerPrice = si.buyer_price || ci.unit_price || 0;
-      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
-      const matchKey = `${sellerId}|${ci.variation_id || ""}|${ci.product_name}`;
-      const isRefunded = refundedKeys.has(matchKey);
-      const refundAmt = isRefunded ? (refundAmtMap.get(matchKey) || buyerPrice * (ci.quantity || 1)) : 0;
-      return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
-    });
-
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
-    items.forEach((item: any) => {
-      const key = item.sellerId;
-      if (!grouped[key]) {
-        const sp = sellerProfiles[key];
-        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0 };
-      }
-      grouped[key].items.push(item);
-      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
-      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
-    });
-    return grouped;
+    return { grouped, adjusted };
   };
 
   const filtered = orders.filter(o => {
@@ -342,8 +335,11 @@ export default function AdminOrderManagement() {
             <DialogDescription>{detailOrder?.user_name} — {detailOrder?.market_id}</DialogDescription>
           </DialogHeader>
           {detailOrder && (() => {
-            const grouped = getGroupedItems(detailOrder);
-            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
+            const { grouped, adjusted } = getGroupedItems(detailOrder);
+            const totalRefunds = adjusted.refundTotal;
+            const adjustedTotalCommission = adjusted.totalCommission;
+            const adjustedAgentCommission = adjusted.agentCommission;
+            const adjustedPlatformFee = adjusted.platformFee;
 
             return (
               <div className="space-y-4">
@@ -351,9 +347,9 @@ export default function AdminOrderManagement() {
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
                   <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Commission Mode:</span> <span className="text-foreground ml-1 text-xs">{(detailOrder.commission_snapshot as any)?.commission_mode || "—"}</span></div>
-                  <div><span className="text-muted-foreground">Total Commission:</span> <span className="text-primary font-semibold ml-1">{((detailOrder.commission_snapshot as any)?.total_commission || detailOrder.platform_fee + detailOrder.agent_commission || 0).toLocaleString()} RWF</span></div>
-                  <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{detailOrder.platform_fee.toLocaleString()} RWF</span></div>
-                  <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{detailOrder.agent_commission.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Total Commission:</span> <span className="text-primary font-semibold ml-1">{adjustedTotalCommission.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{adjustedPlatformFee.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{adjustedAgentCommission.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>
                   {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
                     <div className="text-xs text-muted-foreground">Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</div>
@@ -404,8 +400,8 @@ export default function AdminOrderManagement() {
                               </p>
                             </div>
                             <div className="text-right">
-                              <span className="font-semibold text-foreground text-sm">{((item.quantity || 1) * item.sellerPrice).toLocaleString()} RWF</span>
-                              {item.buyerPrice !== item.sellerPrice && <p className="text-xs text-primary">Buyer: {((item.quantity || 1) * item.buyerPrice).toLocaleString()} RWF</p>}
+                              <span className={`font-semibold text-sm ${item.isRefunded ? "text-destructive line-through" : "text-foreground"}`}>{((item.quantity || 1) * item.sellerPrice).toLocaleString()} RWF</span>
+                              {item.buyerPrice !== item.sellerPrice && <p className={`text-xs ${item.isRefunded ? "text-destructive line-through" : "text-primary"}`}>Buyer: {((item.quantity || 1) * item.buyerPrice).toLocaleString()} RWF</p>}
                               {item.isRefunded && <p className="text-xs text-destructive">Refunded: -{item.refundAmt.toLocaleString()}</p>}
                             </div>
                           </div>
