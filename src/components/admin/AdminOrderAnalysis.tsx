@@ -261,8 +261,8 @@ export default function AdminOrderAnalysis() {
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Financial Detail</DialogTitle></DialogHeader>
           {detailOrder && (() => {
-            const grouped = getGroupedItems(detailOrder);
-            const totalRefunds = detailRefunds.reduce((s, r) => s + (r.total_refund_amount || 0), 0);
+            const { grouped, adjusted } = getGroupedItems(detailOrder);
+            const totalRefunds = adjusted.refundTotal;
 
             return (
               <div className="space-y-5 text-sm">
