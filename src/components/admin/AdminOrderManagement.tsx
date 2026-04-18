@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail } from "lucide-react";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { formatDateTime } from "@/lib/formatters";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { createRefundLookup } from "@/lib/refund-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -192,51 +194,42 @@ export default function AdminOrderManagement() {
     setSellerProfiles(sellers);
   };
 
+  const getOrderAdjusted = (order: OrderRow) => {
+    const refundLookup = createRefundLookup(detailRefunds, detailItemStatuses);
+    const adjusted = getAdjustedOrderFinancials(order, [
+      ...detailRefunds.flatMap((r: any) => r.refund_items || []),
+      ...detailItemStatuses.filter((s: any) => s.status === "not_available"),
+    ]);
+    return { adjusted, refundLookup };
+  };
+
   const getGroupedItems = (order: OrderRow) => {
-    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
-    const snap = order.commission_snapshot;
-    const snapItems = snap && Array.isArray(snap?.items) ? snap.items : [];
-    // Match refunds using seller_id + variation_id (or product_name) — same product from different sellers must be differentiated
-    const refundedKeys = new Set<string>();
-    const refundAmtMap = new Map<string, number>();
-    detailRefunds.forEach((r: any) => (r.refund_items || []).forEach((ri: any) => {
-      // Resolve variation_id via order_item_status_id
-      const ois = (detailItemStatuses || []).find((s: any) => s.id === ri.order_item_status_id);
-      const variationId = ois?.variation_id || "";
-      const sellerId = ri.seller_id || ois?.seller_id || "";
-      const key = `${sellerId}|${variationId}|${ri.product_name}`;
-      refundedKeys.add(key);
-      refundAmtMap.set(key, (refundAmtMap.get(key) || 0) + Number(ri.refund_amount || 0));
-    }));
-    detailItemStatuses.forEach((is: any) => {
-      if (is.status === "not_available") {
-        refundedKeys.add(`${is.seller_id || ""}|${is.variation_id || ""}|${is.product_name}`);
+    const { adjusted } = getOrderAdjusted(order);
+
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number; commissionTotal: number }> = {};
+    adjusted.items.forEach((item: any) => {
+      const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
+      if (!grouped[sellerId]) {
+        const sp = sellerProfiles[sellerId];
+        grouped[sellerId] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
+      }
+      grouped[sellerId].items.push({
+        product_name: item.productName,
+        quantity: item.quantity,
+        sellerPrice: item.sellerPrice,
+        buyerPrice: item.buyerPrice,
+        isRefunded: item.isRefunded,
+        refundAmt: item.refundAmt,
+        commissionTotal: item.commissionTotal,
+      });
+      if (!item.isRefunded) {
+        grouped[sellerId].sellerTotal += item.sellerLineTotal;
+        grouped[sellerId].commissionTotal += item.commissionTotal;
+      } else {
+        grouped[sellerId].refundTotal += item.refundAmt;
       }
     });
-
-    const items = cartItems.map((ci: any, idx: number) => {
-      const si = snapItems[idx] || {};
-      const sellerPrice = si.seller_price || ci.unit_price || 0;
-      const buyerPrice = si.buyer_price || ci.unit_price || 0;
-      const sellerId = ci.seller_id || si.seller_id || listingSellerMap[ci.product_id] || detailItemStatuses.find((is: any) => is.variation_id === ci.variation_id)?.seller_id || "unknown";
-      const matchKey = `${sellerId}|${ci.variation_id || ""}|${ci.product_name}`;
-      const isRefunded = refundedKeys.has(matchKey);
-      const refundAmt = isRefunded ? (refundAmtMap.get(matchKey) || buyerPrice * (ci.quantity || 1)) : 0;
-      return { ...ci, sellerPrice, buyerPrice, sellerId, isRefunded, refundAmt };
-    });
-
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number }> = {};
-    items.forEach((item: any) => {
-      const key = item.sellerId;
-      if (!grouped[key]) {
-        const sp = sellerProfiles[key];
-        grouped[key] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0 };
-      }
-      grouped[key].items.push(item);
-      grouped[key].sellerTotal += item.sellerPrice * (item.quantity || 1);
-      if (item.isRefunded) grouped[key].refundTotal += item.refundAmt;
-    });
-    return grouped;
+    return { grouped, adjusted };
   };
 
   const filtered = orders.filter(o => {
