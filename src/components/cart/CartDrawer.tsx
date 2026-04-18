@@ -182,6 +182,7 @@ const CartDrawer = () => {
     unit: i.unit,
     unitQuantity: i.unit_quantity,
     sellerId: sellerMap[i.variation_id] || sellerMap[i.product_id] || null,
+    priceIncludesCommission: true,
   })) || [];
   const commissionResult = calculateCommission(total, cart?.market_id, perItemData);
   const commissionAmount = commissionResult.totalCommission;

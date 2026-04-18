@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Search, Eye, ChevronLeft, ChevronRight, RotateCcw, Calendar } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { normalizeRefundItems } from "@/lib/refund-utils";
 
 const PAGE_SIZE = 10;
 
@@ -117,7 +118,7 @@ export default function AdminRefundManagement() {
       (sp || []).forEach((p: any) => { sellerNameMap[p.user_id] = p.full_name || "Unknown"; });
     }
     // Group items by seller
-    const enrichedItems = (items || []).map((item: any) => ({
+    const enrichedItems = normalizeRefundItems(items || []).map((item: any) => ({
       ...item,
       seller_name: item.seller_id ? sellerNameMap[item.seller_id] || "Unknown" : "Unknown",
     }));
