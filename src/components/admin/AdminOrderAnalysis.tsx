@@ -6,6 +6,7 @@ import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone, Mail } from "l
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
+import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 
 const PAGE_SIZE = 10;
 
@@ -23,25 +24,40 @@ export default function AdminOrderAnalysis() {
   useEffect(() => {
     const fetch = async () => {
       setLoading(true);
-      const [{ data: ordersData }, { data: profiles }, { data: drivers }] = await Promise.all([
+      const [{ data: ordersData }, { data: profiles }, { data: drivers }, { data: allRefunds }, { data: allItemStatuses }] = await Promise.all([
         supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
         supabase.from("profiles").select("user_id, full_name, phone, email"),
         supabase.from("drivers").select("id, name, phone, email"),
+        supabase.from("refunds").select("*, refund_items(*)"),
+        supabase.from("order_item_statuses").select("*"),
       ]);
-      
+
       const profileMap: Record<string, any> = {};
       (profiles || []).forEach((p: any) => { profileMap[p.user_id] = p; });
       const driverMap: Record<string, any> = {};
       (drivers || []).forEach((d: any) => { driverMap[d.id] = d; });
 
+      // Group refunds and item statuses by order_id for fast lookup
+      const refundsByOrder: Record<string, any[]> = {};
+      (allRefunds || []).forEach((r: any) => {
+        if (!refundsByOrder[r.order_id]) refundsByOrder[r.order_id] = [];
+        refundsByOrder[r.order_id].push(r);
+      });
+      const statusesByOrder: Record<string, any[]> = {};
+      (allItemStatuses || []).forEach((s: any) => {
+        if (!statusesByOrder[s.order_id]) statusesByOrder[s.order_id] = [];
+        statusesByOrder[s.order_id].push(s);
+      });
+
       setOrders((ordersData || []).map((o: any) => {
         const buyer = profileMap[o.user_id];
         const agent = o.assigned_agent_id ? profileMap[o.assigned_agent_id] : null;
         const driver = o.driver_id ? driverMap[o.driver_id] : null;
-        const itemsTotal = Array.isArray(o.cart_snapshot)
-          ? o.cart_snapshot.reduce((s: number, i: any) => s + (i.unit_price || 0) * (i.quantity || 1), 0)
-          : 0;
-        const systemCommission = (o.platform_fee || 0) - (o.agent_commission || 0);
+        const refundSources = [
+          ...(refundsByOrder[o.id] || []).flatMap((r: any) => r.refund_items || []),
+          ...((statusesByOrder[o.id] || []).filter((s: any) => s.status === "not_available")),
+        ];
+        const adjusted = getAdjustedOrderFinancials(o, refundSources);
         return {
           ...o,
           buyer_name: buyer?.full_name || "Unknown",
@@ -53,9 +69,12 @@ export default function AdminOrderAnalysis() {
           driver_name: driver?.name || "—",
           driver_phone: driver?.phone || "",
           driver_email: driver?.email || "",
-          items_total: itemsTotal,
-          seller_revenue: itemsTotal,
-          system_commission: Math.max(0, systemCommission),
+          items_total: adjusted.buyerItemsTotal,
+          seller_revenue: adjusted.sellerGross,
+          system_commission: adjusted.platformFee,
+          adjusted_agent_commission: adjusted.agentCommission,
+          adjusted_total_commission: adjusted.totalCommission,
+          refund_total: adjusted.refundTotal,
           _profileMap: profileMap,
         };
       }));
