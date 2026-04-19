@@ -732,13 +732,41 @@ const AgentDashboard = () => {
                   </div>
                 </div>
               )}
+              {(detailBuyer || detailDriver) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {detailBuyer && (
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs font-medium text-muted-foreground">Buyer</p>
+                      <p className="text-sm font-semibold text-foreground">{detailBuyer.full_name}</p>
+                      {detailBuyer.phone && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{detailBuyer.phone}</p>
+                      )}
+                      {detailBuyer.email && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="h-3 w-3" />{detailBuyer.email}</p>
+                      )}
+                    </div>
+                  )}
+                  {detailDriver && (
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs font-medium text-muted-foreground">Driver</p>
+                      <p className="text-sm font-semibold text-foreground flex items-center gap-1"><Truck className="h-3 w-3" />{detailDriver.name}</p>
+                      {detailDriver.phone && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{detailDriver.phone}</p>
+                      )}
+                      {detailDriver.vehicle_plate && (
+                        <p className="text-xs text-muted-foreground">Plate: {detailDriver.vehicle_plate}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {(() => {
                   // Group adjusted items by seller for consistent refund-aware display
                   const groupsMap: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
                   adjusted.items.forEach((item: any) => {
-                    const sid = item.sellerId || "unknown";
+                    const sid = item.sellerId || (item.productId ? detailListingMap[item.productId] : "") || "unknown";
                     if (!groupsMap[sid]) {
                       groupsMap[sid] = { seller: detailSellers[sid] || null, sellerId: sid, items: [] };
                     }
