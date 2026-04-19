@@ -2,7 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +22,9 @@ import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
 import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import TransactionsReport from "@/components/reports/TransactionsReport";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "cms" | "dynamic_sections" | "logs" | "commission_reports";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "logs" | "commission_reports";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -91,6 +92,7 @@ const AdminDashboard = () => {
     { key: "fees", label: "Fees & Rules", icon: DollarSign },
     { key: "commission_reports", label: "Commission Reports", icon: Percent },
     { key: "order_analysis", label: "Order Analysis", icon: PieChart },
+    { key: "transactions", label: "Transactions", icon: Receipt },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "carts", label: "Carts", icon: ShoppingCart },
     { key: "orders", label: "Orders", icon: ClipboardList },
@@ -147,6 +149,7 @@ const AdminDashboard = () => {
         {tab === "fees" && <AdminFeeConfiguration />}
         {tab === "commission_reports" && <AdminCommissionReports />}
         {tab === "order_analysis" && <AdminOrderAnalysis />}
+        {tab === "transactions" && <TransactionsReport viewerRole="admin" />}
         {tab === "analytics" && (
           <EarningsChart
             orders={allOrders}

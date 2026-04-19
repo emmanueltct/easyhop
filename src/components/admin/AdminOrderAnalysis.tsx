@@ -1,14 +1,43 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone, Mail } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, PieChart, Eye, Phone, Mail, ArrowUpDown, FileSpreadsheet, FileText, CalendarIcon, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { motion, AnimatePresence } from "framer-motion";
+import { format } from "date-fns";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
+
+type SortKey =
+  | "created_at" | "updated_at" | "id" | "market_name" | "buyer_name" | "buyer_phone"
+  | "agent_name" | "agent_phone" | "adjusted_agent_commission" | "driver_name" | "driver_phone"
+  | "refund_total" | "status" | "total" | "seller_revenue" | "system_commission" | "transport_fee";
+
+const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
+  { key: "created_at", label: "Date" },
+  { key: "id", label: "Order" },
+  { key: "market_name", label: "Market" },
+  { key: "buyer_name", label: "Buyer" },
+  { key: "buyer_phone", label: "Buyer Contact" },
+  { key: "agent_name", label: "Agent" },
+  { key: "agent_phone", label: "Agent Phone" },
+  { key: "adjusted_agent_commission", label: "Agent Earning", numeric: true },
+  { key: "driver_name", label: "Driver" },
+  { key: "driver_phone", label: "Driver Phone" },
+  { key: "total", label: "Total", numeric: true },
+  { key: "transport_fee", label: "Transport", numeric: true },
+  { key: "system_commission", label: "System", numeric: true },
+  { key: "refund_total", label: "Refunds", numeric: true },
+  { key: "status", label: "Status" },
+];
 
 export default function AdminOrderAnalysis() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -21,23 +50,35 @@ export default function AdminOrderAnalysis() {
   const [sellerProfiles, setSellerProfiles] = useState<Record<string, SellerInfo>>({});
   const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
 
+  // Filters / sort
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [marketFilter, setMarketFilter] = useState<string>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [dateField, setDateField] = useState<"created_at" | "updated_at">("created_at");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
+
   useEffect(() => {
-    const fetch = async () => {
+    const fetchAll = async () => {
       setLoading(true);
-      const [{ data: ordersData }, { data: profiles }, { data: drivers }, { data: allRefunds }, { data: allItemStatuses }] = await Promise.all([
+      const [{ data: ordersData }, { data: profiles }, { data: drivers }, { data: allRefunds }, { data: allItemStatuses }, { data: marketsData }] = await Promise.all([
         supabase.from("orders").select("*").in("status", ["in_delivery", "delivered", "buyer_confirmed", "packed", "shopping"]).order("created_at", { ascending: false }),
         supabase.from("profiles").select("user_id, full_name, phone, email"),
         supabase.from("drivers").select("id, name, phone, email"),
         supabase.from("refunds").select("*, refund_items(*)"),
         supabase.from("order_item_statuses").select("*"),
+        supabase.from("markets").select("id, name"),
       ]);
 
       const profileMap: Record<string, any> = {};
       (profiles || []).forEach((p: any) => { profileMap[p.user_id] = p; });
       const driverMap: Record<string, any> = {};
       (drivers || []).forEach((d: any) => { driverMap[d.id] = d; });
+      const marketMap: Record<string, string> = {};
+      (marketsData || []).forEach((m: any) => { marketMap[m.id] = m.name; });
 
-      // Group refunds and item statuses by order_id for fast lookup
       const refundsByOrder: Record<string, any[]> = {};
       (allRefunds || []).forEach((r: any) => {
         if (!refundsByOrder[r.order_id]) refundsByOrder[r.order_id] = [];
@@ -60,6 +101,7 @@ export default function AdminOrderAnalysis() {
         const adjusted = getAdjustedOrderFinancials(o, refundSources);
         return {
           ...o,
+          market_name: marketMap[o.market_id] || "—",
           buyer_name: buyer?.full_name || "Unknown",
           buyer_phone: buyer?.phone || "",
           buyer_email: buyer?.email || "",
@@ -80,26 +122,115 @@ export default function AdminOrderAnalysis() {
       }));
       setLoading(false);
     };
-    fetch();
+    fetchAll();
   }, []);
 
-  const filtered = orders.filter(o => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return o.buyer_name.toLowerCase().includes(s) || o.id.includes(s);
-  });
+  const marketOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.market_name) set.add(o.market_name); });
+    return Array.from(set).sort();
+  }, [orders]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const statusOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => set.add(o.status));
+    return Array.from(set).sort();
+  }, [orders]);
 
-  const totals = filtered.reduce((acc, o) => ({
+  const filtered = useMemo(() => {
+    return orders.filter((o) => {
+      // Free search
+      if (search) {
+        const s = search.toLowerCase();
+        const blob = `${o.id} ${o.buyer_name} ${o.agent_name} ${o.driver_name} ${o.market_name}`.toLowerCase();
+        if (!blob.includes(s)) return false;
+      }
+      // Status filter
+      if (statusFilter !== "all" && o.status !== statusFilter) return false;
+      // Market filter
+      if (marketFilter !== "all" && o.market_name !== marketFilter) return false;
+      // Date range
+      const refDate = new Date(o[dateField] || o.created_at);
+      if (dateFrom && refDate < dateFrom) return false;
+      if (dateTo) {
+        const end = new Date(dateTo); end.setHours(23, 59, 59, 999);
+        if (refDate > end) return false;
+      }
+      // Per-column filters
+      for (const [key, value] of Object.entries(columnFilters)) {
+        if (!value) continue;
+        if (!String(o[key] ?? "").toLowerCase().includes(value.toLowerCase())) return false;
+      }
+      return true;
+    });
+  }, [orders, search, statusFilter, marketFilter, dateField, dateFrom, dateTo, columnFilters]);
+
+  const sorted = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const va = a[sortKey];
+      const vb = b[sortKey];
+      if (va == null && vb == null) return 0;
+      if (va == null) return -1 * dir;
+      if (vb == null) return 1 * dir;
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+      if (sortKey === "created_at" || sortKey === "updated_at") {
+        return (new Date(va).getTime() - new Date(vb).getTime()) * dir;
+      }
+      return String(va).localeCompare(String(vb)) * dir;
+    });
+  }, [filtered, sortKey, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const totals = sorted.reduce((acc, o) => ({
     revenue: acc.revenue + o.total - (o.refund_total || 0),
     seller: acc.seller + o.seller_revenue,
-    agent: acc.agent + (o.adjusted_agent_commission ?? o.agent_commission ?? 0),
+    agent: acc.agent + (o.adjusted_agent_commission ?? 0),
     transport: acc.transport + (o.transport_fee || 0),
     system: acc.system + o.system_commission,
-    platform: acc.platform + (o.adjusted_total_commission ?? o.platform_fee ?? 0),
-  }), { revenue: 0, seller: 0, agent: 0, transport: 0, system: 0, platform: 0 });
+    refunds: acc.refunds + (o.refund_total || 0),
+    count: acc.count + 1,
+  }), { revenue: 0, seller: 0, agent: 0, transport: 0, system: 0, refunds: 0, count: 0 });
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(key); setSortDir("desc"); }
+  };
+
+  const exportColumns: ExportColumn<any>[] = [
+    { header: "Date", accessor: (r) => formatDateTimeForExport(r.created_at), width: 18 },
+    { header: "Updated", accessor: (r) => formatDateTimeForExport(r.updated_at), width: 18 },
+    { header: "Order ID", accessor: (r) => r.id, width: 38 },
+    { header: "Market", accessor: "market_name", width: 18 },
+    { header: "Buyer", accessor: "buyer_name", width: 22 },
+    { header: "Buyer Phone", accessor: "buyer_phone", width: 16 },
+    { header: "Buyer Email", accessor: "buyer_email", width: 24 },
+    { header: "Agent", accessor: "agent_name", width: 22 },
+    { header: "Agent Phone", accessor: "agent_phone", width: 16 },
+    { header: "Agent Earning (RWF)", accessor: (r) => r.adjusted_agent_commission ?? 0, width: 18 },
+    { header: "Driver", accessor: "driver_name", width: 22 },
+    { header: "Driver Phone", accessor: "driver_phone", width: 16 },
+    { header: "Total (RWF)", accessor: (r) => r.total ?? 0, width: 14 },
+    { header: "Transport (RWF)", accessor: (r) => r.transport_fee ?? 0, width: 14 },
+    { header: "System Commission (RWF)", accessor: (r) => r.system_commission ?? 0, width: 18 },
+    { header: "Total Refunds (RWF)", accessor: (r) => r.refund_total ?? 0, width: 16 },
+    { header: "Status", accessor: (r) => String(r.status || "").replace(/_/g, " "), width: 16 },
+  ];
+
+  const handleExport = (kind: "excel" | "pdf") => {
+    const filename = `order-analysis-${new Date().toISOString().slice(0, 10)}`;
+    if (kind === "excel") {
+      exportToExcel(sorted, exportColumns, filename, "Order Analysis");
+    } else {
+      exportToPDF(sorted, exportColumns, filename, {
+        title: "Order Analysis Report",
+        subtitle: `${sorted.length} orders | Total Revenue: ${totals.revenue.toLocaleString()} RWF | Refunds: ${totals.refunds.toLocaleString()} RWF`,
+        orientation: "landscape",
+      });
+    }
+  };
 
   const openDetail = async (order: any) => {
     setDetailOrder(order);
@@ -110,7 +241,6 @@ export default function AdminOrderAnalysis() {
     setDetailItemStatuses(itemStatuses || []);
     setDetailRefunds(refunds || []);
 
-    // Resolve sellers via product_market_listings
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
     let lsMap: Record<string, string> = {};
@@ -161,74 +291,156 @@ export default function AdminOrderAnalysis() {
     return { grouped, adjusted };
   };
 
+  const clearFilters = () => {
+    setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
+    setDateFrom(undefined); setDateTo(undefined); setPage(1);
+  };
+
   if (loading) return <div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
 
   return (
     <div>
-      <div className="mb-4">
-        <h2 className="text-lg font-bold text-foreground">Order Financial Analysis</h2>
-        <p className="text-sm text-muted-foreground">Per-order revenue distribution breakdown</p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Order Financial Analysis</h2>
+          <p className="text-sm text-muted-foreground">Filter, sort and export per-order revenue breakdown</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => handleExport("excel")} className="rounded-lg">
+            <FileSpreadsheet className="h-4 w-4 mr-1" /> Excel
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => handleExport("pdf")} className="rounded-lg">
+            <FileText className="h-4 w-4 mr-1" /> PDF
+          </Button>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6 mb-6">
         {[
-          { label: "Total Revenue", value: totals.revenue, color: "text-primary" },
-          { label: "Seller Revenue", value: totals.seller, color: "text-foreground" },
-          { label: "Agent Commissions", value: totals.agent, color: "text-accent-foreground" },
-          { label: "Transport Fees", value: totals.transport, color: "text-muted-foreground" },
-          { label: "System Commission", value: totals.system, color: "text-primary" },
+          { label: "Orders (filtered)", value: totals.count, suffix: "" },
+          { label: "Total Revenue", value: totals.revenue, suffix: "RWF", color: "text-primary" },
+          { label: "Seller Revenue", value: totals.seller, suffix: "RWF" },
+          { label: "Agent Earning", value: totals.agent, suffix: "RWF", color: "text-accent-foreground" },
+          { label: "System Commission", value: totals.system, suffix: "RWF", color: "text-primary" },
+          { label: "Total Refunds", value: totals.refunds, suffix: "RWF", color: "text-destructive" },
         ].map((s, i) => (
           <motion.div key={s.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-4 shadow-sm">
             <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className={`text-lg font-bold ${s.color}`}>{s.value.toLocaleString()} RWF</p>
+            <p className={cn("text-lg font-bold", s.color || "text-foreground")}>{s.value.toLocaleString()} {s.suffix}</p>
           </motion.div>
         ))}
       </div>
 
-      <div className="mb-4">
-        <div className="relative max-w-sm">
+      {/* Filters bar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative max-w-xs flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search orders..." className="pl-10" />
+          <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search orders, buyer, agent..." className="pl-10" />
         </div>
+
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {statusOptions.map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={marketFilter} onValueChange={(v) => { setMarketFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Market" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All markets</SelectItem>
+            {marketOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={dateField} onValueChange={(v: any) => setDateField(v)}>
+          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="created_at">Date placed</SelectItem>
+            <SelectItem value="updated_at">Last updated</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="rounded-lg">
+              <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateFrom ? format(dateFrom, "PP") : "From"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateFrom} onSelect={(d) => { setDateFrom(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+          </PopoverContent>
+        </Popover>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="rounded-lg">
+              <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateTo ? format(dateTo, "PP") : "To"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateTo} onSelect={(d) => { setDateTo(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+          </PopoverContent>
+        </Popover>
+
+        {(search || statusFilter !== "all" || marketFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="rounded-lg">
+            <X className="h-3.5 w-3.5 mr-1" /> Clear
+          </Button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50">
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Order</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Buyer</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Total</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Seller Rev.</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Agent</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Driver</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">Transport</th>
-              <th className="px-3 py-3 text-left font-semibold text-foreground">System</th>
-              <th className="px-3 py-3 text-right font-semibold text-foreground"></th>
+              {COLUMNS.map((c) => (
+                <th key={c.key} className="px-3 py-2 text-left font-semibold text-foreground whitespace-nowrap">
+                  <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-primary">
+                    {c.label}
+                    <ArrowUpDown className={cn("h-3 w-3 opacity-50", sortKey === c.key && "opacity-100 text-primary")} />
+                  </button>
+                </th>
+              ))}
+              <th className="px-3 py-2"></th>
+            </tr>
+            <tr className="border-b bg-muted/20">
+              {COLUMNS.map((c) => (
+                <th key={c.key} className="px-2 py-1">
+                  <Input
+                    value={columnFilters[c.key] || ""}
+                    onChange={(e) => { setColumnFilters((f) => ({ ...f, [c.key]: e.target.value })); setPage(1); }}
+                    placeholder="Filter…"
+                    className="h-7 text-xs"
+                  />
+                </th>
+              ))}
+              <th></th>
             </tr>
           </thead>
           <tbody>
             <AnimatePresence>
-              {paginated.map(o => (
+              {paginated.map((o) => (
                 <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b hover:bg-muted/30 transition-colors">
-                  <td className="px-3 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
-                  <td className="px-3 py-3">
-                    <p className="font-medium text-foreground">{o.buyer_name}</p>
-                    <p className="text-xs text-muted-foreground">{o.buyer_phone}</p>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap">{formatDateTimeForExport(o.created_at)}</td>
+                  <td className="px-3 py-2 font-mono text-xs">#{o.id.slice(0, 8)}</td>
+                  <td className="px-3 py-2 text-foreground">{o.market_name}</td>
+                  <td className="px-3 py-2 text-foreground">{o.buyer_name}</td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">{o.buyer_phone}</td>
+                  <td className="px-3 py-2 text-foreground">{o.agent_name}</td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">{o.agent_phone}</td>
+                  <td className="px-3 py-2 text-foreground font-medium">{(o.adjusted_agent_commission ?? 0).toLocaleString()}</td>
+                  <td className="px-3 py-2 text-foreground">{o.driver_name}</td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">{o.driver_phone}</td>
+                  <td className="px-3 py-2 font-bold text-foreground">{(o.total || 0).toLocaleString()}</td>
+                  <td className="px-3 py-2 text-foreground">{(o.transport_fee || 0).toLocaleString()}</td>
+                  <td className="px-3 py-2 text-primary font-semibold">{o.system_commission.toLocaleString()}</td>
+                  <td className={cn("px-3 py-2 font-medium", o.refund_total > 0 ? "text-destructive" : "text-muted-foreground")}>{(o.refund_total || 0).toLocaleString()}</td>
+                  <td className="px-3 py-2">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] capitalize">{o.status?.replace(/_/g, " ")}</span>
                   </td>
-                  <td className="px-3 py-3 font-bold text-foreground">{o.total.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-foreground">{o.seller_revenue.toLocaleString()}</td>
-                  <td className="px-3 py-3">
-                    <p className="text-foreground">{(o.adjusted_agent_commission ?? o.agent_commission ?? 0).toLocaleString()}</p>
-                    <p className="text-xs text-muted-foreground">{o.agent_name}</p>
-                  </td>
-                  <td className="px-3 py-3">
-                    <p className="text-xs text-muted-foreground">{o.driver_name}</p>
-                    <p className="text-xs text-muted-foreground">{o.driver_phone}</p>
-                  </td>
-                  <td className="px-3 py-3 text-foreground">{(o.transport_fee || 0).toLocaleString()}</td>
-                  <td className="px-3 py-3 text-primary font-semibold">{o.system_commission.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-right">
+                  <td className="px-3 py-2 text-right">
                     <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => openDetail(o)}>
                       <Eye className="h-3 w-3 mr-1" /> Details
                     </Button>
@@ -237,9 +449,9 @@ export default function AdminOrderAnalysis() {
               ))}
             </AnimatePresence>
             {paginated.length === 0 && (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
+              <tr><td colSpan={COLUMNS.length + 1} className="px-4 py-8 text-center text-muted-foreground">
                 <PieChart className="mx-auto h-10 w-10 opacity-20 mb-2" />
-                No completed orders for analysis
+                No orders match the current filters
               </td></tr>
             )}
           </tbody>
@@ -248,15 +460,15 @@ export default function AdminOrderAnalysis() {
 
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+          <span className="text-sm text-muted-foreground">Page {page} of {totalPages} · {sorted.length} orders</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-4 w-4" /></Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-4 w-4" /></Button>
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}><ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>
       )}
 
-      {/* Detail Dialog — Grouped by Seller with contact info */}
+      {/* Detail Dialog */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Financial Detail</DialogTitle></DialogHeader>
@@ -298,16 +510,8 @@ export default function AdminOrderAnalysis() {
                     <div className="mb-2">
                       <h4 className="font-semibold text-foreground">{group.sellerName}</h4>
                       <div className="flex flex-wrap gap-3 mt-1">
-                        {group.sellerPhone && (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Phone className="h-3 w-3" /> {group.sellerPhone}
-                          </span>
-                        )}
-                        {group.sellerEmail && (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Mail className="h-3 w-3" /> {group.sellerEmail}
-                          </span>
-                        )}
+                        {group.sellerPhone && (<span className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-3 w-3" /> {group.sellerPhone}</span>)}
+                        {group.sellerEmail && (<span className="flex items-center gap-1 text-xs text-muted-foreground"><Mail className="h-3 w-3" /> {group.sellerEmail}</span>)}
                       </div>
                     </div>
                     <table className="w-full text-xs">
