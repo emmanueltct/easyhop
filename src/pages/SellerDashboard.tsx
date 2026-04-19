@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import TransactionsReport from "@/components/reports/TransactionsReport";
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-amber-100 text-amber-800",
@@ -38,7 +39,7 @@ const statusLabels: Record<string, string> = {
 
 const SellerDashboard = () => {
   const { user } = useAuth();
-  const [tab, setTab] = useState<"orders" | "products" | "analytics">("orders");
+  const [tab, setTab] = useState<"orders" | "products" | "transactions" | "analytics">("orders");
   const [orders, setOrders] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,9 +185,9 @@ const SellerDashboard = () => {
           ))}
         </div>
 
-        <div className="flex gap-2 mb-6 border-b pb-2">
-          {(["orders", "products", "analytics"] as const).map(t => (
-            <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)} className="rounded-xl capitalize">
+        <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
+          {(["orders", "products", "transactions", "analytics"] as const).map(t => (
+            <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)} className="rounded-xl capitalize whitespace-nowrap">
               {t}
             </Button>
           ))}
@@ -287,6 +288,7 @@ const SellerDashboard = () => {
             </div>
           </div>
         )}
+        {tab === "transactions" && user && <TransactionsReport viewerRole="seller" sellerId={user.id} />}
         {tab === "analytics" && (
           <EarningsChart
             orders={orders}
