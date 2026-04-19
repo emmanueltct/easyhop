@@ -234,15 +234,68 @@ const AgentDashboard = () => {
   const [detailSellers, setDetailSellers] = useState<Record<string, SellerProfile>>({});
   const [detailItemStatuses, setDetailItemStatuses] = useState<any[]>([]);
   const [detailRefunds, setDetailRefunds] = useState<any[]>([]);
+  const [detailBuyer, setDetailBuyer] = useState<SellerProfile | null>(null);
+  const [detailDriver, setDetailDriver] = useState<{ name: string; phone: string; vehicle_plate?: string } | null>(null);
+  const [detailListingMap, setDetailListingMap] = useState<Record<string, string>>({});
+
   const fetchSellersForOrder = async (order: any) => {
+    setDetailBuyer(null);
+    setDetailDriver(null);
+    setDetailListingMap({});
+
     const sellers = await resolveSellers(order);
+
+    // Build a product_id -> seller_id map from product_market_listings as a fallback
+    const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    const listingMap: Record<string, string> = {};
+    if (productIds.length > 0 && order.market_id) {
+      const { data: listings } = await supabase
+        .from("product_market_listings")
+        .select("product_id, seller_id")
+        .in("product_id", productIds)
+        .eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => { listingMap[l.product_id] = l.seller_id; });
+
+      // Ensure profiles for these sellers are loaded too
+      const extraIds = [...new Set(Object.values(listingMap))].filter((sid) => sid && !sellers[sid]);
+      if (extraIds.length > 0) {
+        const { data: extraProfiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name, phone, email")
+          .in("user_id", extraIds);
+        (extraProfiles || []).forEach((p: any) => {
+          sellers[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" };
+        });
+      }
+    }
+    setDetailListingMap(listingMap);
     setDetailSellers(sellers);
-    const [{ data: ois }, { data: refunds }] = await Promise.all([
+
+    const [{ data: ois }, { data: refunds }, { data: buyerProfile }, driverRes] = await Promise.all([
       supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
       supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
+      supabase.from("profiles").select("full_name, phone, email").eq("user_id", order.user_id).maybeSingle(),
+      order.driver_id
+        ? supabase.from("drivers").select("name, phone, vehicle_plate").eq("id", order.driver_id).maybeSingle()
+        : Promise.resolve({ data: null } as any),
     ]);
     setDetailItemStatuses(ois || []);
     setDetailRefunds(refunds || []);
+    if (buyerProfile) {
+      setDetailBuyer({
+        full_name: buyerProfile.full_name || "Buyer",
+        phone: buyerProfile.phone || "",
+        email: buyerProfile.email || "",
+      });
+    }
+    if (driverRes?.data) {
+      setDetailDriver({
+        name: driverRes.data.name,
+        phone: driverRes.data.phone,
+        vehicle_plate: driverRes.data.vehicle_plate,
+      });
+    }
   };
 
   const handleFinishPicking = async () => {
@@ -679,13 +732,41 @@ const AgentDashboard = () => {
                   </div>
                 </div>
               )}
+              {(detailBuyer || detailDriver) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {detailBuyer && (
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs font-medium text-muted-foreground">Buyer</p>
+                      <p className="text-sm font-semibold text-foreground">{detailBuyer.full_name}</p>
+                      {detailBuyer.phone && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{detailBuyer.phone}</p>
+                      )}
+                      {detailBuyer.email && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="h-3 w-3" />{detailBuyer.email}</p>
+                      )}
+                    </div>
+                  )}
+                  {detailDriver && (
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs font-medium text-muted-foreground">Driver</p>
+                      <p className="text-sm font-semibold text-foreground flex items-center gap-1"><Truck className="h-3 w-3" />{detailDriver.name}</p>
+                      {detailDriver.phone && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{detailDriver.phone}</p>
+                      )}
+                      {detailDriver.vehicle_plate && (
+                        <p className="text-xs text-muted-foreground">Plate: {detailDriver.vehicle_plate}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <h4 className="font-semibold text-foreground">Shopping List</h4>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {(() => {
                   // Group adjusted items by seller for consistent refund-aware display
                   const groupsMap: Record<string, { seller: SellerProfile | null; sellerId: string; items: any[] }> = {};
                   adjusted.items.forEach((item: any) => {
-                    const sid = item.sellerId || "unknown";
+                    const sid = item.sellerId || (item.productId ? detailListingMap[item.productId] : "") || "unknown";
                     if (!groupsMap[sid]) {
                       groupsMap[sid] = { seller: detailSellers[sid] || null, sellerId: sid, items: [] };
                     }
