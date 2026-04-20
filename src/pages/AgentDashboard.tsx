@@ -808,7 +808,7 @@ const AgentDashboard = () => {
           <EarningsChart
             orders={orders}
             earningsField="agent_commission"
-            earningsLabel="Commission"
+            earningsLabel="Earning"
             secondaryField="total"
             secondaryLabel="Order Value"
           />
