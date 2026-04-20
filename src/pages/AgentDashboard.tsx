@@ -891,12 +891,12 @@ const AgentDashboard = () => {
                   });
                   const groups = Object.values(groupsMap);
                   return groups.map((group, gi) => {
-                    const sellerCommission = group.items.filter((i: any) => !i.isRefunded).reduce((s: number, i: any) => s + i.commissionTotal, 0);
                     const sellerRefund = group.items.reduce((s: number, i: any) => s + (i.isRefunded ? i.refundAmt : 0), 0);
+                    const sellerName = group.seller?.full_name || (group.sellerId && group.sellerId !== "unknown" ? "Seller" : "Seller (unassigned)");
                     return (
                       <div key={gi} className="space-y-2">
                         <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
-                          <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
+                          <span className="text-xs font-semibold text-foreground">🏪 {sellerName}</span>
                           {group.seller?.phone && (
                             <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
                           )}
@@ -915,18 +915,14 @@ const AgentDashboard = () => {
                                 {(item.quantity * item.buyerPrice).toLocaleString()} RWF
                               </span>
                             </div>
-                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unitQuantity || 1} {item.unit} @ Buyer {item.buyerPrice?.toLocaleString()} RWF</p>
-                            {item.commissionTotal > 0 && (
-                              <p className={`text-[10px] ${item.isRefunded ? "text-muted-foreground line-through" : "text-primary"}`}>
-                                Commission: {item.commissionTotal.toLocaleString()} RWF
-                              </p>
-                            )}
+                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unitQuantity || 1} {item.unit} @ {item.buyerPrice?.toLocaleString()} RWF</p>
                           </div>
                         ))}
-                        <div className="flex justify-between text-[11px] px-1">
-                          <span className="text-muted-foreground">Seller commission: <strong className="text-foreground">{sellerCommission.toLocaleString()} RWF</strong></span>
-                          {sellerRefund > 0 && <span className="text-destructive">Refund: -{sellerRefund.toLocaleString()} RWF</span>}
-                        </div>
+                        {sellerRefund > 0 && (
+                          <div className="flex justify-end text-[11px] px-1">
+                            <span className="text-destructive">Refund: -{sellerRefund.toLocaleString()} RWF</span>
+                          </div>
+                        )}
                       </div>
                     );
                   });
