@@ -715,7 +715,7 @@ const AgentDashboard = () => {
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Driver</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
-                <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Earning</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Refunds</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
