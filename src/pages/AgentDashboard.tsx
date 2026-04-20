@@ -681,25 +681,72 @@ const AgentDashboard = () => {
           </div>
         )}
 
-        <h2 className="text-lg font-semibold text-foreground mb-3">All Orders</h2>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-lg font-semibold text-foreground">All Orders</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={orderSearch}
+              onChange={(e) => { setOrderSearch(e.target.value); setPage(1); }}
+              placeholder="Search order, buyer, driver..."
+              className="h-9 w-56"
+            />
+            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
+              <SelectTrigger className="h-9 w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {Object.entries(statusLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
+              <SelectTrigger className="h-9 w-[180px]"><SelectValue placeholder="Driver" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All drivers</SelectItem>
+                <SelectItem value="none">No driver assigned</SelectItem>
+                {existingDrivers.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Driver</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Refunds</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
                 <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {paginated.map(o => (
+              {paginated.map(o => {
+                const buyer = buyerMap[o.user_id];
+                const driver = o.driver_id ? driverMap[o.driver_id] : null;
+                const refundAmt = refundsByOrder[o.id] || o.refund_amount || 0;
+                return (
                 <tr key={o.id} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <div className="font-medium text-foreground">{buyer?.full_name || "—"}</div>
+                    {buyer?.phone && <div className="text-muted-foreground">{buyer.phone}</div>}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {driver ? (
+                      <>
+                        <div className="font-medium text-foreground flex items-center gap-1"><Truck className="h-3 w-3" />{driver.name}</div>
+                        <div className="text-muted-foreground">{driver.phone} · {driver.vehicle_plate}</div>
+                      </>
+                    ) : <span className="text-muted-foreground italic">Not assigned</span>}
+                  </td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.agent_commission || 0).toLocaleString()} RWF</td>
+                  <td className={`px-4 py-3 text-xs ${refundAmt > 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                    {refundAmt > 0 ? `-${refundAmt.toLocaleString()} RWF` : "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
                       {statusLabels[o.status] || o.status}
@@ -729,11 +776,21 @@ const AgentDashboard = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {paginated.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No orders assigned to you</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No orders match the current filters</td></tr>
               )}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 bg-muted/40 font-semibold text-xs">
+                <td className="px-4 py-2" colSpan={3}>Totals ({filteredOrders.length} orders)</td>
+                <td className="px-4 py-2 text-foreground">{filteredTotals.total.toLocaleString()} RWF</td>
+                <td className="px-4 py-2 text-primary">{filteredTotals.commission.toLocaleString()} RWF</td>
+                <td className="px-4 py-2 text-destructive">{filteredTotals.refunds > 0 ? `-${filteredTotals.refunds.toLocaleString()} RWF` : "—"}</td>
+                <td className="px-4 py-2" colSpan={3}></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
 
