@@ -432,6 +432,16 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
               </td></tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 bg-muted/40 font-semibold">
+              <td className="px-3 py-2 text-xs" colSpan={8}>Totals (filtered: {sorted.length} lines · refunded {totals.refunded})</td>
+              <td className="px-3 py-2 text-right">{totals.qty.toLocaleString()}</td>
+              <td className="px-3 py-2">{totals.paid.toLocaleString()} RWF</td>
+              <td className="px-3 py-2 text-primary">{totals.commission.toLocaleString()} RWF</td>
+              <td className="px-3 py-2">{totals.earning.toLocaleString()} RWF</td>
+              <td className="px-3 py-2 text-xs text-muted-foreground">—</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
