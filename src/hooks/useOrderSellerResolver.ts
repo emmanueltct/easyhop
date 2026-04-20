@@ -16,9 +16,16 @@ export async function resolveOrderSellers(
   itemStatuses: any[]
 ): Promise<Record<string, SellerInfo>> {
   const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+  const snapItems = Array.isArray((order as any)?.commission_snapshot?.items)
+    ? (order as any).commission_snapshot.items
+    : [];
 
   // Collect product_ids from cart
   const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))];
+
+  // Collect seller_ids already embedded in snapshots
+  const cartSellerIds = cartItems.map((ci: any) => ci.seller_id).filter(Boolean);
+  const snapSellerIds = snapItems.map((si: any) => si.seller_id).filter(Boolean);
 
   // Also collect any seller_ids from order_item_statuses
   const oisSellerIds = [...new Set(itemStatuses.map((is: any) => is.seller_id).filter(Boolean))];
@@ -37,11 +44,13 @@ export async function resolveOrderSellers(
     });
   }
 
-  // Gather all unique seller_ids
+  // Gather all unique seller_ids (from listings + cart + commission snapshot + item statuses)
   const allSellerIds = [...new Set([
     ...Object.values(listingSellerMap),
+    ...cartSellerIds,
+    ...snapSellerIds,
     ...oisSellerIds,
-  ])];
+  ])].filter(Boolean);
 
   if (allSellerIds.length === 0) return {};
 
