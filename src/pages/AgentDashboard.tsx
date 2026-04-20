@@ -53,7 +53,17 @@ const AgentDashboard = () => {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
-  const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0 });
+  const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0, totalHandled: 0, totalRefunds: 0 });
+
+  // Filters for orders table
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [driverFilter, setDriverFilter] = useState<string>("all");
+  const [orderSearch, setOrderSearch] = useState("");
+
+  // Maps for resolving names in table rows
+  const [driverMap, setDriverMap] = useState<Record<string, { name: string; phone: string; vehicle_plate: string }>>({});
+  const [buyerMap, setBuyerMap] = useState<Record<string, { full_name: string; phone: string }>>({});
+  const [refundsByOrder, setRefundsByOrder] = useState<Record<string, number>>({});
 
   // Driver assignment
   const [driverDialog, setDriverDialog] = useState<any>(null);
@@ -78,13 +88,40 @@ const AgentDashboard = () => {
     setOrders(enriched);
     setExistingDrivers(driversData || []);
 
+    // Build driver lookup
+    const dMap: Record<string, { name: string; phone: string; vehicle_plate: string }> = {};
+    (driversData || []).forEach((d: any) => { dMap[d.id] = { name: d.name, phone: d.phone, vehicle_plate: d.vehicle_plate }; });
+    setDriverMap(dMap);
+
+    // Buyer profiles for all orders
+    const buyerIds = [...new Set(enriched.map((o: any) => o.user_id).filter(Boolean))];
+    if (buyerIds.length > 0) {
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", buyerIds);
+      const bMap: Record<string, { full_name: string; phone: string }> = {};
+      (profiles || []).forEach((p: any) => { bMap[p.user_id] = { full_name: p.full_name || "Buyer", phone: p.phone || "" }; });
+      setBuyerMap(bMap);
+    }
+
+    // Refund totals per order
+    const orderIds = enriched.map((o: any) => o.id);
+    if (orderIds.length > 0) {
+      const { data: refunds } = await supabase.from("refunds").select("order_id, total_refund_amount").in("order_id", orderIds);
+      const rMap: Record<string, number> = {};
+      (refunds || []).forEach((r: any) => { rMap[r.order_id] = (rMap[r.order_id] || 0) + (r.total_refund_amount || 0); });
+      setRefundsByOrder(rMap);
+    }
+
     const today = new Date().toISOString().split("T")[0];
     const todayDelivered = enriched.filter(o => o.status === "delivered" && o.updated_at?.startsWith(today));
+    const completedAll = enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status));
+    const totalRefunds = enriched.reduce((s: number, o: any) => s + (o.refund_amount || 0), 0);
     setStats({
       assigned: enriched.filter(o => ["assigned_to_agent", "shopping", "packed"].includes(o.status)).length,
-      completed: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).length,
+      completed: completedAll.length,
       todayMoney: todayDelivered.reduce((s: number, o: any) => s + (o.total || 0), 0),
       todayCommission: todayDelivered.reduce((s: number, o: any) => s + (o.agent_commission || 0), 0),
+      totalHandled: enriched.length,
+      totalRefunds,
     });
     setLoading(false);
   };
@@ -466,12 +503,36 @@ const AgentDashboard = () => {
   const completedOrders = orders.filter(o => ["delivered", "in_delivery", "buyer_confirmed", "cancelled"].includes(o.status));
   const allOrders = [...activeOrders, ...completedOrders];
 
-  const totalPages = Math.max(1, Math.ceil(allOrders.length / PAGE_SIZE));
-  const paginated = allOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Apply filters
+  const filteredOrders = allOrders.filter(o => {
+    if (statusFilter !== "all" && o.status !== statusFilter) return false;
+    if (driverFilter !== "all") {
+      if (driverFilter === "none" && o.driver_id) return false;
+      if (driverFilter !== "none" && o.driver_id !== driverFilter) return false;
+    }
+    if (orderSearch) {
+      const q = orderSearch.toLowerCase();
+      const buyer = buyerMap[o.user_id]?.full_name?.toLowerCase() || "";
+      const driver = o.driver_id ? (driverMap[o.driver_id]?.name?.toLowerCase() || "") : "";
+      if (!o.id.toLowerCase().includes(q) && !buyer.includes(q) && !driver.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredTotals = filteredOrders.reduce((acc, o) => ({
+    total: acc.total + (o.total || 0),
+    commission: acc.commission + (o.agent_commission || 0),
+    refunds: acc.refunds + (refundsByOrder[o.id] || o.refund_amount || 0),
+  }), { total: 0, commission: 0, refunds: 0 });
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const paginated = filteredOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const statCards = [
     { label: "Active Orders", value: stats.assigned, icon: ClipboardList },
+    { label: "Total Handled", value: stats.totalHandled, icon: Package },
     { label: "Completed", value: stats.completed, icon: CheckCircle },
+    { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
     { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
@@ -550,7 +611,7 @@ const AgentDashboard = () => {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-8">
           {statCards.map((stat, i) => (
             <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
@@ -620,25 +681,72 @@ const AgentDashboard = () => {
           </div>
         )}
 
-        <h2 className="text-lg font-semibold text-foreground mb-3">All Orders</h2>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-lg font-semibold text-foreground">All Orders</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={orderSearch}
+              onChange={(e) => { setOrderSearch(e.target.value); setPage(1); }}
+              placeholder="Search order, buyer, driver..."
+              className="h-9 w-56"
+            />
+            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
+              <SelectTrigger className="h-9 w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {Object.entries(statusLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
+              <SelectTrigger className="h-9 w-[180px]"><SelectValue placeholder="Driver" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All drivers</SelectItem>
+                <SelectItem value="none">No driver assigned</SelectItem>
+                {existingDrivers.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Order</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Driver</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Refunds</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
                 <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {paginated.map(o => (
+              {paginated.map(o => {
+                const buyer = buyerMap[o.user_id];
+                const driver = o.driver_id ? driverMap[o.driver_id] : null;
+                const refundAmt = refundsByOrder[o.id] || o.refund_amount || 0;
+                return (
                 <tr key={o.id} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <div className="font-medium text-foreground">{buyer?.full_name || "—"}</div>
+                    {buyer?.phone && <div className="text-muted-foreground">{buyer.phone}</div>}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {driver ? (
+                      <>
+                        <div className="font-medium text-foreground flex items-center gap-1"><Truck className="h-3 w-3" />{driver.name}</div>
+                        <div className="text-muted-foreground">{driver.phone} · {driver.vehicle_plate}</div>
+                      </>
+                    ) : <span className="text-muted-foreground italic">Not assigned</span>}
+                  </td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
                   <td className="px-4 py-3 text-primary font-medium">{(o.agent_commission || 0).toLocaleString()} RWF</td>
+                  <td className={`px-4 py-3 text-xs ${refundAmt > 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                    {refundAmt > 0 ? `-${refundAmt.toLocaleString()} RWF` : "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
                       {statusLabels[o.status] || o.status}
@@ -668,11 +776,21 @@ const AgentDashboard = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {paginated.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No orders assigned to you</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No orders match the current filters</td></tr>
               )}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 bg-muted/40 font-semibold text-xs">
+                <td className="px-4 py-2" colSpan={3}>Totals ({filteredOrders.length} orders)</td>
+                <td className="px-4 py-2 text-foreground">{filteredTotals.total.toLocaleString()} RWF</td>
+                <td className="px-4 py-2 text-primary">{filteredTotals.commission.toLocaleString()} RWF</td>
+                <td className="px-4 py-2 text-destructive">{filteredTotals.refunds > 0 ? `-${filteredTotals.refunds.toLocaleString()} RWF` : "—"}</td>
+                <td className="px-4 py-2" colSpan={3}></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
 

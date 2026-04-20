@@ -141,16 +141,26 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             ? "refunded"
             : (matchedStatus?.status || (order.status === "shopping" ? "pending" : "picked"));
 
-          // Commission visibility logic
-          // - admin: always sees real commission
-          // - seller: sees commission ONLY if mode is "buyer" or "embedded" (they don't pay it but it's transparent)
-          //           hides (zero) when mode is "seller" or "shared" per spec
-          const sellerCanSeeCommission = commissionMode === "buyer" || commissionMode === "embedded";
-          const showCommission = viewerRole === "admin" || sellerCanSeeCommission;
-          const realCommission = isRefunded ? 0 : item.commissionTotal;
+          // Commission visibility logic (per spec):
+          // - admin: always sees the real total commission
+          // - seller: sees commission ONLY when mode is "seller" or "shared" (because they actually pay it)
+          //           hidden (zero) for "buyer" or "embedded" — they have nothing to do with it
+          // Seller earning:
+          // - admin/buyer/embedded modes: sellerLineTotal (what seller receives gross)
+          // - seller/shared modes for seller view: sellerLineTotal - sellerCommissionTotal (the share they bear)
+          const sellerOwesCommission = commissionMode === "seller" || commissionMode === "shared";
+          const showCommission = viewerRole === "admin" || sellerOwesCommission;
+          let realCommission = 0;
+          if (viewerRole === "admin") {
+            realCommission = isRefunded ? 0 : item.commissionTotal;
+          } else if (sellerOwesCommission) {
+            realCommission = isRefunded ? 0 : item.sellerCommissionTotal;
+          }
           const displayedCommission = showCommission ? realCommission : 0;
-          // Seller earning = sellerLineTotal (already excludes seller_commission for seller-mode in normalized items)
-          const sellerEarning = isRefunded ? 0 : item.sellerLineTotal;
+          let sellerEarning = isRefunded ? 0 : item.sellerLineTotal;
+          if (viewerRole === "seller" && sellerOwesCommission) {
+            sellerEarning = isRefunded ? 0 : Math.max(0, item.sellerLineTotal - item.sellerCommissionTotal);
+          }
 
           out.push({
             order_id: order.id,
@@ -385,18 +395,6 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
                 </th>
               ))}
             </tr>
-            <tr className="border-b bg-muted/20">
-              {ALL_COLUMNS.map((c) => (
-                <th key={c.key} className="px-2 py-1">
-                  <Input
-                    value={columnFilters[c.key] || ""}
-                    onChange={(e) => { setColumnFilters((f) => ({ ...f, [c.key]: e.target.value })); setPage(1); }}
-                    placeholder="Filter…"
-                    className="h-7 text-xs"
-                  />
-                </th>
-              ))}
-            </tr>
           </thead>
           <tbody>
             <AnimatePresence>
@@ -434,6 +432,16 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
               </td></tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 bg-muted/40 font-semibold">
+              <td className="px-3 py-2 text-xs" colSpan={8}>Totals (filtered: {sorted.length} lines · refunded {totals.refunded})</td>
+              <td className="px-3 py-2 text-right">{totals.qty.toLocaleString()}</td>
+              <td className="px-3 py-2">{totals.paid.toLocaleString()} RWF</td>
+              <td className="px-3 py-2 text-primary">{totals.commission.toLocaleString()} RWF</td>
+              <td className="px-3 py-2">{totals.earning.toLocaleString()} RWF</td>
+              <td className="px-3 py-2 text-xs text-muted-foreground">—</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
