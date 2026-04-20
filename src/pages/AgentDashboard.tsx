@@ -821,7 +821,7 @@ const AgentDashboard = () => {
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
-            <DialogDescription>Commission: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
+            <DialogDescription>Your earning: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
           </DialogHeader>
           {detailOrder && (() => {
             const refundSources = [
@@ -835,8 +835,7 @@ const AgentDashboard = () => {
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1 text-foreground">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                <div><span className="text-muted-foreground">Commission:</span> <span className="font-semibold ml-1 text-primary">{adjusted.totalCommission.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Agent Fee:</span> <span className="font-semibold ml-1 text-foreground">{adjusted.agentCommission.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Your Earning:</span> <span className="font-semibold ml-1 text-foreground">{adjusted.agentCommission.toLocaleString()} RWF</span></div>
                 {adjusted.refundTotal > 0 && (
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
