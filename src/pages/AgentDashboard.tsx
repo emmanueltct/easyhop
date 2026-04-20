@@ -503,12 +503,36 @@ const AgentDashboard = () => {
   const completedOrders = orders.filter(o => ["delivered", "in_delivery", "buyer_confirmed", "cancelled"].includes(o.status));
   const allOrders = [...activeOrders, ...completedOrders];
 
-  const totalPages = Math.max(1, Math.ceil(allOrders.length / PAGE_SIZE));
-  const paginated = allOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Apply filters
+  const filteredOrders = allOrders.filter(o => {
+    if (statusFilter !== "all" && o.status !== statusFilter) return false;
+    if (driverFilter !== "all") {
+      if (driverFilter === "none" && o.driver_id) return false;
+      if (driverFilter !== "none" && o.driver_id !== driverFilter) return false;
+    }
+    if (orderSearch) {
+      const q = orderSearch.toLowerCase();
+      const buyer = buyerMap[o.user_id]?.full_name?.toLowerCase() || "";
+      const driver = o.driver_id ? (driverMap[o.driver_id]?.name?.toLowerCase() || "") : "";
+      if (!o.id.toLowerCase().includes(q) && !buyer.includes(q) && !driver.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredTotals = filteredOrders.reduce((acc, o) => ({
+    total: acc.total + (o.total || 0),
+    commission: acc.commission + (o.agent_commission || 0),
+    refunds: acc.refunds + (refundsByOrder[o.id] || o.refund_amount || 0),
+  }), { total: 0, commission: 0, refunds: 0 });
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const paginated = filteredOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const statCards = [
     { label: "Active Orders", value: stats.assigned, icon: ClipboardList },
+    { label: "Total Handled", value: stats.totalHandled, icon: Package },
     { label: "Completed", value: stats.completed, icon: CheckCircle },
+    { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
     { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
