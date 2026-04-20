@@ -534,7 +534,7 @@ const AgentDashboard = () => {
     { label: "Completed", value: stats.completed, icon: CheckCircle },
     { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
-    { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
+    { label: "Today's Earning", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
 
   /** Helper: get seller info for a cart item using seller_id directly */
