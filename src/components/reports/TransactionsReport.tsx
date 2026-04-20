@@ -171,7 +171,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             buyer_phone: buyer?.phone || "",
             buyer_email: buyer?.email || "",
             seller_id: resolvedSellerId,
-            seller_name: seller?.full_name || "Unknown Seller",
+            seller_name: seller?.full_name || (resolvedSellerId ? "Seller" : "—"),
             seller_phone: seller?.phone || "",
             seller_email: seller?.email || "",
             product_name: item.productName || "—",
