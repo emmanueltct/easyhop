@@ -534,7 +534,7 @@ const AgentDashboard = () => {
     { label: "Completed", value: stats.completed, icon: CheckCircle },
     { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
-    { label: "Today's Commission", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
+    { label: "Today's Earning", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
 
   /** Helper: get seller info for a cart item using seller_id directly */
@@ -715,7 +715,7 @@ const AgentDashboard = () => {
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Buyer</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Driver</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Total</th>
-                <th className="px-4 py-3 text-left font-semibold text-foreground">Commission</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Earning</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Refunds</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Status</th>
                 <th className="px-4 py-3 text-left font-semibold text-foreground">Date & Time</th>
@@ -808,7 +808,7 @@ const AgentDashboard = () => {
           <EarningsChart
             orders={orders}
             earningsField="agent_commission"
-            earningsLabel="Commission"
+            earningsLabel="Earning"
             secondaryField="total"
             secondaryLabel="Order Value"
           />
@@ -821,7 +821,7 @@ const AgentDashboard = () => {
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
-            <DialogDescription>Commission: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
+            <DialogDescription>Your earning: {(detailOrder?.agent_commission || 0).toLocaleString()} RWF</DialogDescription>
           </DialogHeader>
           {detailOrder && (() => {
             const refundSources = [
@@ -835,8 +835,7 @@ const AgentDashboard = () => {
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1 text-foreground">{detailOrder.total?.toLocaleString()} RWF</span></div>
                 <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
-                <div><span className="text-muted-foreground">Commission:</span> <span className="font-semibold ml-1 text-primary">{adjusted.totalCommission.toLocaleString()} RWF</span></div>
-                <div><span className="text-muted-foreground">Agent Fee:</span> <span className="font-semibold ml-1 text-foreground">{adjusted.agentCommission.toLocaleString()} RWF</span></div>
+                <div><span className="text-muted-foreground">Your Earning:</span> <span className="font-semibold ml-1 text-foreground">{adjusted.agentCommission.toLocaleString()} RWF</span></div>
                 {adjusted.refundTotal > 0 && (
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
@@ -892,12 +891,12 @@ const AgentDashboard = () => {
                   });
                   const groups = Object.values(groupsMap);
                   return groups.map((group, gi) => {
-                    const sellerCommission = group.items.filter((i: any) => !i.isRefunded).reduce((s: number, i: any) => s + i.commissionTotal, 0);
                     const sellerRefund = group.items.reduce((s: number, i: any) => s + (i.isRefunded ? i.refundAmt : 0), 0);
+                    const sellerName = group.seller?.full_name || (group.sellerId && group.sellerId !== "unknown" ? "Seller" : "Seller (unassigned)");
                     return (
                       <div key={gi} className="space-y-2">
                         <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
-                          <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
+                          <span className="text-xs font-semibold text-foreground">🏪 {sellerName}</span>
                           {group.seller?.phone && (
                             <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
                           )}
@@ -916,18 +915,14 @@ const AgentDashboard = () => {
                                 {(item.quantity * item.buyerPrice).toLocaleString()} RWF
                               </span>
                             </div>
-                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unitQuantity || 1} {item.unit} @ Buyer {item.buyerPrice?.toLocaleString()} RWF</p>
-                            {item.commissionTotal > 0 && (
-                              <p className={`text-[10px] ${item.isRefunded ? "text-muted-foreground line-through" : "text-primary"}`}>
-                                Commission: {item.commissionTotal.toLocaleString()} RWF
-                              </p>
-                            )}
+                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unitQuantity || 1} {item.unit} @ {item.buyerPrice?.toLocaleString()} RWF</p>
                           </div>
                         ))}
-                        <div className="flex justify-between text-[11px] px-1">
-                          <span className="text-muted-foreground">Seller commission: <strong className="text-foreground">{sellerCommission.toLocaleString()} RWF</strong></span>
-                          {sellerRefund > 0 && <span className="text-destructive">Refund: -{sellerRefund.toLocaleString()} RWF</span>}
-                        </div>
+                        {sellerRefund > 0 && (
+                          <div className="flex justify-end text-[11px] px-1">
+                            <span className="text-destructive">Refund: -{sellerRefund.toLocaleString()} RWF</span>
+                          </div>
+                        )}
                       </div>
                     );
                   });

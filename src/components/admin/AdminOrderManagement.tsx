@@ -211,7 +211,8 @@ export default function AdminOrderManagement() {
       const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
       if (!grouped[sellerId]) {
         const sp = sellerProfiles[sellerId];
-        grouped[sellerId] = { sellerName: sp?.full_name || "Unknown Seller", sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
+        const fallback = sellerId && sellerId !== "unknown" ? "Seller" : "Seller (unassigned)";
+        grouped[sellerId] = { sellerName: sp?.full_name || fallback, sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
       }
       grouped[sellerId].items.push({
         product_name: item.productName,
