@@ -53,7 +53,17 @@ const AgentDashboard = () => {
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
-  const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0 });
+  const [stats, setStats] = useState({ assigned: 0, completed: 0, todayMoney: 0, todayCommission: 0, totalHandled: 0, totalRefunds: 0 });
+
+  // Filters for orders table
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [driverFilter, setDriverFilter] = useState<string>("all");
+  const [orderSearch, setOrderSearch] = useState("");
+
+  // Maps for resolving names in table rows
+  const [driverMap, setDriverMap] = useState<Record<string, { name: string; phone: string; vehicle_plate: string }>>({});
+  const [buyerMap, setBuyerMap] = useState<Record<string, { full_name: string; phone: string }>>({});
+  const [refundsByOrder, setRefundsByOrder] = useState<Record<string, number>>({});
 
   // Driver assignment
   const [driverDialog, setDriverDialog] = useState<any>(null);
@@ -78,13 +88,40 @@ const AgentDashboard = () => {
     setOrders(enriched);
     setExistingDrivers(driversData || []);
 
+    // Build driver lookup
+    const dMap: Record<string, { name: string; phone: string; vehicle_plate: string }> = {};
+    (driversData || []).forEach((d: any) => { dMap[d.id] = { name: d.name, phone: d.phone, vehicle_plate: d.vehicle_plate }; });
+    setDriverMap(dMap);
+
+    // Buyer profiles for all orders
+    const buyerIds = [...new Set(enriched.map((o: any) => o.user_id).filter(Boolean))];
+    if (buyerIds.length > 0) {
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone").in("user_id", buyerIds);
+      const bMap: Record<string, { full_name: string; phone: string }> = {};
+      (profiles || []).forEach((p: any) => { bMap[p.user_id] = { full_name: p.full_name || "Buyer", phone: p.phone || "" }; });
+      setBuyerMap(bMap);
+    }
+
+    // Refund totals per order
+    const orderIds = enriched.map((o: any) => o.id);
+    if (orderIds.length > 0) {
+      const { data: refunds } = await supabase.from("refunds").select("order_id, total_refund_amount").in("order_id", orderIds);
+      const rMap: Record<string, number> = {};
+      (refunds || []).forEach((r: any) => { rMap[r.order_id] = (rMap[r.order_id] || 0) + (r.total_refund_amount || 0); });
+      setRefundsByOrder(rMap);
+    }
+
     const today = new Date().toISOString().split("T")[0];
     const todayDelivered = enriched.filter(o => o.status === "delivered" && o.updated_at?.startsWith(today));
+    const completedAll = enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status));
+    const totalRefunds = enriched.reduce((s: number, o: any) => s + (o.refund_amount || 0), 0);
     setStats({
       assigned: enriched.filter(o => ["assigned_to_agent", "shopping", "packed"].includes(o.status)).length,
-      completed: enriched.filter(o => ["delivered", "buyer_confirmed"].includes(o.status)).length,
+      completed: completedAll.length,
       todayMoney: todayDelivered.reduce((s: number, o: any) => s + (o.total || 0), 0),
       todayCommission: todayDelivered.reduce((s: number, o: any) => s + (o.agent_commission || 0), 0),
+      totalHandled: enriched.length,
+      totalRefunds,
     });
     setLoading(false);
   };
