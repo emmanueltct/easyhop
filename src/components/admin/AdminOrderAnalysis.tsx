@@ -286,13 +286,13 @@ export default function AdminOrderAnalysis() {
     ];
     const adjusted = getAdjustedOrderFinancials(order, refundSources);
 
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number; commissionTotal: number }> = {};
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; sellerNet: number; refundTotal: number; commissionTotal: number; commissionMode: string }> = {};
     adjusted.items.forEach((item: any) => {
       const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
       if (!grouped[sellerId]) {
         const sp = sellerProfiles[sellerId];
         const fallback = sellerId && sellerId !== "unknown" ? "Seller" : "Seller (unassigned)";
-        grouped[sellerId] = { sellerName: sp?.full_name || fallback, sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
+        grouped[sellerId] = { sellerName: sp?.full_name || fallback, sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, sellerNet: 0, refundTotal: 0, commissionTotal: 0, commissionMode: item.commissionMode || "buyer" };
       }
       grouped[sellerId].items.push({
         product_name: item.productName,
@@ -302,9 +302,11 @@ export default function AdminOrderAnalysis() {
         isRefunded: item.isRefunded,
         refundAmt: item.refundAmt,
         commissionTotal: item.commissionTotal,
+        sellerNetEarning: item.sellerNetEarning,
       });
       if (!item.isRefunded) {
         grouped[sellerId].sellerTotal += item.sellerLineTotal;
+        grouped[sellerId].sellerNet += item.sellerNetEarning;
         grouped[sellerId].commissionTotal += item.commissionTotal;
       } else {
         grouped[sellerId].refundTotal += item.refundAmt;
