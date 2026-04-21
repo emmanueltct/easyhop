@@ -520,7 +520,18 @@ const CartDrawer = () => {
               </div>
             </div>
 
-            {/* Delivery Address */}
+            {/* Delivery Address — hidden entirely when transport is paid on delivery */}
+            {fees.delivery_mode === "negotiable" ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <div className="flex items-start gap-2">
+                  <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
+                  <div>
+                    <p className="font-semibold">Pay on Delivery</p>
+                    <p className="text-xs mt-0.5">No delivery address required here. The driver will coordinate the location with you when delivering.</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="space-y-3">
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
@@ -692,6 +703,7 @@ const CartDrawer = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">

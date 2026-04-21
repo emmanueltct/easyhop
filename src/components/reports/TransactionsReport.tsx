@@ -145,22 +145,17 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
           // - admin: always sees the real total commission
           // - seller: sees commission ONLY when mode is "seller" or "shared" (because they actually pay it)
           //           hidden (zero) for "buyer" or "embedded" — they have nothing to do with it
-          // Seller earning:
-          // - admin/buyer/embedded modes: sellerLineTotal (what seller receives gross)
-          // - seller/shared modes for seller view: sellerLineTotal - sellerCommissionTotal (the share they bear)
+          // Seller earning: always use mode-aware sellerNetEarning from order-financials so all modes reconcile.
           const sellerOwesCommission = commissionMode === "seller" || commissionMode === "shared";
           const showCommission = viewerRole === "admin" || sellerOwesCommission;
           let realCommission = 0;
           if (viewerRole === "admin") {
             realCommission = isRefunded ? 0 : item.commissionTotal;
           } else if (sellerOwesCommission) {
-            realCommission = isRefunded ? 0 : item.sellerCommissionTotal;
+            realCommission = isRefunded ? 0 : (item.sellerCommissionTotal > 0 ? item.sellerCommissionTotal : item.commissionTotal);
           }
           const displayedCommission = showCommission ? realCommission : 0;
-          let sellerEarning = isRefunded ? 0 : item.sellerLineTotal;
-          if (viewerRole === "seller" && sellerOwesCommission) {
-            sellerEarning = isRefunded ? 0 : Math.max(0, item.sellerLineTotal - item.sellerCommissionTotal);
-          }
+          const sellerEarning = isRefunded ? 0 : (item.sellerNetEarning ?? item.sellerLineTotal);
 
           out.push({
             order_id: order.id,
