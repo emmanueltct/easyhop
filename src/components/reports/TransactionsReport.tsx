@@ -358,6 +358,32 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
           </SelectContent>
         </Select>
 
+        {viewerRole === "admin" && (
+          <Select value={sellerFilter} onValueChange={(v) => { setSellerFilter(v); setPage(1); }}>
+            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Seller" /></SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              <SelectItem value="all">All sellers</SelectItem>
+              {sellerOptions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+
+        <Select value={buyerFilter} onValueChange={(v) => { setBuyerFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Buyer" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All buyers</SelectItem>
+            {buyerOptions.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={productFilter} onValueChange={(v) => { setProductFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Product" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All products</SelectItem>
+            {productOptions.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" className="rounded-lg">
