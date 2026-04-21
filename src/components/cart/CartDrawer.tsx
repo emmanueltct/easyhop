@@ -703,6 +703,7 @@ const CartDrawer = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
