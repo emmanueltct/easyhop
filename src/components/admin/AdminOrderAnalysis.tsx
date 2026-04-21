@@ -315,6 +315,7 @@ export default function AdminOrderAnalysis() {
 
   const clearFilters = () => {
     setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
+    setBuyerFilter("all"); setDriverFilter("all");
     setDateFrom(undefined); setDateTo(undefined); setPage(1);
   };
 
