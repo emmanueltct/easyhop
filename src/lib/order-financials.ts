@@ -165,7 +165,8 @@ export function getAdjustedOrderFinancials(order: any, refundSources: any[] = []
   const agentCommission = totalCommission > 0 ? Math.round(totalCommission * agentPercentage / 100) : 0;
   const platformFee = totalCommission - agentCommission;
   const sellerGross = activeItems.reduce((sum, item) => sum + item.sellerLineTotal, 0);
-  const sellerNet = sellerGross - sellerCommission;
+  // Mode-aware net: sum of per-item sellerNetEarning so embedded/buyer/seller/shared all reconcile.
+  const sellerNet = activeItems.reduce((sum, item) => sum + item.sellerNetEarning, 0);
   const buyerItemsTotal = activeItems.reduce((sum, item) => sum + item.buyerLineTotal, 0);
   const refundTotal = items.reduce((sum, item) => sum + item.refundAmt, 0);
 
