@@ -377,6 +377,23 @@ export default function AdminOrderAnalysis() {
           </SelectContent>
         </Select>
 
+        <Select value={buyerFilter} onValueChange={(v) => { setBuyerFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Buyer" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All buyers</SelectItem>
+            {buyerOptions.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Driver" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All drivers</SelectItem>
+            <SelectItem value="__none__">No driver</SelectItem>
+            {driverOptions.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Select value={dateField} onValueChange={(v: any) => setDateField(v)}>
           <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
           <SelectContent>
