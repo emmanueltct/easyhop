@@ -569,10 +569,11 @@ export default function AdminOrderAnalysis() {
                         ))}
                       </tbody>
                     </table>
-                    <div className="mt-2 flex justify-between text-xs">
-                      <span className="text-muted-foreground">Seller Total: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                    <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
+                      <span className="text-muted-foreground">Seller Gross: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                      <span className="text-muted-foreground">Commission: <strong className="text-primary">{group.commissionTotal.toLocaleString()} RWF</strong></span>
                       {group.refundTotal > 0 && <span className="text-destructive">Refund: -{group.refundTotal.toLocaleString()} RWF</span>}
-                      <span className="text-muted-foreground">Final: <strong className="text-foreground">{(group.sellerTotal - group.refundTotal).toLocaleString()} RWF</strong></span>
+                      <span className="text-muted-foreground">Seller Net (after commission): <strong className="text-foreground">{group.sellerNet.toLocaleString()} RWF</strong></span>
                     </div>
                   </div>
                 ))}
