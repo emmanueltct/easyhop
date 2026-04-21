@@ -692,6 +692,24 @@ const AgentDashboard = () => {
           </div>
         )}
 
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-4">
+          {[
+            { label: "Total Order Amount (Filtered)", value: `${filteredTotals.total.toLocaleString()} RWF`, icon: DollarSign, color: "text-primary" },
+            { label: "Today's Order Amount", value: `${dailyTotals.total.toLocaleString()} RWF`, sub: `${dailyTotals.count} orders today`, icon: DollarSign, color: "text-foreground" },
+            { label: "Total Refunds (Filtered)", value: `${filteredTotals.refunds.toLocaleString()} RWF`, icon: XCircle, color: "text-destructive" },
+            { label: "Today's Refunds", value: `${dailyTotals.refunds.toLocaleString()} RWF`, icon: XCircle, color: "text-destructive" },
+          ].map((c, i) => (
+            <motion.div key={c.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="rounded-xl border bg-card p-4 shadow-sm">
+              <div className="mb-1 flex items-center gap-2 text-muted-foreground">
+                <c.icon className="h-3.5 w-3.5" />
+                <span className="text-[11px]">{c.label}</span>
+              </div>
+              <p className={`text-base font-bold ${c.color}`}>{c.value}</p>
+              {c.sub && <p className="text-[10px] text-muted-foreground mt-0.5">{c.sub}</p>}
+            </motion.div>
+          ))}
+        </div>
+
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-lg font-semibold text-foreground">All Orders</h2>
           <div className="flex flex-wrap items-center gap-2">
