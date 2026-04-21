@@ -295,6 +295,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
 
   const clearFilters = () => {
     setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
+    setSellerFilter("all"); setBuyerFilter("all"); setProductFilter("all");
     setDateFrom(undefined); setDateTo(undefined); setPage(1);
   };
 
