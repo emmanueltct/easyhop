@@ -406,19 +406,6 @@ export default function AdminOrderAnalysis() {
               ))}
               <th className="px-3 py-2"></th>
             </tr>
-            <tr className="border-b bg-muted/20">
-              {COLUMNS.map((c) => (
-                <th key={c.key} className="px-2 py-1">
-                  <Input
-                    value={columnFilters[c.key] || ""}
-                    onChange={(e) => { setColumnFilters((f) => ({ ...f, [c.key]: e.target.value })); setPage(1); }}
-                    placeholder="Filter…"
-                    className="h-7 text-xs"
-                  />
-                </th>
-              ))}
-              <th></th>
-            </tr>
           </thead>
           <tbody>
             <AnimatePresence>
