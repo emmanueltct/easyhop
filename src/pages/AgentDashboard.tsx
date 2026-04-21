@@ -525,6 +525,17 @@ const AgentDashboard = () => {
     refunds: acc.refunds + (refundsByOrder[o.id] || o.refund_amount || 0),
   }), { total: 0, commission: 0, refunds: 0 });
 
+  const todayStr = new Date().toISOString().split("T")[0];
+  const dailyTotals = filteredOrders.reduce((acc, o) => {
+    const day = (o.updated_at || o.created_at || "").startsWith(todayStr);
+    if (!day) return acc;
+    return {
+      total: acc.total + (o.total || 0),
+      refunds: acc.refunds + (refundsByOrder[o.id] || o.refund_amount || 0),
+      count: acc.count + 1,
+    };
+  }, { total: 0, refunds: 0, count: 0 });
+
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
   const paginated = filteredOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
