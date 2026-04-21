@@ -20,6 +20,10 @@ export interface NormalizedOrderItem {
   sellerCommissionTotal: number;
   isRefunded: boolean;
   refundAmt: number;
+  /** Seller's actual take-home per item line, after subtracting any commission share they pay (seller/shared/embedded modes). */
+  sellerNetEarning: number;
+  /** Commission mode used for this item (from snapshot). Useful for downstream reports. */
+  commissionMode: string;
 }
 
 /** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
