@@ -195,8 +195,11 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     fetchAll();
   }, [viewerRole, sellerId]);
 
-  const marketOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.market_name))).sort(), [rows]);
+  const marketOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.market_name).filter(Boolean))).sort(), [rows]);
   const statusOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.status))).sort(), [rows]);
+  const sellerOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.seller_name).filter((n) => n && n !== "—"))).sort(), [rows]);
+  const buyerOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.buyer_name).filter((n) => n && n !== "Unknown"))).sort(), [rows]);
+  const productOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.product_name).filter((n) => n && n !== "—"))).sort(), [rows]);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
@@ -207,6 +210,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       }
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (marketFilter !== "all" && r.market_name !== marketFilter) return false;
+      if (sellerFilter !== "all" && r.seller_name !== sellerFilter) return false;
+      if (buyerFilter !== "all" && r.buyer_name !== buyerFilter) return false;
+      if (productFilter !== "all" && r.product_name !== productFilter) return false;
       const refDate = new Date(r.date);
       if (dateFrom && refDate < dateFrom) return false;
       if (dateTo) {
@@ -219,7 +225,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       }
       return true;
     });
-  }, [rows, search, statusFilter, marketFilter, dateFrom, dateTo, columnFilters]);
+  }, [rows, search, statusFilter, marketFilter, sellerFilter, buyerFilter, productFilter, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
