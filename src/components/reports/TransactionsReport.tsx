@@ -76,6 +76,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
+  const [sellerFilter, setSellerFilter] = useState<string>("all");
+  const [buyerFilter, setBuyerFilter] = useState<string>("all");
+  const [productFilter, setProductFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
@@ -192,8 +195,11 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     fetchAll();
   }, [viewerRole, sellerId]);
 
-  const marketOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.market_name))).sort(), [rows]);
+  const marketOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.market_name).filter(Boolean))).sort(), [rows]);
   const statusOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.status))).sort(), [rows]);
+  const sellerOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.seller_name).filter((n) => n && n !== "—"))).sort(), [rows]);
+  const buyerOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.buyer_name).filter((n) => n && n !== "Unknown"))).sort(), [rows]);
+  const productOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.product_name).filter((n) => n && n !== "—"))).sort(), [rows]);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
@@ -204,6 +210,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       }
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (marketFilter !== "all" && r.market_name !== marketFilter) return false;
+      if (sellerFilter !== "all" && r.seller_name !== sellerFilter) return false;
+      if (buyerFilter !== "all" && r.buyer_name !== buyerFilter) return false;
+      if (productFilter !== "all" && r.product_name !== productFilter) return false;
       const refDate = new Date(r.date);
       if (dateFrom && refDate < dateFrom) return false;
       if (dateTo) {
@@ -216,7 +225,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       }
       return true;
     });
-  }, [rows, search, statusFilter, marketFilter, dateFrom, dateTo, columnFilters]);
+  }, [rows, search, statusFilter, marketFilter, sellerFilter, buyerFilter, productFilter, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -286,6 +295,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
 
   const clearFilters = () => {
     setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
+    setSellerFilter("all"); setBuyerFilter("all"); setProductFilter("all");
     setDateFrom(undefined); setDateTo(undefined); setPage(1);
   };
 
@@ -348,6 +358,32 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
           </SelectContent>
         </Select>
 
+        {viewerRole === "admin" && (
+          <Select value={sellerFilter} onValueChange={(v) => { setSellerFilter(v); setPage(1); }}>
+            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Seller" /></SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              <SelectItem value="all">All sellers</SelectItem>
+              {sellerOptions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+
+        <Select value={buyerFilter} onValueChange={(v) => { setBuyerFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Buyer" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All buyers</SelectItem>
+            {buyerOptions.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={productFilter} onValueChange={(v) => { setProductFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Product" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All products</SelectItem>
+            {productOptions.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" className="rounded-lg">
@@ -370,7 +406,7 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
           </PopoverContent>
         </Popover>
 
-        {(search || statusFilter !== "all" || marketFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
+        {(search || statusFilter !== "all" || marketFilter !== "all" || sellerFilter !== "all" || buyerFilter !== "all" || productFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="rounded-lg">
             <X className="h-3.5 w-3.5 mr-1" /> Clear
           </Button>

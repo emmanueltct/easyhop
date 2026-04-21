@@ -54,6 +54,8 @@ export default function AdminOrderAnalysis() {
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
+  const [buyerFilter, setBuyerFilter] = useState<string>("all");
+  const [driverFilter, setDriverFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [dateField, setDateField] = useState<"created_at" | "updated_at">("created_at");
@@ -137,6 +139,18 @@ export default function AdminOrderAnalysis() {
     return Array.from(set).sort();
   }, [orders]);
 
+  const buyerOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.buyer_name && o.buyer_name !== "Unknown") set.add(o.buyer_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
+  const driverOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.driver_name && o.driver_name !== "—") set.add(o.driver_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       // Free search
@@ -149,6 +163,13 @@ export default function AdminOrderAnalysis() {
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
       // Market filter
       if (marketFilter !== "all" && o.market_name !== marketFilter) return false;
+      // Buyer filter
+      if (buyerFilter !== "all" && o.buyer_name !== buyerFilter) return false;
+      // Driver filter
+      if (driverFilter !== "all") {
+        if (driverFilter === "__none__") { if (o.driver_id) return false; }
+        else if (o.driver_name !== driverFilter) return false;
+      }
       // Date range
       const refDate = new Date(o[dateField] || o.created_at);
       if (dateFrom && refDate < dateFrom) return false;
@@ -163,7 +184,7 @@ export default function AdminOrderAnalysis() {
       }
       return true;
     });
-  }, [orders, search, statusFilter, marketFilter, dateField, dateFrom, dateTo, columnFilters]);
+  }, [orders, search, statusFilter, marketFilter, buyerFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -265,13 +286,13 @@ export default function AdminOrderAnalysis() {
     ];
     const adjusted = getAdjustedOrderFinancials(order, refundSources);
 
-    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; refundTotal: number; commissionTotal: number }> = {};
+    const grouped: Record<string, { sellerName: string; sellerPhone: string; sellerEmail: string; items: any[]; sellerTotal: number; sellerNet: number; refundTotal: number; commissionTotal: number; commissionMode: string }> = {};
     adjusted.items.forEach((item: any) => {
       const sellerId = item.sellerId || listingSellerMap[item.productId] || "unknown";
       if (!grouped[sellerId]) {
         const sp = sellerProfiles[sellerId];
         const fallback = sellerId && sellerId !== "unknown" ? "Seller" : "Seller (unassigned)";
-        grouped[sellerId] = { sellerName: sp?.full_name || fallback, sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, refundTotal: 0, commissionTotal: 0 };
+        grouped[sellerId] = { sellerName: sp?.full_name || fallback, sellerPhone: sp?.phone || "", sellerEmail: sp?.email || "", items: [], sellerTotal: 0, sellerNet: 0, refundTotal: 0, commissionTotal: 0, commissionMode: item.commissionMode || "buyer" };
       }
       grouped[sellerId].items.push({
         product_name: item.productName,
@@ -281,9 +302,11 @@ export default function AdminOrderAnalysis() {
         isRefunded: item.isRefunded,
         refundAmt: item.refundAmt,
         commissionTotal: item.commissionTotal,
+        sellerNetEarning: item.sellerNetEarning,
       });
       if (!item.isRefunded) {
         grouped[sellerId].sellerTotal += item.sellerLineTotal;
+        grouped[sellerId].sellerNet += item.sellerNetEarning;
         grouped[sellerId].commissionTotal += item.commissionTotal;
       } else {
         grouped[sellerId].refundTotal += item.refundAmt;
@@ -294,6 +317,7 @@ export default function AdminOrderAnalysis() {
 
   const clearFilters = () => {
     setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
+    setBuyerFilter("all"); setDriverFilter("all");
     setDateFrom(undefined); setDateTo(undefined); setPage(1);
   };
 
@@ -355,6 +379,23 @@ export default function AdminOrderAnalysis() {
           </SelectContent>
         </Select>
 
+        <Select value={buyerFilter} onValueChange={(v) => { setBuyerFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Buyer" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All buyers</SelectItem>
+            {buyerOptions.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Driver" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All drivers</SelectItem>
+            <SelectItem value="__none__">No driver</SelectItem>
+            {driverOptions.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Select value={dateField} onValueChange={(v: any) => setDateField(v)}>
           <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -385,7 +426,7 @@ export default function AdminOrderAnalysis() {
           </PopoverContent>
         </Popover>
 
-        {(search || statusFilter !== "all" || marketFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
+        {(search || statusFilter !== "all" || marketFilter !== "all" || buyerFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="rounded-lg">
             <X className="h-3.5 w-3.5 mr-1" /> Clear
           </Button>
@@ -528,10 +569,11 @@ export default function AdminOrderAnalysis() {
                         ))}
                       </tbody>
                     </table>
-                    <div className="mt-2 flex justify-between text-xs">
-                      <span className="text-muted-foreground">Seller Total: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                    <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
+                      <span className="text-muted-foreground">Seller Gross: <strong className="text-foreground">{group.sellerTotal.toLocaleString()} RWF</strong></span>
+                      <span className="text-muted-foreground">Commission: <strong className="text-primary">{group.commissionTotal.toLocaleString()} RWF</strong></span>
                       {group.refundTotal > 0 && <span className="text-destructive">Refund: -{group.refundTotal.toLocaleString()} RWF</span>}
-                      <span className="text-muted-foreground">Final: <strong className="text-foreground">{(group.sellerTotal - group.refundTotal).toLocaleString()} RWF</strong></span>
+                      <span className="text-muted-foreground">Seller Net (after commission): <strong className="text-foreground">{group.sellerNet.toLocaleString()} RWF</strong></span>
                     </div>
                   </div>
                 ))}
