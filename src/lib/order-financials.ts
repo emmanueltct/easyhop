@@ -73,6 +73,23 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
       sellerPrice = quantity > 0 ? Math.round(sellerLineTotal / quantity) : sellerLineTotal;
     }
 
+    // Seller's net take-home for this line, mode-aware:
+    // - embedded: snapshot already deducts commission from seller_line_total
+    // - buyer:    seller keeps full sellerLineTotal (buyer pays commission separately)
+    // - seller:   seller pays full commission -> deduct sellerCommissionTotal (or full commissionTotal if seller share = 100%)
+    // - shared:   seller pays only their share -> deduct sellerCommissionTotal
+    const modeKey = String(commissionMode || "buyer").toLowerCase();
+    let sellerNetEarning = sellerLineTotal;
+    if (modeKey === "seller") {
+      // seller bears the commission. Prefer sellerCommissionTotal, else fall back to total commission
+      const sellerOwed = sellerCommissionTotal > 0 ? sellerCommissionTotal : commissionTotal;
+      sellerNetEarning = Math.max(0, sellerLineTotal - sellerOwed);
+    } else if (modeKey === "shared") {
+      sellerNetEarning = Math.max(0, sellerLineTotal - sellerCommissionTotal);
+    }
+    // embedded: sellerLineTotal is already net (computed above) — leave as-is
+    // buyer: sellerLineTotal is net — leave as-is
+
     return {
       productId: cartItem.product_id,
       productName: cartItem.product_name,
@@ -93,6 +110,8 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
       sellerCommissionTotal,
       isRefunded: false,
       refundAmt: 0,
+      sellerNetEarning,
+      commissionMode: modeKey,
     };
   });
 }
