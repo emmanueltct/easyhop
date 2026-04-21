@@ -139,6 +139,18 @@ export default function AdminOrderAnalysis() {
     return Array.from(set).sort();
   }, [orders]);
 
+  const buyerOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.buyer_name && o.buyer_name !== "Unknown") set.add(o.buyer_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
+  const driverOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.driver_name && o.driver_name !== "—") set.add(o.driver_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       // Free search
@@ -151,6 +163,13 @@ export default function AdminOrderAnalysis() {
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
       // Market filter
       if (marketFilter !== "all" && o.market_name !== marketFilter) return false;
+      // Buyer filter
+      if (buyerFilter !== "all" && o.buyer_name !== buyerFilter) return false;
+      // Driver filter
+      if (driverFilter !== "all") {
+        if (driverFilter === "__none__") { if (o.driver_id) return false; }
+        else if (o.driver_name !== driverFilter) return false;
+      }
       // Date range
       const refDate = new Date(o[dateField] || o.created_at);
       if (dateFrom && refDate < dateFrom) return false;
@@ -165,7 +184,7 @@ export default function AdminOrderAnalysis() {
       }
       return true;
     });
-  }, [orders, search, statusFilter, marketFilter, dateField, dateFrom, dateTo, columnFilters]);
+  }, [orders, search, statusFilter, marketFilter, buyerFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
