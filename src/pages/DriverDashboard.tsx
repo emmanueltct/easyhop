@@ -90,9 +90,13 @@ const DriverDashboard = () => {
   const handleMarkDelivered = async (order: any) => {
     const { error } = await supabase.from("orders").update({ status: "delivered" }).eq("id", order.id);
     if (error) { toast.error("Failed to update"); return; }
-    await supabase.from("notifications").insert({
-      user_id: order.user_id, title: "Order Delivered",
-      message: `Your order #${order.id.slice(0, 8)} has been delivered. Please confirm receipt.`,
+    await supabase.functions.invoke("notify-event", {
+      body: {
+        event_key: "order.status_changed",
+        user_ids: [order.user_id],
+        variables: { order_short: order.id.slice(0, 8).toUpperCase(), status: "delivered" },
+        dedup_key: `delivered-${order.id}`,
+      },
     });
     toast.success("Order marked as delivered");
     fetchOrders();

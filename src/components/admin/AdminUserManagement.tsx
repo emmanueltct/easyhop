@@ -105,8 +105,17 @@ export default function AdminUserManagement() {
     });
   };
 
-  const sendNotification = async (userId: string, title: string, message: string) => {
-    await supabase.from("notifications").insert({ user_id: userId, title, message });
+  const sendNotification = async (userId: string, title: string, message: string, url: string = "/profile") => {
+    await supabase.functions.invoke("notify-event", {
+      body: {
+        event_key: "admin.alert",
+        user_ids: [userId],
+        variables: { title, body: message },
+        title_override: title,
+        body_override: message,
+        url_override: url,
+      },
+    });
   };
 
   const filtered = useMemo(() => {

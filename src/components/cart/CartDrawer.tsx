@@ -354,10 +354,14 @@ const CartDrawer = () => {
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
 
-      await supabase.from("notifications").insert({
-        user_id: user.id,
-        title: "Order Placed",
-        message: `Your order of ${finalGrand.toLocaleString()} RWF from ${marketName} has been placed.`,
+      await supabase.functions.invoke("notify-event", {
+        body: {
+          event_key: "payment.confirmed",
+          user_ids: [user.id],
+          variables: { amount: finalGrand.toLocaleString(), order_short: "NEW" },
+          dedup_key: `payment-confirmed-${user.id}-${Date.now()}`,
+          url_override: "/my-orders",
+        },
       });
 
       await clearCart();

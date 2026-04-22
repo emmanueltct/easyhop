@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
-import { Bell, BellRing, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Bell, Trash2, BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
+import { usePushSubscription } from "@/hooks/usePushSubscription";
+import { playNotificationSound } from "@/lib/push";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -15,14 +17,17 @@ interface Notification {
   message: string;
   read: boolean;
   created_at: string;
+  action_url?: string | null;
+  category?: string | null;
 }
 
 export default function NotificationBell() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
-  const { permission, requestPermission, showNotification } = useDesktopNotifications();
-  const prevCountRef = useRef(0);
+  const { supported, permission, subscribed, enable, disable } = usePushSubscription();
+  const initialLoad = useRef(true);
 
   const fetchNotifications = async () => {
     if (!user) return;
@@ -31,33 +36,50 @@ export default function NotificationBell() {
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(30);
     setNotifications((data as Notification[]) || []);
   };
-
-  // Request desktop notification permission on first render
-  useEffect(() => {
-    if (user && permission === "default") {
-      requestPermission();
-    }
-  }, [user, permission, requestPermission]);
 
   useEffect(() => {
     fetchNotifications();
     if (!user) return;
     const channel = supabase
       .channel("notifications-" + user.id)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, (payload) => {
-        const newNotif = payload.new as Notification;
-        // Show desktop notification
-        showNotification(newNotif.title, newNotif.message);
-        // Show in-app toast
-        toast(newNotif.title, { description: newNotif.message });
-        fetchNotifications();
-      })
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const newNotif = payload.new as Notification;
+          // In-app fallback: toast + sound (push SW handles desktop when minimized)
+          if (!initialLoad.current) {
+            playNotificationSound();
+            toast(newNotif.title, {
+              description: newNotif.message,
+              action: newNotif.action_url
+                ? { label: "View", onClick: () => navigate(newNotif.action_url!) }
+                : undefined,
+            });
+            // If the page is hidden and push permission is denied, fall back to a one-shot Notification
+            if (
+              document.visibilityState !== "visible" &&
+              typeof Notification !== "undefined" &&
+              Notification.permission === "granted"
+            ) {
+              try {
+                new Notification(newNotif.title, {
+                  body: newNotif.message,
+                  icon: "/placeholder.svg",
+                });
+              } catch { /* ignore */ }
+            }
+          }
+          fetchNotifications();
+        }
+      )
       .subscribe();
+    initialLoad.current = false;
     return () => { supabase.removeChannel(channel); };
-  }, [user, showNotification]);
+  }, [user, navigate]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -67,12 +89,40 @@ export default function NotificationBell() {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
   };
 
+  const markRead = async (id: string) => {
+    await supabase.from("notifications").update({ read: true }).eq("id", id);
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  };
+
   const deleteNotification = async (id: string) => {
     await supabase.from("notifications").delete().eq("id", id);
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
+  const handleClick = (n: Notification) => {
+    if (!n.read) markRead(n.id);
+    if (n.action_url) {
+      setOpen(false);
+      navigate(n.action_url);
+    }
+  };
+
+  const handleEnablePush = async () => {
+    const res = await enable();
+    if (res.ok) {
+      toast.success("Desktop notifications enabled");
+    } else if (res.reason === "denied") {
+      toast.error("Permission denied. Enable notifications in browser settings.");
+    } else if (res.reason === "unsupported") {
+      toast.error("Push notifications not supported in this browser");
+    } else {
+      toast.error("Could not enable notifications");
+    }
+  };
+
   if (!user) return null;
+
+  const showEnablePrompt = supported && permission !== "denied" && !subscribed;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -86,26 +136,55 @@ export default function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="end">
+      <PopoverContent className="w-96 p-0" align="end">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-foreground text-sm">Notifications</h4>
           {unreadCount > 0 && (
             <button onClick={markAllRead} className="text-xs text-primary hover:underline">Mark all read</button>
           )}
         </div>
+
+        {showEnablePrompt && (
+          <div className="border-b bg-primary/5 px-4 py-3 flex items-start gap-2">
+            <BellRing className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+            <div className="flex-1">
+              <p className="text-xs font-medium text-foreground">Get desktop alerts</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Receive updates even when the tab is hidden.</p>
+              <Button size="sm" className="mt-2 h-7 text-xs" onClick={handleEnablePush}>Enable</Button>
+            </div>
+          </div>
+        )}
+        {subscribed && (
+          <div className="border-b px-4 py-2 flex items-center justify-between">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <BellRing className="h-3 w-3 text-primary" /> Desktop alerts on
+            </span>
+            <button onClick={disable} className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1">
+              <BellOff className="h-3 w-3" /> Disable
+            </button>
+          </div>
+        )}
+
         <div className="max-h-[350px] overflow-y-auto">
           {notifications.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">No notifications</p>
           ) : (
             notifications.map(n => (
-              <div key={n.id} className={`border-b px-4 py-3 ${!n.read ? "bg-primary/5" : ""} group`}>
+              <div
+                key={n.id}
+                className={`border-b px-4 py-3 cursor-pointer hover:bg-muted/50 ${!n.read ? "bg-primary/5" : ""} group`}
+                onClick={() => handleClick(n)}
+              >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <p className="text-sm font-medium text-foreground">{n.title}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{n.message}</p>
                     <p className="text-xs text-muted-foreground/60 mt-1">{new Date(n.created_at).toLocaleString()}</p>
                   </div>
-                  <button onClick={() => deleteNotification(n.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity ml-2 shrink-0">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); deleteNotification(n.id); }}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity ml-2 shrink-0"
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
