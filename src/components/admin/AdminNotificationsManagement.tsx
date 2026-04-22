@@ -76,7 +76,7 @@ export default function AdminNotificationsManagement() {
     if (existing) {
       await supabase.from("notification_category_settings").update({ enabled }).eq("id", existing.id);
     } else {
-      await supabase.from("notification_category_settings").insert({ category, role, enabled });
+      await supabase.from("notification_category_settings").insert({ category, role: role as any, enabled });
     }
     setSettings(prev => {
       const idx = prev.findIndex(s => s.category === category && s.role === role);
