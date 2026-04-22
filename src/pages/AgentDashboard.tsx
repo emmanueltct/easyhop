@@ -436,15 +436,23 @@ const AgentDashboard = () => {
         });
       }
 
-      await supabase.from("notifications").insert({
-        user_id: pickingOrder.user_id, title: "Items Unavailable",
-        message: `${unavailableItems.length} item(s) were not available in your order #${pickingOrder.id.slice(0, 8)}. Refund: ${totalRefund.toLocaleString()} RWF`,
+      await supabase.functions.invoke("notify-event", {
+        body: {
+          event_key: "refund.created",
+          user_ids: [pickingOrder.user_id],
+          variables: { order_short: pickingOrder.id.slice(0, 8).toUpperCase(), amount: totalRefund.toLocaleString() },
+          dedup_key: `refund-created-${pickingOrder.id}`,
+        },
       });
     }
 
-    await supabase.from("notifications").insert({
-      user_id: pickingOrder.user_id, title: "Order Packed",
-      message: `Your order #${pickingOrder.id.slice(0, 8)} has been packed and is ready for delivery.`,
+    await supabase.functions.invoke("notify-event", {
+      body: {
+        event_key: "order.status_changed",
+        user_ids: [pickingOrder.user_id],
+        variables: { order_short: pickingOrder.id.slice(0, 8).toUpperCase(), status: "packed" },
+        dedup_key: `order-packed-${pickingOrder.id}`,
+      },
     });
 
     toast.success("Order packed!");
@@ -488,9 +496,13 @@ const AgentDashboard = () => {
     }).eq("id", driverDialog.id);
     if (error) { toast.error("Failed to assign driver"); return; }
 
-    await supabase.from("notifications").insert({
-      user_id: driverDialog.user_id, title: "Order In Delivery",
-      message: `Your order #${driverDialog.id.slice(0, 8)} is now being delivered.`,
+    await supabase.functions.invoke("notify-event", {
+      body: {
+        event_key: "order.assigned_driver",
+        user_ids: [driverDialog.user_id],
+        variables: { order_short: driverDialog.id.slice(0, 8).toUpperCase() },
+        dedup_key: `driver-assigned-${driverDialog.id}`,
+      },
     });
 
     toast.success("Driver assigned, order is in delivery");
