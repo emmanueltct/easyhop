@@ -39,9 +39,14 @@ export async function subscribeToPush(
   try {
     const existing = await reg.pushManager.getSubscription();
     if (existing) return existing;
+    const key = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    const buf = key.buffer.slice(
+      key.byteOffset,
+      key.byteOffset + key.byteLength
+    ) as ArrayBuffer;
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      applicationServerKey: buf,
     });
     return sub;
   } catch (e) {
