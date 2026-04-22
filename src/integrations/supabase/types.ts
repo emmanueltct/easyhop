@@ -357,8 +357,109 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_audit_logs: {
+        Row: {
+          action_url: string | null
+          body: string
+          category: string
+          channels: Json
+          created_at: string
+          dedup_key: string | null
+          event_key: string
+          id: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          action_url?: string | null
+          body: string
+          category: string
+          channels?: Json
+          created_at?: string
+          dedup_key?: string | null
+          event_key: string
+          id?: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          action_url?: string | null
+          body?: string
+          category?: string
+          channels?: Json
+          created_at?: string
+          dedup_key?: string | null
+          event_key?: string
+          id?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notification_category_settings: {
+        Row: {
+          category: string
+          enabled: boolean
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          enabled?: boolean
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          enabled?: boolean
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notification_templates: {
+        Row: {
+          action_url_template: string | null
+          body_template: string
+          category: string
+          created_at: string
+          enabled: boolean
+          event_key: string
+          id: string
+          title_template: string
+          updated_at: string
+        }
+        Insert: {
+          action_url_template?: string | null
+          body_template: string
+          category: string
+          created_at?: string
+          enabled?: boolean
+          event_key: string
+          id?: string
+          title_template: string
+          updated_at?: string
+        }
+        Update: {
+          action_url_template?: string | null
+          body_template?: string
+          category?: string
+          created_at?: string
+          enabled?: boolean
+          event_key?: string
+          id?: string
+          title_template?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
+          action_url: string | null
+          category: string | null
           created_at: string
           id: string
           message: string
@@ -367,6 +468,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          action_url?: string | null
+          category?: string | null
           created_at?: string
           id?: string
           message: string
@@ -375,6 +478,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          action_url?: string | null
+          category?: string | null
           created_at?: string
           id?: string
           message?: string
@@ -821,6 +926,39 @@ export type Database = {
           status?: string
           street_address?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_used_at: string
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_used_at?: string
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string
+          p256dh?: string
+          user_agent?: string | null
           user_id?: string
         }
         Relationships: []
