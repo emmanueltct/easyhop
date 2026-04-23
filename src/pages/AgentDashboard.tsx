@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
@@ -194,9 +195,11 @@ const AgentDashboard = () => {
       }
     }
 
-    await supabase.from("notifications").insert({
-      user_id: order.user_id, title: "Order Update",
-      message: `Your order #${order.id.slice(0, 8)} — agent is now shopping!`,
+    await notifyEvent({
+      event_key: "order.shopping_started",
+      user_ids: [order.user_id],
+      variables: { order_short: shortOrderId(order.id) },
+      dedup_key: `shopping-started-${order.id}`,
     });
     toast.success("Started shopping");
     fetchOrders();
@@ -265,6 +268,19 @@ const AgentDashboard = () => {
     } as any).eq("id", itemId);
 
     setItemStatuses(prev => prev.map(i => i.id === itemId ? { ...i, status, refund_amount: refund } : i));
+
+    if (pickingOrder?.user_id) {
+      await notifyEvent({
+        event_key: status === "picked" ? "order.item_found" : "order.item_unavailable",
+        user_ids: [pickingOrder.user_id],
+        variables: {
+          order_short: shortOrderId(pickingOrder.id),
+          product_name: item?.product_name || "Item",
+          amount: refund.toLocaleString(),
+        },
+        dedup_key: `item-${status}-${itemId}`,
+      });
+    }
   };
 
   // Seller resolution for order detail
@@ -446,13 +462,11 @@ const AgentDashboard = () => {
       });
     }
 
-    await supabase.functions.invoke("notify-event", {
-      body: {
-        event_key: "order.status_changed",
-        user_ids: [pickingOrder.user_id],
-        variables: { order_short: pickingOrder.id.slice(0, 8).toUpperCase(), status: "packed" },
-        dedup_key: `order-packed-${pickingOrder.id}`,
-      },
+    await notifyEvent({
+      event_key: "order.packed",
+      user_ids: [pickingOrder.user_id],
+      variables: { order_short: shortOrderId(pickingOrder.id) },
+      dedup_key: `order-packed-${pickingOrder.id}`,
     });
 
     toast.success("Order packed!");
@@ -496,14 +510,31 @@ const AgentDashboard = () => {
     }).eq("id", driverDialog.id);
     if (error) { toast.error("Failed to assign driver"); return; }
 
-    await supabase.functions.invoke("notify-event", {
-      body: {
-        event_key: "order.assigned_driver",
-        user_ids: [driverDialog.user_id],
-        variables: { order_short: driverDialog.id.slice(0, 8).toUpperCase() },
-        dedup_key: `driver-assigned-${driverDialog.id}`,
+    // Notify buyer of driver assignment
+    await notifyEvent({
+      event_key: "order.picked_up",
+      user_ids: [driverDialog.user_id],
+      variables: {
+        order_short: shortOrderId(driverDialog.id),
+        driver_name: driverForm.name || "Your driver",
       },
+      dedup_key: `driver-pickedup-${driverDialog.id}`,
     });
+
+    // Notify the assigned driver (if linked to a user account)
+    const { data: drv } = await supabase.from("drivers").select("user_id").eq("id", driverId).maybeSingle();
+    if (drv?.user_id) {
+      await notifyEvent({
+        event_key: "driver.assignment",
+        user_ids: [drv.user_id],
+        variables: {
+          order_short: shortOrderId(driverDialog.id),
+          market_name: "the market",
+          address: driverDialog.delivery_address || "delivery address",
+        },
+        dedup_key: `driver-assign-${driverDialog.id}`,
+      });
+    }
 
     toast.success("Driver assigned, order is in delivery");
     setDriverDialog(null);
