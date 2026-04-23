@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { motion } from "framer-motion";
+import { notifyEvent } from "@/lib/notify";
 
 const ProfilePage = () => {
   const { user } = useAuth();
@@ -55,6 +56,11 @@ const ProfilePage = () => {
       location_description: locationDesc, profile_completed: !!(fullName && phone),
     }).eq("user_id", user.id);
     if (error) { toast.error("Failed to update profile"); setSaving(false); return; }
+    await notifyEvent({
+      event_key: "account.profile_updated",
+      user_ids: [user.id],
+      dedup_key: `profile-update-${user.id}-${Date.now()}`,
+    });
     toast.success("Profile updated!");
     setSaving(false);
   };
@@ -65,6 +71,14 @@ const ProfilePage = () => {
     setChangingPassword(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) { toast.error("Failed to change password: " + error.message); setChangingPassword(false); return; }
+    if (user) {
+      await notifyEvent({
+        event_key: "account.security_alert",
+        user_ids: [user.id],
+        variables: { message: "Your password was changed. If this wasn't you, contact support immediately." },
+        dedup_key: `pwd-change-${user.id}-${Date.now()}`,
+      });
+    }
     toast.success("Password changed successfully!");
     setNewPassword(""); setConfirmPassword("");
     setChangingPassword(false);

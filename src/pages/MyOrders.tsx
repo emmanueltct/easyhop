@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
@@ -80,6 +81,12 @@ const MyOrders = () => {
   const handleConfirmReceipt = async (order: any) => {
     const { error } = await supabase.from("orders").update({ status: "buyer_confirmed" }).eq("id", order.id);
     if (error) { toast.error("Failed to confirm"); return; }
+    await notifyEvent({
+      event_key: "order.buyer_confirmed",
+      user_ids: [order.user_id],
+      variables: { order_short: shortOrderId(order.id) },
+      dedup_key: `buyer-confirmed-${order.id}`,
+    });
     toast.success("Order receipt confirmed! Thank you.");
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(null);
@@ -92,6 +99,12 @@ const MyOrders = () => {
     }
     const { error } = await supabase.from("orders").update({ status: "cancelled" }).eq("id", order.id);
     if (error) { toast.error("Failed to cancel order"); return; }
+    await notifyEvent({
+      event_key: "order.cancelled",
+      user_ids: [order.user_id],
+      variables: { order_short: shortOrderId(order.id) },
+      dedup_key: `cancelled-${order.id}`,
+    });
     toast.success("Order cancelled");
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(null);

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 
 interface SavedAddress {
   id: string;
@@ -332,7 +333,7 @@ const CartDrawer = () => {
         items: commissionResult.items as any,
       };
 
-      const { error } = await supabase.from("orders").insert({
+      const { data: createdOrder, error } = await supabase.from("orders").insert({
         user_id: user.id,
         market_id: cart.market_id,
         status: "payment_confirmed",
@@ -350,19 +351,70 @@ const CartDrawer = () => {
         delivery_lat: finalLat,
         delivery_lng: finalLng,
         delivery_distance_km: finalDistance,
-      });
+      }).select().single();
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
 
-      await supabase.functions.invoke("notify-event", {
-        body: {
-          event_key: "payment.confirmed",
-          user_ids: [user.id],
-          variables: { amount: finalGrand.toLocaleString(), order_short: "NEW" },
-          dedup_key: `payment-confirmed-${user.id}-${Date.now()}`,
-          url_override: "/my-orders",
-        },
+      const newOrderId = (createdOrder as any)?.id || "";
+      const orderShort = newOrderId ? shortOrderId(newOrderId) : "NEW";
+
+      // Buyer: order created + payment confirmed
+      await notifyEvent({
+        event_key: "order.created",
+        user_ids: [user.id],
+        variables: { order_short: orderShort, total: finalGrand.toLocaleString() },
+        dedup_key: `order-created-${newOrderId || Date.now()}`,
       });
+      await notifyEvent({
+        event_key: "payment.confirmed",
+        user_ids: [user.id],
+        variables: { amount: finalGrand.toLocaleString(), order_short: orderShort },
+        dedup_key: `payment-confirmed-${newOrderId || Date.now()}`,
+        url_override: "/my-orders",
+      });
+
+      // Notify all admins of the new order
+      try {
+        const { data: adminRoles } = await supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "admin");
+        const adminIds = (adminRoles || []).map((r: any) => r.user_id).filter(Boolean);
+        if (adminIds.length) {
+          await notifyEvent({
+            event_key: "order.created",
+            user_ids: adminIds,
+            variables: { order_short: orderShort, total: finalGrand.toLocaleString() },
+            dedup_key: `admin-order-created-${newOrderId || Date.now()}`,
+          });
+        }
+      } catch (e) {
+        console.error("admin notify failed", e);
+      }
+
+      // Notify sellers whose products are in this order
+      try {
+        const sellerIds = [
+          ...new Set(
+            (commissionResult.items as any[])
+              .map((it: any) => it.seller_id)
+              .filter(Boolean)
+          ),
+        ] as string[];
+        if (sellerIds.length) {
+          await notifyEvent({
+            event_key: "seller.new_order",
+            user_ids: sellerIds,
+            variables: {
+              order_short: orderShort,
+              amount: finalGrand.toLocaleString(),
+            },
+            dedup_key: `seller-order-${newOrderId || Date.now()}`,
+          });
+        }
+      } catch (e) {
+        console.error("seller notify failed", e);
+      }
 
       await clearCart();
       setCheckoutOpen(false);

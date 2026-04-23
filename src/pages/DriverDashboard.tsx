@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 
 const statusLabels: Record<string, string> = {
   in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Buyer Confirmed", cancelled: "Cancelled",
@@ -90,13 +91,11 @@ const DriverDashboard = () => {
   const handleMarkDelivered = async (order: any) => {
     const { error } = await supabase.from("orders").update({ status: "delivered" }).eq("id", order.id);
     if (error) { toast.error("Failed to update"); return; }
-    await supabase.functions.invoke("notify-event", {
-      body: {
-        event_key: "order.status_changed",
-        user_ids: [order.user_id],
-        variables: { order_short: order.id.slice(0, 8).toUpperCase(), status: "delivered" },
-        dedup_key: `delivered-${order.id}`,
-      },
+    await notifyEvent({
+      event_key: "order.delivered",
+      user_ids: [order.user_id],
+      variables: { order_short: shortOrderId(order.id) },
+      dedup_key: `delivered-${order.id}`,
     });
     toast.success("Order marked as delivered");
     fetchOrders();

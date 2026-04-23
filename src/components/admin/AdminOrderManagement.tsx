@@ -17,6 +17,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { motion, AnimatePresence } from "framer-motion";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 
 interface OrderRow {
   id: string;
@@ -160,6 +161,22 @@ export default function AdminOrderManagement() {
     await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent });
     await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}.`);
     await sendNotification(selectedAgent, "New Order Assignment", `Order #${assignDialog.id.slice(0, 8)}. Total: ${assignDialog.total.toLocaleString()} RWF.`);
+    // Push notifications (desktop + bg)
+    await notifyEvent({
+      event_key: "order.confirmed",
+      user_ids: [assignDialog.user_id],
+      variables: { order_short: shortOrderId(assignDialog.id) },
+      dedup_key: `order-confirmed-${assignDialog.id}`,
+    });
+    await notifyEvent({
+      event_key: "agent.assignment",
+      user_ids: [selectedAgent],
+      variables: {
+        order_short: shortOrderId(assignDialog.id),
+        total: (assignDialog.total || 0).toLocaleString(),
+      },
+      dedup_key: `agent-assign-${assignDialog.id}`,
+    });
     toast.success("Agent assigned");
     setAssignDialog(null);
     setSelectedAgent("");
@@ -171,6 +188,12 @@ export default function AdminOrderManagement() {
     if (error) { toast.error("Failed to update status"); return; }
     await logAction("order_status_change", order.user_id, undefined, { order_id: order.id, old_status: order.status, new_status: newStatus });
     await sendNotification(order.user_id, "Order Updated", `Your order status: ${statusLabels[newStatus] || newStatus}`);
+    await notifyEvent({
+      event_key: "order.status_changed",
+      user_ids: [order.user_id],
+      variables: { order_short: shortOrderId(order.id), status: statusLabels[newStatus] || newStatus },
+      dedup_key: `order-status-${order.id}-${newStatus}`,
+    });
     toast.success(`Status updated to ${statusLabels[newStatus]}`);
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(prev => prev ? { ...prev, status: newStatus } : null);
