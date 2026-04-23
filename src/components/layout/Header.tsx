@@ -9,6 +9,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
+import InstallAppButton from "@/components/layout/InstallAppButton";
 
 const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -77,6 +78,7 @@ const Header = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <InstallAppButton />
           {user && <NotificationBell />}
           <Button variant="ghost" size="icon" className="relative hidden sm:flex" onClick={() => navigate("/wishlist")}>
             <Heart className="h-5 w-5" />
