@@ -149,7 +149,12 @@ export default function NotificationBell() {
             <BellRing className="h-4 w-4 text-primary mt-0.5 shrink-0" />
             <div className="flex-1">
               <p className="text-xs font-medium text-foreground">Get desktop alerts</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Receive updates even when the tab is hidden.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Receive updates even when the tab is hidden.
+                {typeof window !== "undefined" &&
+                  !window.matchMedia?.("(display-mode: standalone)").matches &&
+                  " Install the app for delivery when your browser is closed."}
+              </p>
               <Button size="sm" className="mt-2 h-7 text-xs" onClick={handleEnablePush}>Enable</Button>
             </div>
           </div>
@@ -157,7 +162,10 @@ export default function NotificationBell() {
         {subscribed && (
           <div className="border-b px-4 py-2 flex items-center justify-between">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <BellRing className="h-3 w-3 text-primary" /> Desktop alerts on
+              <BellRing className="h-3 w-3 text-primary" />
+              {typeof window !== "undefined" && window.matchMedia?.("(display-mode: standalone)").matches
+                ? "App alerts on (works when closed)"
+                : "Desktop alerts on"}
             </span>
             <button onClick={disable} className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1">
               <BellOff className="h-3 w-3" /> Disable

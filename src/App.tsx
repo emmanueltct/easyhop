@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import CartDrawer from "@/components/cart/CartDrawer";
+import EngagementPrompt from "@/components/layout/EngagementPrompt";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRedirect from "@/components/auth/RoleRedirect";
 import Index from "./pages/Index";
@@ -40,6 +41,7 @@ const App = () => (
         <AuthProvider>
           <CartProvider>
           <CartDrawer />
+          <EngagementPrompt />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
