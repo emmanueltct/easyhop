@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
+import { notifyEvent, shortOrderId } from "@/lib/notify";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
