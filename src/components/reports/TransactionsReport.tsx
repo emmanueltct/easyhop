@@ -262,19 +262,21 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
 
   const totals = sorted.reduce((acc, r) => ({
     paid: acc.paid + r.amount_paid,
-    commission: acc.commission + r.commission,
+    buyer_commission: acc.buyer_commission + r.buyer_commission,
+    seller_commission: acc.seller_commission + r.seller_commission,
+    total_commission: acc.total_commission + r.total_commission,
     earning: acc.earning + r.seller_earning,
     qty: acc.qty + (r.is_refunded ? 0 : r.quantity),
     refunded: acc.refunded + (r.is_refunded ? 1 : 0),
     rows: acc.rows + 1,
-  }), { paid: 0, commission: 0, earning: 0, qty: 0, refunded: 0, rows: 0 });
+  }), { paid: 0, buyer_commission: 0, seller_commission: 0, total_commission: 0, earning: 0, qty: 0, refunded: 0, rows: 0 });
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortKey(key); setSortDir("desc"); }
   };
 
-  const exportColumns: ExportColumn<TransactionRow>[] = [
+  const exportColumns: ExportColumn<TransactionRow>[] = viewerRole === "admin" ? [
     { header: "Date", accessor: (r) => formatDateTimeForExport(r.date), width: 18 },
     { header: "Order ID", accessor: "order_id", width: 38 },
     { header: "Market", accessor: "market_name", width: 16 },
@@ -290,10 +292,23 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     { header: "Buyer Unit Price (RWF)", accessor: "unit_price_buyer", width: 14 },
     { header: "Seller Unit Price (RWF)", accessor: "unit_price_seller", width: 14 },
     { header: "Amount Paid (RWF)", accessor: "amount_paid", width: 14 },
-    { header: "Commission (RWF)", accessor: "commission", width: 14 },
+    { header: "Buyer Commission (RWF)", accessor: "buyer_commission", width: 14 },
+    { header: "Seller Commission (RWF)", accessor: "seller_commission", width: 14 },
+    { header: "Total Commission (RWF)", accessor: "total_commission", width: 14 },
     { header: "Seller Earning (RWF)", accessor: "seller_earning", width: 16 },
     { header: "Status", accessor: "status", width: 12 },
     { header: "Commission Mode", accessor: "commission_mode", width: 14 },
+  ] : [
+    { header: "Date", accessor: (r) => formatDateTimeForExport(r.date), width: 18 },
+    { header: "Order ID", accessor: "order_id", width: 38 },
+    { header: "Market", accessor: "market_name", width: 16 },
+    { header: "Product", accessor: "product_name", width: 22 },
+    { header: "Quantity", accessor: "quantity", width: 8 },
+    { header: "Unit", accessor: "unit", width: 8 },
+    { header: "Seller Unit Price (RWF)", accessor: "unit_price_seller", width: 14 },
+    { header: "Commission Payable (RWF)", accessor: "seller_commission", width: 16 },
+    { header: "Earnings After Commission (RWF)", accessor: "seller_earning", width: 18 },
+    { header: "Status", accessor: "status", width: 12 },
   ];
 
   const handleExport = (kind: "excel" | "pdf") => {
