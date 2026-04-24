@@ -599,10 +599,41 @@ const AgentDashboard = () => {
     { label: "Active Orders", value: stats.assigned, icon: ClipboardList },
     { label: "Total Handled", value: stats.totalHandled, icon: Package },
     { label: "Completed", value: stats.completed, icon: CheckCircle },
-    { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
     { label: "Today's Earning", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
+
+  const exportColumns: ExportColumn<any>[] = [
+    { header: "Date", accessor: (r) => formatDateTimeForExport(r.created_at), width: 18 },
+    { header: "Order ID", accessor: (r) => r.id, width: 38 },
+    { header: "Buyer", accessor: (r) => buyerMap[r.user_id]?.full_name || "—", width: 22 },
+    { header: "Buyer Phone", accessor: (r) => buyerMap[r.user_id]?.phone || "", width: 16 },
+    { header: "Driver", accessor: (r) => (r.driver_id ? driverMap[r.driver_id]?.name || "—" : "—"), width: 22 },
+    { header: "Driver Phone", accessor: (r) => (r.driver_id ? driverMap[r.driver_id]?.phone || "" : ""), width: 16 },
+    { header: "Total (RWF)", accessor: (r) => r.total ?? 0, width: 14 },
+    { header: "Earning (RWF)", accessor: (r) => r.agent_commission ?? 0, width: 14 },
+    { header: "Refund (RWF)", accessor: (r) => refundsByOrder[r.id] || r.refund_amount || 0, width: 14 },
+    { header: "Status", accessor: (r) => statusLabels[r.status] || r.status, width: 14 },
+  ];
+
+  const handleExport = (kind: "excel" | "pdf") => {
+    const filename = `agent-orders-${new Date().toISOString().slice(0, 10)}`;
+    const subtitle = `${filteredOrders.length} orders | Total: ${filteredTotals.total.toLocaleString()} RWF | Earnings: ${filteredTotals.commission.toLocaleString()} RWF`;
+    if (kind === "excel") {
+      exportToExcel(filteredOrders, exportColumns, filename, "Agent Orders");
+    } else {
+      exportToPDF(filteredOrders, exportColumns, filename, {
+        title: "Agent Orders Report",
+        subtitle,
+        orientation: "landscape",
+      });
+    }
+  };
+
+  const clearFilters = () => {
+    setOrderSearch(""); setStatusFilter("all"); setDriverFilter("all");
+    setDateFrom(undefined); setDateTo(undefined); setPage(1);
+  };
 
   /** Helper: get seller info for a cart item using seller_id directly */
   const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>, order?: any) => {
