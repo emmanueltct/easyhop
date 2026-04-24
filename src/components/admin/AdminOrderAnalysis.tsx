@@ -55,6 +55,7 @@ export default function AdminOrderAnalysis() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
   const [buyerFilter, setBuyerFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
