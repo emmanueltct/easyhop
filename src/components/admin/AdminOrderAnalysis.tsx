@@ -152,6 +152,12 @@ export default function AdminOrderAnalysis() {
     return Array.from(set).sort();
   }, [orders]);
 
+  const agentOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.agent_name && o.agent_name !== "—") set.add(o.agent_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       // Free search
