@@ -161,20 +161,17 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             ? "refunded"
             : (matchedStatus?.status || (order.status === "shopping" ? "pending" : "picked"));
 
-          // Commission visibility logic (per spec):
-          // - admin: always sees the real total commission
-          // - seller: sees commission ONLY when mode is "seller" or "shared" (because they actually pay it)
-          //           hidden (zero) for "buyer" or "embedded" — they have nothing to do with it
-          // Seller earning: always use mode-aware sellerNetEarning from order-financials so all modes reconcile.
+          // Commission visibility:
+          // - admin: sees buyer commission, seller commission, and total
+          // - seller: only sees seller_commission (when they actually pay it under seller/shared modes)
           const sellerOwesCommission = commissionMode === "seller" || commissionMode === "shared";
+          const buyerOwesCommission = commissionMode === "buyer" || commissionMode === "shared" || commissionMode === "embedded";
+
+          const buyerCommissionAmt = isRefunded ? 0 : (buyerOwesCommission ? (item.buyerCommissionTotal ?? 0) : 0);
+          const sellerCommissionAmt = isRefunded ? 0 : (sellerOwesCommission ? (item.sellerCommissionTotal > 0 ? item.sellerCommissionTotal : (item.commissionTotal ?? 0)) : 0);
+          const totalCommissionAmt = isRefunded ? 0 : (item.commissionTotal ?? (buyerCommissionAmt + sellerCommissionAmt));
+
           const showCommission = viewerRole === "admin" || sellerOwesCommission;
-          let realCommission = 0;
-          if (viewerRole === "admin") {
-            realCommission = isRefunded ? 0 : item.commissionTotal;
-          } else if (sellerOwesCommission) {
-            realCommission = isRefunded ? 0 : (item.sellerCommissionTotal > 0 ? item.sellerCommissionTotal : item.commissionTotal);
-          }
-          const displayedCommission = showCommission ? realCommission : 0;
           const sellerEarning = isRefunded ? 0 : (item.sellerNetEarning ?? item.sellerLineTotal);
 
           out.push({
@@ -196,7 +193,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             unit_price_buyer: item.buyerPrice || 0,
             unit_price_seller: item.sellerPrice || 0,
             amount_paid: isRefunded ? 0 : (item.buyerLineTotal || 0),
-            commission: displayedCommission,
+            buyer_commission: buyerCommissionAmt,
+            seller_commission: sellerCommissionAmt,
+            total_commission: totalCommissionAmt,
             commission_visible: showCommission,
             seller_earning: sellerEarning,
             status: itemStatus,
