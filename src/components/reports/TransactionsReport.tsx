@@ -318,7 +318,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     } else {
       exportToPDF(sorted, exportColumns, filename, {
         title: "Transactions Report",
-        subtitle: `${sorted.length} lines | Paid: ${totals.paid.toLocaleString()} RWF | Commission: ${totals.commission.toLocaleString()} RWF | Seller Earning: ${totals.earning.toLocaleString()} RWF`,
+        subtitle: viewerRole === "admin"
+          ? `${sorted.length} lines | Paid: ${totals.paid.toLocaleString()} RWF | Buyer Comm: ${totals.buyer_commission.toLocaleString()} | Seller Comm: ${totals.seller_commission.toLocaleString()} | Total Comm: ${totals.total_commission.toLocaleString()} | Seller Earning: ${totals.earning.toLocaleString()} RWF`
+          : `${sorted.length} lines | Commission Payable: ${totals.seller_commission.toLocaleString()} RWF | Earnings: ${totals.earning.toLocaleString()} RWF`,
         orientation: "landscape",
       });
     }
