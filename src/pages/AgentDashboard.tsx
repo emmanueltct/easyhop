@@ -65,6 +65,8 @@ const AgentDashboard = () => {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
 
   // Maps for resolving names in table rows
   const [driverMap, setDriverMap] = useState<Record<string, { name: string; phone: string; vehicle_plate: string }>>({});
