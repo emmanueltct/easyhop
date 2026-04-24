@@ -55,6 +55,7 @@ export default function AdminOrderAnalysis() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
   const [buyerFilter, setBuyerFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -151,6 +152,12 @@ export default function AdminOrderAnalysis() {
     return Array.from(set).sort();
   }, [orders]);
 
+  const agentOptions = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => { if (o.agent_name && o.agent_name !== "—") set.add(o.agent_name); });
+    return Array.from(set).sort();
+  }, [orders]);
+
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       // Free search
@@ -165,6 +172,11 @@ export default function AdminOrderAnalysis() {
       if (marketFilter !== "all" && o.market_name !== marketFilter) return false;
       // Buyer filter
       if (buyerFilter !== "all" && o.buyer_name !== buyerFilter) return false;
+      // Agent filter
+      if (agentFilter !== "all") {
+        if (agentFilter === "__none__") { if (o.assigned_agent_id) return false; }
+        else if (o.agent_name !== agentFilter) return false;
+      }
       // Driver filter
       if (driverFilter !== "all") {
         if (driverFilter === "__none__") { if (o.driver_id) return false; }
@@ -184,7 +196,7 @@ export default function AdminOrderAnalysis() {
       }
       return true;
     });
-  }, [orders, search, statusFilter, marketFilter, buyerFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
+  }, [orders, search, statusFilter, marketFilter, buyerFilter, agentFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -317,7 +329,7 @@ export default function AdminOrderAnalysis() {
 
   const clearFilters = () => {
     setSearch(""); setColumnFilters({}); setStatusFilter("all"); setMarketFilter("all");
-    setBuyerFilter("all"); setDriverFilter("all");
+    setBuyerFilter("all"); setAgentFilter("all"); setDriverFilter("all");
     setDateFrom(undefined); setDateTo(undefined); setPage(1);
   };
 
@@ -387,6 +399,15 @@ export default function AdminOrderAnalysis() {
           </SelectContent>
         </Select>
 
+        <Select value={agentFilter} onValueChange={(v) => { setAgentFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Agent" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All agents</SelectItem>
+            <SelectItem value="__none__">No agent</SelectItem>
+            {agentOptions.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
           <SelectTrigger className="w-[160px]"><SelectValue placeholder="Driver" /></SelectTrigger>
           <SelectContent className="max-h-[300px]">
@@ -426,7 +447,7 @@ export default function AdminOrderAnalysis() {
           </PopoverContent>
         </Popover>
 
-        {(search || statusFilter !== "all" || marketFilter !== "all" || buyerFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
+        {(search || statusFilter !== "all" || marketFilter !== "all" || buyerFilter !== "all" || agentFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="rounded-lg">
             <X className="h-3.5 w-3.5 mr-1" /> Clear
           </Button>

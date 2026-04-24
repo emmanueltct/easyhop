@@ -35,17 +35,20 @@ interface TransactionRow {
   unit_price_buyer: number;
   unit_price_seller: number;
   amount_paid: number;
-  commission: number;        // role-adjusted (0 for seller in seller/shared mode)
-  commission_visible: boolean;
-  seller_earning: number;    // role-adjusted
-  status: string;            // picked / refunded / pending
+  buyer_commission: number;       // what the buyer pays in commission (admin only)
+  seller_commission: number;      // what the seller pays in commission (always visible to seller when applicable)
+  total_commission: number;       // sum (admin only)
+  commission_visible: boolean;    // true for admin OR for seller when they actually pay commission
+  seller_earning: number;         // role-adjusted
+  status: string;
   is_refunded: boolean;
   commission_mode: string;
 }
 
 type SortKey = keyof TransactionRow;
 
-const ALL_COLUMNS: { key: SortKey; label: string }[] = [
+// Admin sees buyer + seller + total commission columns; sellers only see seller-relevant fields.
+const ADMIN_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "date", label: "Date" },
   { key: "order_short", label: "Order" },
   { key: "market_name", label: "Market" },
@@ -56,8 +59,22 @@ const ALL_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "product_name", label: "Product" },
   { key: "quantity", label: "Qty" },
   { key: "amount_paid", label: "Amount Paid" },
-  { key: "commission", label: "Commission" },
+  { key: "buyer_commission", label: "Buyer Commission" },
+  { key: "seller_commission", label: "Seller Commission" },
+  { key: "total_commission", label: "Total Commission" },
   { key: "seller_earning", label: "Seller Earning" },
+  { key: "status", label: "Status" },
+];
+
+const SELLER_COLUMNS: { key: SortKey; label: string }[] = [
+  { key: "date", label: "Date" },
+  { key: "order_short", label: "Order" },
+  { key: "market_name", label: "Market" },
+  { key: "product_name", label: "Product" },
+  { key: "quantity", label: "Qty" },
+  { key: "unit_price_seller", label: "Seller Price" },
+  { key: "seller_commission", label: "Commission Payable" },
+  { key: "seller_earning", label: "Earnings After Commission" },
   { key: "status", label: "Status" },
 ];
 
@@ -144,20 +161,17 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             ? "refunded"
             : (matchedStatus?.status || (order.status === "shopping" ? "pending" : "picked"));
 
-          // Commission visibility logic (per spec):
-          // - admin: always sees the real total commission
-          // - seller: sees commission ONLY when mode is "seller" or "shared" (because they actually pay it)
-          //           hidden (zero) for "buyer" or "embedded" — they have nothing to do with it
-          // Seller earning: always use mode-aware sellerNetEarning from order-financials so all modes reconcile.
+          // Commission visibility:
+          // - admin: sees buyer commission, seller commission, and total
+          // - seller: only sees seller_commission (when they actually pay it under seller/shared modes)
           const sellerOwesCommission = commissionMode === "seller" || commissionMode === "shared";
+          const buyerOwesCommission = commissionMode === "buyer" || commissionMode === "shared" || commissionMode === "embedded";
+
+          const buyerCommissionAmt = isRefunded ? 0 : (buyerOwesCommission ? (item.buyerCommissionTotal ?? 0) : 0);
+          const sellerCommissionAmt = isRefunded ? 0 : (sellerOwesCommission ? (item.sellerCommissionTotal > 0 ? item.sellerCommissionTotal : (item.commissionTotal ?? 0)) : 0);
+          const totalCommissionAmt = isRefunded ? 0 : (item.commissionTotal ?? (buyerCommissionAmt + sellerCommissionAmt));
+
           const showCommission = viewerRole === "admin" || sellerOwesCommission;
-          let realCommission = 0;
-          if (viewerRole === "admin") {
-            realCommission = isRefunded ? 0 : item.commissionTotal;
-          } else if (sellerOwesCommission) {
-            realCommission = isRefunded ? 0 : (item.sellerCommissionTotal > 0 ? item.sellerCommissionTotal : item.commissionTotal);
-          }
-          const displayedCommission = showCommission ? realCommission : 0;
           const sellerEarning = isRefunded ? 0 : (item.sellerNetEarning ?? item.sellerLineTotal);
 
           out.push({
@@ -179,7 +193,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
             unit_price_buyer: item.buyerPrice || 0,
             unit_price_seller: item.sellerPrice || 0,
             amount_paid: isRefunded ? 0 : (item.buyerLineTotal || 0),
-            commission: displayedCommission,
+            buyer_commission: buyerCommissionAmt,
+            seller_commission: sellerCommissionAmt,
+            total_commission: totalCommissionAmt,
             commission_visible: showCommission,
             seller_earning: sellerEarning,
             status: itemStatus,
@@ -246,19 +262,21 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
 
   const totals = sorted.reduce((acc, r) => ({
     paid: acc.paid + r.amount_paid,
-    commission: acc.commission + r.commission,
+    buyer_commission: acc.buyer_commission + r.buyer_commission,
+    seller_commission: acc.seller_commission + r.seller_commission,
+    total_commission: acc.total_commission + r.total_commission,
     earning: acc.earning + r.seller_earning,
     qty: acc.qty + (r.is_refunded ? 0 : r.quantity),
     refunded: acc.refunded + (r.is_refunded ? 1 : 0),
     rows: acc.rows + 1,
-  }), { paid: 0, commission: 0, earning: 0, qty: 0, refunded: 0, rows: 0 });
+  }), { paid: 0, buyer_commission: 0, seller_commission: 0, total_commission: 0, earning: 0, qty: 0, refunded: 0, rows: 0 });
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortKey(key); setSortDir("desc"); }
   };
 
-  const exportColumns: ExportColumn<TransactionRow>[] = [
+  const exportColumns: ExportColumn<TransactionRow>[] = viewerRole === "admin" ? [
     { header: "Date", accessor: (r) => formatDateTimeForExport(r.date), width: 18 },
     { header: "Order ID", accessor: "order_id", width: 38 },
     { header: "Market", accessor: "market_name", width: 16 },
@@ -274,10 +292,23 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     { header: "Buyer Unit Price (RWF)", accessor: "unit_price_buyer", width: 14 },
     { header: "Seller Unit Price (RWF)", accessor: "unit_price_seller", width: 14 },
     { header: "Amount Paid (RWF)", accessor: "amount_paid", width: 14 },
-    { header: "Commission (RWF)", accessor: "commission", width: 14 },
+    { header: "Buyer Commission (RWF)", accessor: "buyer_commission", width: 14 },
+    { header: "Seller Commission (RWF)", accessor: "seller_commission", width: 14 },
+    { header: "Total Commission (RWF)", accessor: "total_commission", width: 14 },
     { header: "Seller Earning (RWF)", accessor: "seller_earning", width: 16 },
     { header: "Status", accessor: "status", width: 12 },
     { header: "Commission Mode", accessor: "commission_mode", width: 14 },
+  ] : [
+    { header: "Date", accessor: (r) => formatDateTimeForExport(r.date), width: 18 },
+    { header: "Order ID", accessor: "order_id", width: 38 },
+    { header: "Market", accessor: "market_name", width: 16 },
+    { header: "Product", accessor: "product_name", width: 22 },
+    { header: "Quantity", accessor: "quantity", width: 8 },
+    { header: "Unit", accessor: "unit", width: 8 },
+    { header: "Seller Unit Price (RWF)", accessor: "unit_price_seller", width: 14 },
+    { header: "Commission Payable (RWF)", accessor: "seller_commission", width: 16 },
+    { header: "Earnings After Commission (RWF)", accessor: "seller_earning", width: 18 },
+    { header: "Status", accessor: "status", width: 12 },
   ];
 
   const handleExport = (kind: "excel" | "pdf") => {
@@ -287,7 +318,9 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
     } else {
       exportToPDF(sorted, exportColumns, filename, {
         title: "Transactions Report",
-        subtitle: `${sorted.length} lines | Paid: ${totals.paid.toLocaleString()} RWF | Commission: ${totals.commission.toLocaleString()} RWF | Seller Earning: ${totals.earning.toLocaleString()} RWF`,
+        subtitle: viewerRole === "admin"
+          ? `${sorted.length} lines | Paid: ${totals.paid.toLocaleString()} RWF | Buyer Comm: ${totals.buyer_commission.toLocaleString()} | Seller Comm: ${totals.seller_commission.toLocaleString()} | Total Comm: ${totals.total_commission.toLocaleString()} | Seller Earning: ${totals.earning.toLocaleString()} RWF`
+          : `${sorted.length} lines | Commission Payable: ${totals.seller_commission.toLocaleString()} RWF | Earnings: ${totals.earning.toLocaleString()} RWF`,
         orientation: "landscape",
       });
     }

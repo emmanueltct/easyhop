@@ -4,7 +4,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin, XCircle, Check, Phone, Mail } from "lucide-react";
+import { ClipboardList, Package, CheckCircle, DollarSign, Eye, ChevronLeft, ChevronRight, ArrowRight, Truck, MapPin, XCircle, Check, Phone, Mail, CalendarIcon, FileSpreadsheet, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -15,12 +15,17 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
+import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -60,6 +65,8 @@ const AgentDashboard = () => {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
 
   // Maps for resolving names in table rows
   const [driverMap, setDriverMap] = useState<Record<string, { name: string; phone: string; vehicle_plate: string }>>({});
@@ -559,6 +566,12 @@ const AgentDashboard = () => {
       const driver = o.driver_id ? (driverMap[o.driver_id]?.name?.toLowerCase() || "") : "";
       if (!o.id.toLowerCase().includes(q) && !buyer.includes(q) && !driver.includes(q)) return false;
     }
+    const refDate = new Date(o.created_at);
+    if (dateFrom && refDate < dateFrom) return false;
+    if (dateTo) {
+      const end = new Date(dateTo); end.setHours(23, 59, 59, 999);
+      if (refDate > end) return false;
+    }
     return true;
   });
 
@@ -586,10 +599,41 @@ const AgentDashboard = () => {
     { label: "Active Orders", value: stats.assigned, icon: ClipboardList },
     { label: "Total Handled", value: stats.totalHandled, icon: Package },
     { label: "Completed", value: stats.completed, icon: CheckCircle },
-    { label: "Total Refunds", value: `${stats.totalRefunds.toLocaleString()} RWF`, icon: XCircle },
     { label: "Today's Money Handled", value: `${stats.todayMoney.toLocaleString()} RWF`, icon: DollarSign },
     { label: "Today's Earning", value: `${stats.todayCommission.toLocaleString()} RWF`, icon: DollarSign },
   ];
+
+  const exportColumns: ExportColumn<any>[] = [
+    { header: "Date", accessor: (r) => formatDateTimeForExport(r.created_at), width: 18 },
+    { header: "Order ID", accessor: (r) => r.id, width: 38 },
+    { header: "Buyer", accessor: (r) => buyerMap[r.user_id]?.full_name || "—", width: 22 },
+    { header: "Buyer Phone", accessor: (r) => buyerMap[r.user_id]?.phone || "", width: 16 },
+    { header: "Driver", accessor: (r) => (r.driver_id ? driverMap[r.driver_id]?.name || "—" : "—"), width: 22 },
+    { header: "Driver Phone", accessor: (r) => (r.driver_id ? driverMap[r.driver_id]?.phone || "" : ""), width: 16 },
+    { header: "Total (RWF)", accessor: (r) => r.total ?? 0, width: 14 },
+    { header: "Earning (RWF)", accessor: (r) => r.agent_commission ?? 0, width: 14 },
+    { header: "Refund (RWF)", accessor: (r) => refundsByOrder[r.id] || r.refund_amount || 0, width: 14 },
+    { header: "Status", accessor: (r) => statusLabels[r.status] || r.status, width: 14 },
+  ];
+
+  const handleExport = (kind: "excel" | "pdf") => {
+    const filename = `agent-orders-${new Date().toISOString().slice(0, 10)}`;
+    const subtitle = `${filteredOrders.length} orders | Total: ${filteredTotals.total.toLocaleString()} RWF | Earnings: ${filteredTotals.commission.toLocaleString()} RWF`;
+    if (kind === "excel") {
+      exportToExcel(filteredOrders, exportColumns, filename, "Agent Orders");
+    } else {
+      exportToPDF(filteredOrders, exportColumns, filename, {
+        title: "Agent Orders Report",
+        subtitle,
+        orientation: "landscape",
+      });
+    }
+  };
+
+  const clearFilters = () => {
+    setOrderSearch(""); setStatusFilter("all"); setDriverFilter("all");
+    setDateFrom(undefined); setDateTo(undefined); setPage(1);
+  };
 
   /** Helper: get seller info for a cart item using seller_id directly */
   const getSellerForItem = (item: any, sellers: Record<string, SellerProfile>, order?: any) => {
@@ -665,7 +709,7 @@ const AgentDashboard = () => {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-8">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-8">
           {statCards.map((stat, i) => (
             <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
@@ -777,6 +821,37 @@ const AgentDashboard = () => {
                 {existingDrivers.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 rounded-lg">
+                  <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateFrom ? format(dateFrom, "PP") : "From"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateFrom} onSelect={(d) => { setDateFrom(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 rounded-lg">
+                  <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateTo ? format(dateTo, "PP") : "To"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateTo} onSelect={(d) => { setDateTo(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            {(orderSearch || statusFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9 rounded-lg">
+                <X className="h-3.5 w-3.5 mr-1" /> Clear
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => handleExport("excel")} className="h-9 rounded-lg">
+              <FileSpreadsheet className="h-4 w-4 mr-1" /> Excel
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => handleExport("pdf")} className="h-9 rounded-lg">
+              <FileText className="h-4 w-4 mr-1" /> PDF
+            </Button>
           </div>
         </div>
         <div className="overflow-x-auto rounded-xl border">

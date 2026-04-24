@@ -30,7 +30,11 @@ Deno.serve(async (req) => {
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const PUB = Deno.env.get("VAPID_PUBLIC_KEY")!;
     const PRIV = Deno.env.get("VAPID_PRIVATE_KEY")!;
-    const SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@easyhop.app";
+    let SUBJECT = (Deno.env.get("VAPID_SUBJECT") || "mailto:admin@easyhop.app").trim();
+    // Auto-normalize: web-push requires a valid URL or mailto:
+    if (!/^(mailto:|https?:\/\/)/i.test(SUBJECT)) {
+      SUBJECT = SUBJECT.includes("@") ? `mailto:${SUBJECT}` : "mailto:admin@easyhop.app";
+    }
 
     if (!PUB || !PRIV) {
       return new Response(JSON.stringify({ error: "VAPID keys missing" }), {
