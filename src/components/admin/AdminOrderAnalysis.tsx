@@ -447,7 +447,7 @@ export default function AdminOrderAnalysis() {
           </PopoverContent>
         </Popover>
 
-        {(search || statusFilter !== "all" || marketFilter !== "all" || buyerFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
+        {(search || statusFilter !== "all" || marketFilter !== "all" || buyerFilter !== "all" || agentFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo || Object.values(columnFilters).some(Boolean)) && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="rounded-lg">
             <X className="h-3.5 w-3.5 mr-1" /> Clear
           </Button>
