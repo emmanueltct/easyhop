@@ -35,17 +35,20 @@ interface TransactionRow {
   unit_price_buyer: number;
   unit_price_seller: number;
   amount_paid: number;
-  commission: number;        // role-adjusted (0 for seller in seller/shared mode)
-  commission_visible: boolean;
-  seller_earning: number;    // role-adjusted
-  status: string;            // picked / refunded / pending
+  buyer_commission: number;       // what the buyer pays in commission (admin only)
+  seller_commission: number;      // what the seller pays in commission (always visible to seller when applicable)
+  total_commission: number;       // sum (admin only)
+  commission_visible: boolean;    // true for admin OR for seller when they actually pay commission
+  seller_earning: number;         // role-adjusted
+  status: string;
   is_refunded: boolean;
   commission_mode: string;
 }
 
 type SortKey = keyof TransactionRow;
 
-const ALL_COLUMNS: { key: SortKey; label: string }[] = [
+// Admin sees buyer + seller + total commission columns; sellers only see seller-relevant fields.
+const ADMIN_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "date", label: "Date" },
   { key: "order_short", label: "Order" },
   { key: "market_name", label: "Market" },
@@ -56,8 +59,22 @@ const ALL_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "product_name", label: "Product" },
   { key: "quantity", label: "Qty" },
   { key: "amount_paid", label: "Amount Paid" },
-  { key: "commission", label: "Commission" },
+  { key: "buyer_commission", label: "Buyer Commission" },
+  { key: "seller_commission", label: "Seller Commission" },
+  { key: "total_commission", label: "Total Commission" },
   { key: "seller_earning", label: "Seller Earning" },
+  { key: "status", label: "Status" },
+];
+
+const SELLER_COLUMNS: { key: SortKey; label: string }[] = [
+  { key: "date", label: "Date" },
+  { key: "order_short", label: "Order" },
+  { key: "market_name", label: "Market" },
+  { key: "product_name", label: "Product" },
+  { key: "quantity", label: "Qty" },
+  { key: "unit_price_seller", label: "Seller Price" },
+  { key: "seller_commission", label: "Commission Payable" },
+  { key: "seller_earning", label: "Earnings After Commission" },
   { key: "status", label: "Status" },
 ];
 
