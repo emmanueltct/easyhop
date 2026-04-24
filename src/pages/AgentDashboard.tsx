@@ -566,6 +566,12 @@ const AgentDashboard = () => {
       const driver = o.driver_id ? (driverMap[o.driver_id]?.name?.toLowerCase() || "") : "";
       if (!o.id.toLowerCase().includes(q) && !buyer.includes(q) && !driver.includes(q)) return false;
     }
+    const refDate = new Date(o.created_at);
+    if (dateFrom && refDate < dateFrom) return false;
+    if (dateTo) {
+      const end = new Date(dateTo); end.setHours(23, 59, 59, 999);
+      if (refDate > end) return false;
+    }
     return true;
   });
 
