@@ -821,6 +821,37 @@ const AgentDashboard = () => {
                 {existingDrivers.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 rounded-lg">
+                  <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateFrom ? format(dateFrom, "PP") : "From"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateFrom} onSelect={(d) => { setDateFrom(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 rounded-lg">
+                  <CalendarIcon className="h-3.5 w-3.5 mr-1" /> {dateTo ? format(dateTo, "PP") : "To"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateTo} onSelect={(d) => { setDateTo(d); setPage(1); }} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            {(orderSearch || statusFilter !== "all" || driverFilter !== "all" || dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9 rounded-lg">
+                <X className="h-3.5 w-3.5 mr-1" /> Clear
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => handleExport("excel")} className="h-9 rounded-lg">
+              <FileSpreadsheet className="h-4 w-4 mr-1" /> Excel
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => handleExport("pdf")} className="h-9 rounded-lg">
+              <FileText className="h-4 w-4 mr-1" /> PDF
+            </Button>
           </div>
         </div>
         <div className="overflow-x-auto rounded-xl border">
