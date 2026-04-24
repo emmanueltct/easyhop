@@ -399,6 +399,15 @@ export default function AdminOrderAnalysis() {
           </SelectContent>
         </Select>
 
+        <Select value={agentFilter} onValueChange={(v) => { setAgentFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Agent" /></SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All agents</SelectItem>
+            <SelectItem value="__none__">No agent</SelectItem>
+            {agentOptions.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
         <Select value={driverFilter} onValueChange={(v) => { setDriverFilter(v); setPage(1); }}>
           <SelectTrigger className="w-[160px]"><SelectValue placeholder="Driver" /></SelectTrigger>
           <SelectContent className="max-h-[300px]">
