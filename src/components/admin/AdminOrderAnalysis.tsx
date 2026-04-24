@@ -172,6 +172,11 @@ export default function AdminOrderAnalysis() {
       if (marketFilter !== "all" && o.market_name !== marketFilter) return false;
       // Buyer filter
       if (buyerFilter !== "all" && o.buyer_name !== buyerFilter) return false;
+      // Agent filter
+      if (agentFilter !== "all") {
+        if (agentFilter === "__none__") { if (o.assigned_agent_id) return false; }
+        else if (o.agent_name !== agentFilter) return false;
+      }
       // Driver filter
       if (driverFilter !== "all") {
         if (driverFilter === "__none__") { if (o.driver_id) return false; }
@@ -191,7 +196,7 @@ export default function AdminOrderAnalysis() {
       }
       return true;
     });
-  }, [orders, search, statusFilter, marketFilter, buyerFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
+  }, [orders, search, statusFilter, marketFilter, buyerFilter, agentFilter, driverFilter, dateField, dateFrom, dateTo, columnFilters]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
