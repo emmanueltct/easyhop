@@ -1,0 +1,460 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { CheckCircle2, XCircle, DollarSign, Wallet, Download } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { formatPrice } from "@/lib/formatters";
+import { exportToExcel, exportToPDF } from "@/lib/report-export";
+
+interface WalletRow {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  balance: number;
+  total_earnings: number;
+  total_paid: number;
+  pending: number;
+}
+
+interface WithdrawalRow {
+  id: string;
+  user_id: string;
+  amount: number;
+  status: string;
+  payment_method: string;
+  payment_destination: string;
+  notes: string;
+  rejection_reason: string | null;
+  payment_tx_id: string | null;
+  payment_amount: number | null;
+  created_at: string;
+  user_name?: string;
+  user_email?: string;
+  user_role?: string;
+}
+
+const AdminWalletManagement = () => {
+  const { user } = useAuth();
+  const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([]);
+  const [wallets, setWallets] = useState<WalletRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<string>("pending");
+
+  // Action dialogs
+  const [active, setActive] = useState<WithdrawalRow | null>(null);
+  const [actionMode, setActionMode] = useState<"approve" | "reject" | "pay" | null>(null);
+  const [reason, setReason] = useState("");
+  const [txId, setTxId] = useState("");
+  const [paidAmount, setPaidAmount] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+
+    // Withdrawals
+    const { data: w } = await supabase
+      .from("withdrawal_requests")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    const userIds = Array.from(new Set((w || []).map((x) => x.user_id)));
+    const [{ data: profiles }, { data: roles }] = await Promise.all([
+      userIds.length
+        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", userIds)
+        : Promise.resolve({ data: [] as any[] }),
+      userIds.length
+        ? supabase.from("user_roles").select("user_id, role").in("user_id", userIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const pMap = new Map((profiles || []).map((p: any) => [p.user_id, p]));
+    const rMap = new Map((roles || []).map((r: any) => [r.user_id, r.role]));
+    const enriched = (w || []).map((x: any) => ({
+      ...x,
+      user_name: pMap.get(x.user_id)?.full_name || "Unknown",
+      user_email: pMap.get(x.user_id)?.email || "",
+      user_role: rMap.get(x.user_id) || "user",
+    }));
+    setWithdrawals(enriched);
+
+    // Wallet summary across all users with ledger entries
+    const { data: ledger } = await supabase
+      .from("wallet_ledger")
+      .select("user_id, entry_type, amount")
+      .order("created_at", { ascending: true });
+
+    const allUserIds = Array.from(new Set((ledger || []).map((l: any) => l.user_id)));
+    const [{ data: allProfiles }, { data: allRoles }] = await Promise.all([
+      allUserIds.length
+        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", allUserIds)
+        : Promise.resolve({ data: [] as any[] }),
+      allUserIds.length
+        ? supabase.from("user_roles").select("user_id, role").in("user_id", allUserIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const ap = new Map((allProfiles || []).map((p: any) => [p.user_id, p]));
+    const ar = new Map((allRoles || []).map((r: any) => [r.user_id, r.role]));
+
+    // Compute balances and totals
+    const summary = new Map<string, WalletRow>();
+    (ledger || []).forEach((row: any) => {
+      let s = summary.get(row.user_id);
+      if (!s) {
+        s = {
+          user_id: row.user_id,
+          full_name: ap.get(row.user_id)?.full_name || "Unknown",
+          email: ap.get(row.user_id)?.email || "",
+          role: ar.get(row.user_id) || "user",
+          balance: 0,
+          total_earnings: 0,
+          total_paid: 0,
+          pending: 0,
+        };
+        summary.set(row.user_id, s);
+      }
+      s.balance += row.amount;
+      if (row.entry_type === "earning" || row.entry_type === "refund_credit") s.total_earnings += row.amount;
+      if (row.entry_type === "withdrawal_paid" || row.entry_type === "withdrawal_pending") {
+        // pending shows up as negative; paid is 0 here, real "paid total" we infer from withdrawals below
+      }
+    });
+
+    // Add pending and paid totals from withdrawals
+    (w || []).forEach((x: any) => {
+      const s = summary.get(x.user_id);
+      if (!s) return;
+      if (x.status === "pending" || x.status === "approved") s.pending += x.amount;
+      if (x.status === "paid") s.total_paid += x.payment_amount ?? x.amount;
+    });
+
+    setWallets(Array.from(summary.values()).sort((a, b) => b.balance - a.balance));
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    load();
+    const ch = supabase
+      .channel("admin-wallets")
+      .on("postgres_changes", { event: "*", schema: "public", table: "withdrawal_requests" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallet_ledger" }, () => load())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openAction = (w: WithdrawalRow, mode: "approve" | "reject" | "pay") => {
+    setActive(w);
+    setActionMode(mode);
+    setReason("");
+    setTxId("");
+    setPaidAmount(String(w.amount));
+  };
+
+  const submitAction = async () => {
+    if (!active || !actionMode || !user) return;
+    setSubmitting(true);
+    let update: any = {};
+    if (actionMode === "approve") {
+      update = { status: "approved", reviewed_by: user.id, reviewed_at: new Date().toISOString() };
+    } else if (actionMode === "reject") {
+      if (!reason.trim()) {
+        setSubmitting(false);
+        return toast.error("Provide a rejection reason");
+      }
+      update = {
+        status: "rejected",
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+        rejection_reason: reason.trim(),
+      };
+    } else if (actionMode === "pay") {
+      const pa = parseInt(paidAmount, 10);
+      if (!pa || pa <= 0) {
+        setSubmitting(false);
+        return toast.error("Enter a valid paid amount");
+      }
+      if (!txId.trim()) {
+        setSubmitting(false);
+        return toast.error("Enter the payment transaction ID");
+      }
+      update = {
+        status: "paid",
+        paid_by: user.id,
+        paid_at: new Date().toISOString(),
+        payment_tx_id: txId.trim(),
+        payment_amount: pa,
+        ...(active.status === "pending"
+          ? { reviewed_by: user.id, reviewed_at: new Date().toISOString() }
+          : {}),
+      };
+    }
+    const { error } = await supabase.from("withdrawal_requests").update(update).eq("id", active.id);
+    setSubmitting(false);
+    if (error) return toast.error(error.message);
+
+    // Notify the user
+    await supabase.functions.invoke("notify-event", {
+      body: {
+        event_key: `withdrawal.${actionMode === "pay" ? "paid" : actionMode === "approve" ? "approved" : "rejected"}`,
+        user_ids: [active.user_id],
+        variables: { amount: formatPrice(active.amount) },
+        dedup_key: `withdrawal-${actionMode}-${active.id}`,
+        url_override: "/wallet",
+        title_override:
+          actionMode === "pay"
+            ? "Withdrawal paid"
+            : actionMode === "approve"
+            ? "Withdrawal approved"
+            : "Withdrawal rejected",
+        body_override:
+          actionMode === "pay"
+            ? `Your withdrawal of ${formatPrice(active.amount)} was paid.`
+            : actionMode === "approve"
+            ? `Your withdrawal of ${formatPrice(active.amount)} is approved and being processed.`
+            : `Your withdrawal of ${formatPrice(active.amount)} was rejected: ${reason}`,
+      },
+    });
+
+    toast.success("Done");
+    setActive(null);
+    setActionMode(null);
+    load();
+  };
+
+  const filtered =
+    filter === "all" ? withdrawals : withdrawals.filter((w) => w.status === filter);
+
+  const liabilities = wallets.reduce((s, w) => s + Math.max(0, w.balance), 0);
+  const totalPaid = wallets.reduce((s, w) => s + w.total_paid, 0);
+  const totalPending = wallets.reduce((s, w) => s + w.pending, 0);
+
+  const exportRows = () => wallets.map((w) => ({
+    User: w.full_name,
+    Email: w.email,
+    Role: w.role,
+    "Total earnings": w.total_earnings,
+    "Total paid": w.total_paid,
+    Pending: w.pending,
+    Balance: w.balance,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Outstanding liabilities</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatPrice(liabilities)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Total paid out</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatPrice(totalPaid)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatPrice(totalPending)}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Wallet className="h-5 w-5" /> User wallets
+          </CardTitle>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => exportToExcel(exportRows(), "user-wallets")}>
+              <Download className="mr-2 h-4 w-4" /> Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => exportToPDF(exportRows(), "user-wallets", "User Wallets")}>
+              <Download className="mr-2 h-4 w-4" /> PDF
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                <tr>
+                  <th className="py-2 pr-4">User</th>
+                  <th className="py-2 pr-4">Role</th>
+                  <th className="py-2 pr-4 text-right">Earnings</th>
+                  <th className="py-2 pr-4 text-right">Paid</th>
+                  <th className="py-2 pr-4 text-right">Pending</th>
+                  <th className="py-2 pr-4 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {wallets.map((w) => (
+                  <tr key={w.user_id} className="border-b last:border-0">
+                    <td className="py-2 pr-4">
+                      <div className="font-medium">{w.full_name}</div>
+                      <div className="text-xs text-muted-foreground">{w.email}</div>
+                    </td>
+                    <td className="py-2 pr-4 capitalize">{w.role}</td>
+                    <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.total_earnings)}</td>
+                    <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.total_paid)}</td>
+                    <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.pending)}</td>
+                    <td className="py-2 pr-4 text-right font-mono font-semibold">{formatPrice(w.balance)}</td>
+                  </tr>
+                ))}
+                {wallets.length === 0 && !loading && (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                      No wallets yet
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5" /> Withdrawal requests
+          </CardTitle>
+          <div className="w-full sm:w-48">
+            <Select value={filter} onValueChange={setFilter}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+                <SelectItem value="all">All</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="text-muted-foreground">Loading...</div>
+          ) : filtered.length === 0 ? (
+            <div className="text-muted-foreground">No requests in this status.</div>
+          ) : (
+            <div className="space-y-3">
+              {filtered.map((w) => (
+                <div
+                  key={w.id}
+                  className="rounded-lg border p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold">{formatPrice(w.amount)}</span>
+                      <Badge variant="outline" className="capitalize">{w.status}</Badge>
+                      <Badge variant="secondary" className="capitalize">{w.user_role}</Badge>
+                    </div>
+                    <div className="text-sm">
+                      <span className="font-medium">{w.user_name}</span>
+                      <span className="text-muted-foreground"> · {w.user_email}</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      To {w.payment_destination} · {new Date(w.created_at).toLocaleString()}
+                    </div>
+                    {w.notes && <div className="text-xs">Note: {w.notes}</div>}
+                    {w.payment_tx_id && (
+                      <div className="text-xs text-muted-foreground">Tx: {w.payment_tx_id}</div>
+                    )}
+                    {w.rejection_reason && (
+                      <div className="text-xs text-destructive">Rejected: {w.rejection_reason}</div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 flex-wrap">
+                    {w.status === "pending" && (
+                      <>
+                        <Button size="sm" onClick={() => openAction(w, "approve")}>
+                          <CheckCircle2 className="mr-1 h-4 w-4" /> Approve
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => openAction(w, "reject")}>
+                          <XCircle className="mr-1 h-4 w-4" /> Reject
+                        </Button>
+                      </>
+                    )}
+                    {(w.status === "pending" || w.status === "approved") && (
+                      <Button size="sm" variant="default" onClick={() => openAction(w, "pay")}>
+                        <DollarSign className="mr-1 h-4 w-4" /> Mark paid
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!active && !!actionMode} onOpenChange={(o) => !o && (setActive(null), setActionMode(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {actionMode === "approve" && "Approve withdrawal"}
+              {actionMode === "reject" && "Reject withdrawal"}
+              {actionMode === "pay" && "Record payment"}
+            </DialogTitle>
+            <DialogDescription>
+              {active && `${active.user_name} · ${formatPrice(active.amount)}`}
+            </DialogDescription>
+          </DialogHeader>
+          {actionMode === "reject" && (
+            <div>
+              <Label>Reason</Label>
+              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+          )}
+          {actionMode === "pay" && (
+            <div className="space-y-3">
+              <div>
+                <Label>Amount paid</Label>
+                <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+              </div>
+              <div>
+                <Label>Transaction ID</Label>
+                <Input value={txId} onChange={(e) => setTxId(e.target.value)} placeholder="MoMo / bank reference" />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => { setActive(null); setActionMode(null); }}>
+              Cancel
+            </Button>
+            <Button onClick={submitAction} disabled={submitting}>
+              {submitting ? "Working..." : "Confirm"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default AdminWalletManagement;
