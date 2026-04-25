@@ -318,6 +318,36 @@ export type Database = {
         }
         Relationships: []
       }
+      fcm_tokens: {
+        Row: {
+          created_at: string
+          device_type: string
+          id: string
+          last_used_at: string
+          token: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_type?: string
+          id?: string
+          last_used_at?: string
+          token: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_type?: string
+          id?: string
+          last_used_at?: string
+          token?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       markets: {
         Row: {
           address: string | null
@@ -1174,6 +1204,45 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_ledger: {
+        Row: {
+          amount: number
+          balance_after: number
+          created_at: string
+          created_by: string | null
+          description: string
+          entry_type: string
+          id: string
+          reference_id: string | null
+          reference_type: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          balance_after: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_type: string
+          id?: string
+          reference_id?: string | null
+          reference_type?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_type?: string
+          id?: string
+          reference_id?: string | null
+          reference_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       wishlists: {
         Row: {
           created_at: string
@@ -1203,6 +1272,96 @@ export type Database = {
           },
         ]
       }
+      withdrawal_audit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json
+          id: string
+          new_status: string | null
+          old_status: string | null
+          performed_by: string
+          withdrawal_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json
+          id?: string
+          new_status?: string | null
+          old_status?: string | null
+          performed_by: string
+          withdrawal_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          new_status?: string | null
+          old_status?: string | null
+          performed_by?: string
+          withdrawal_id?: string
+        }
+        Relationships: []
+      }
+      withdrawal_requests: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          notes: string
+          paid_at: string | null
+          paid_by: string | null
+          payment_amount: number | null
+          payment_destination: string
+          payment_method: string
+          payment_tx_id: string | null
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          payment_amount?: number | null
+          payment_destination?: string
+          payment_method?: string
+          payment_tx_id?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          payment_amount?: number | null
+          payment_destination?: string
+          payment_method?: string
+          payment_tx_id?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1212,12 +1371,29 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_wallet_balance: { Args: { _user_id: string }; Returns: number }
+      get_wallet_balance_at: {
+        Args: { _at: string; _user_id: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      post_wallet_entry: {
+        Args: {
+          _amount: number
+          _created_by: string
+          _description: string
+          _entry_type: string
+          _reference_id: string
+          _reference_type: string
+          _user_id: string
+        }
+        Returns: string
       }
     }
     Enums: {
