@@ -454,66 +454,85 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       </div>
 
       <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b bg-muted/50">
-              {ALL_COLUMNS.map((c) => (
-                <th key={c.key} className="px-3 py-2 text-left font-semibold text-foreground whitespace-nowrap">
-                  <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-primary">
-                    {c.label}
-                    <ArrowUpDown className={cn("h-3 w-3 opacity-50", sortKey === c.key && "opacity-100 text-primary")} />
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <AnimatePresence>
-              {paginated.map((r, idx) => (
-                <motion.tr key={`${r.order_id}-${r.variation_id}-${r.seller_id}-${idx}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={cn("border-b hover:bg-muted/30 transition-colors", r.is_refunded && "bg-destructive/5")}>
-                  <td className="px-3 py-2 text-xs whitespace-nowrap">{formatDateTimeForExport(r.date)}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.order_short}</td>
-                  <td className="px-3 py-2">{r.market_name}</td>
-                  <td className="px-3 py-2 text-foreground">{r.buyer_name}</td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{r.buyer_phone}</td>
-                  <td className="px-3 py-2 text-foreground">{r.seller_name}</td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{r.seller_phone}</td>
-                  <td className="px-3 py-2">{r.product_name}</td>
-                  <td className="px-3 py-2 text-right">{r.quantity}{r.unit && <span className="text-xs text-muted-foreground"> {r.unit}</span>}</td>
-                  <td className="px-3 py-2 font-semibold">{r.amount_paid.toLocaleString()}</td>
-                  <td className={cn("px-3 py-2", r.commission > 0 ? "text-primary" : "text-muted-foreground")}>
-                    {r.commission_visible ? r.commission.toLocaleString() : <span className="text-xs italic">hidden</span>}
-                  </td>
-                  <td className="px-3 py-2 font-medium">{r.seller_earning.toLocaleString()}</td>
-                  <td className="px-3 py-2">
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] capitalize",
-                      r.is_refunded ? "bg-destructive/10 text-destructive" :
-                      r.status === "picked" ? "bg-primary/10 text-primary" :
-                      "bg-muted text-muted-foreground")}>
-                      {r.status}
-                    </span>
-                  </td>
-                </motion.tr>
-              ))}
-            </AnimatePresence>
-            {paginated.length === 0 && (
-              <tr><td colSpan={ALL_COLUMNS.length} className="px-4 py-8 text-center text-muted-foreground">
-                <Receipt className="mx-auto h-10 w-10 opacity-20 mb-2" />
-                No transactions match the current filters
-              </td></tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 bg-muted/40 font-semibold">
-              <td className="px-3 py-2 text-xs" colSpan={8}>Totals (filtered: {sorted.length} lines · refunded {totals.refunded})</td>
-              <td className="px-3 py-2 text-right">{totals.qty.toLocaleString()}</td>
-              <td className="px-3 py-2">{totals.paid.toLocaleString()} RWF</td>
-              <td className="px-3 py-2 text-primary">{totals.commission.toLocaleString()} RWF</td>
-              <td className="px-3 py-2">{totals.earning.toLocaleString()} RWF</td>
-              <td className="px-3 py-2 text-xs text-muted-foreground">—</td>
-            </tr>
-          </tfoot>
-        </table>
+        {(() => {
+          const COLS = viewerRole === "admin" ? ADMIN_COLUMNS : SELLER_COLUMNS;
+          const numericKeys: SortKey[] = ["amount_paid", "buyer_commission", "seller_commission", "total_commission", "seller_earning", "unit_price_buyer", "unit_price_seller", "quantity"];
+          const renderCell = (r: TransactionRow, key: SortKey) => {
+            if (key === "date") return <span className="text-xs whitespace-nowrap">{formatDateTimeForExport(r.date)}</span>;
+            if (key === "order_short") return <span className="font-mono text-xs">{r.order_short}</span>;
+            if (key === "quantity") return <>{r.quantity}{r.unit && <span className="text-xs text-muted-foreground"> {r.unit}</span>}</>;
+            if (key === "status") {
+              return (
+                <span className={cn("rounded-full px-2 py-0.5 text-[10px] capitalize",
+                  r.is_refunded ? "bg-destructive/10 text-destructive" :
+                  r.status === "picked" ? "bg-primary/10 text-primary" :
+                  "bg-muted text-muted-foreground")}>
+                  {r.status}
+                </span>
+              );
+            }
+            if (key === "buyer_commission" || key === "seller_commission" || key === "total_commission") {
+              if (!r.commission_visible && key !== "buyer_commission") return <span className="text-xs italic text-muted-foreground">hidden</span>;
+              const v = (r as any)[key] as number;
+              return <span className={cn(v > 0 ? "text-primary" : "text-muted-foreground")}>{v.toLocaleString()}</span>;
+            }
+            if (numericKeys.includes(key)) return <>{((r as any)[key] as number).toLocaleString()}</>;
+            return <>{(r as any)[key]}</>;
+          };
+          const totalsByKey: Partial<Record<SortKey, number>> = {
+            amount_paid: totals.paid,
+            buyer_commission: totals.buyer_commission,
+            seller_commission: totals.seller_commission,
+            total_commission: totals.total_commission,
+            seller_earning: totals.earning,
+            quantity: totals.qty,
+          };
+          return (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50">
+                  {COLS.map((c) => (
+                    <th key={c.key} className="px-3 py-2 text-left font-semibold text-foreground whitespace-nowrap">
+                      <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-primary">
+                        {c.label}
+                        <ArrowUpDown className={cn("h-3 w-3 opacity-50", sortKey === c.key && "opacity-100 text-primary")} />
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <AnimatePresence>
+                  {paginated.map((r, idx) => (
+                    <motion.tr key={`${r.order_id}-${r.variation_id}-${r.seller_id}-${idx}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={cn("border-b hover:bg-muted/30 transition-colors", r.is_refunded && "bg-destructive/5")}>
+                      {COLS.map((c) => (
+                        <td key={c.key} className={cn("px-3 py-2", numericKeys.includes(c.key) && "text-right")}>
+                          {renderCell(r, c.key)}
+                        </td>
+                      ))}
+                    </motion.tr>
+                  ))}
+                </AnimatePresence>
+                {paginated.length === 0 && (
+                  <tr><td colSpan={COLS.length} className="px-4 py-8 text-center text-muted-foreground">
+                    <Receipt className="mx-auto h-10 w-10 opacity-20 mb-2" />
+                    No transactions match the current filters
+                  </td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 bg-muted/40 font-semibold">
+                  {COLS.map((c, i) => {
+                    const t = totalsByKey[c.key];
+                    if (i === 0) return <td key={c.key} className="px-3 py-2 text-xs">Totals ({sorted.length} lines · refunded {totals.refunded})</td>;
+                    if (t != null) return <td key={c.key} className={cn("px-3 py-2", numericKeys.includes(c.key) && "text-right")}>{t.toLocaleString()}</td>;
+                    return <td key={c.key} className="px-3 py-2 text-xs text-muted-foreground">—</td>;
+                  })}
+                </tr>
+              </tfoot>
+            </table>
+          );
+        })()}
       </div>
 
       {totalPages > 1 && (
