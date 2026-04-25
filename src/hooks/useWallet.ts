@@ -1,0 +1,110 @@
+import { useEffect, useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
+export interface LedgerEntry {
+  id: string;
+  user_id: string;
+  entry_type: string;
+  amount: number;
+  balance_after: number;
+  reference_type: string | null;
+  reference_id: string | null;
+  description: string;
+  created_at: string;
+}
+
+export interface WithdrawalRequest {
+  id: string;
+  user_id: string;
+  amount: number;
+  status: string;
+  payment_method: string;
+  payment_destination: string;
+  notes: string;
+  rejection_reason: string | null;
+  payment_tx_id: string | null;
+  payment_amount: number | null;
+  reviewed_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useWallet(userId?: string) {
+  const { user } = useAuth();
+  const targetId = userId || user?.id;
+  const [balance, setBalance] = useState(0);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    if (!targetId) return;
+    setLoading(true);
+    const [{ data: l }, { data: w }] = await Promise.all([
+      supabase
+        .from("wallet_ledger")
+        .select("*")
+        .eq("user_id", targetId)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase
+        .from("withdrawal_requests")
+        .select("*")
+        .eq("user_id", targetId)
+        .order("created_at", { ascending: false }),
+    ]);
+    const ledgerData = (l as LedgerEntry[]) || [];
+    setLedger(ledgerData);
+    setWithdrawals((w as WithdrawalRequest[]) || []);
+    setBalance(ledgerData.length > 0 ? ledgerData[0].balance_after : 0);
+    setLoading(false);
+  }, [targetId]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Realtime updates
+  useEffect(() => {
+    if (!targetId) return;
+    const channel = supabase
+      .channel(`wallet-${targetId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wallet_ledger", filter: `user_id=eq.${targetId}` },
+        () => refresh()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "withdrawal_requests", filter: `user_id=eq.${targetId}` },
+        () => refresh()
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [targetId, refresh]);
+
+  const totalEarnings = ledger
+    .filter((e) => e.entry_type === "earning" || e.entry_type === "refund_credit")
+    .reduce((s, e) => s + e.amount, 0);
+  const totalPaidOut = withdrawals
+    .filter((w) => w.status === "paid")
+    .reduce((s, w) => s + (w.payment_amount ?? w.amount), 0);
+  const pendingWithdrawals = withdrawals
+    .filter((w) => w.status === "pending" || w.status === "approved")
+    .reduce((s, w) => s + w.amount, 0);
+
+  return {
+    balance,
+    totalEarnings,
+    totalPaidOut,
+    pendingWithdrawals,
+    ledger,
+    withdrawals,
+    loading,
+    refresh,
+  };
+}

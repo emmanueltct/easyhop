@@ -1,3 +1,8 @@
+export function formatPrice(value: number | null | undefined): string {
+  const n = typeof value === "number" ? value : 0;
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(n) + " RWF";
+}
+
 export function formatDateTime(value?: string | null) {
   if (!value) return "—";
 

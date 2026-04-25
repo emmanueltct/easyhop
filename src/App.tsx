@@ -28,7 +28,9 @@ import Wishlist from "./pages/Wishlist";
 import ProfilePage from "./pages/ProfilePage";
 import CMSPage from "./pages/CMSPage";
 import ContactSupport from "./pages/ContactSupport";
+import WalletPage from "./pages/WalletPage";
 import NotFound from "./pages/NotFound";
+import FcmInit from "./components/layout/FcmInit";
 
 const queryClient = new QueryClient();
 
@@ -42,6 +44,7 @@ const App = () => (
           <CartProvider>
           <CartDrawer />
           <EngagementPrompt />
+          <FcmInit />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
@@ -66,6 +69,7 @@ const App = () => (
             <Route path="/agent" element={<ProtectedRoute allowedRoles={["agent"]}><AgentDashboard /></ProtectedRoute>} />
             <Route path="/driver" element={<ProtectedRoute allowedRoles={["driver"]}><DriverDashboard /></ProtectedRoute>} />
             <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
+            <Route path="/wallet" element={<ProtectedRoute><WalletPage /></ProtectedRoute>} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 

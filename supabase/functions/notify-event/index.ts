@@ -60,25 +60,28 @@ Deno.serve(async (req) => {
     const message = body.body_override || fill(tpl.body_template, vars);
     const url = body.url_override || fill(tpl.action_url_template || "", vars) || "/";
 
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${SERVICE_ROLE}`,
-      },
-      body: JSON.stringify({
-        user_ids: body.user_ids,
-        title,
-        body: message,
-        url,
-        category: tpl.category,
-        event_key: body.event_key,
-        dedup_key: body.dedup_key,
-      }),
+    // Send via both FCM (preferred) and legacy web-push (fallback) in parallel.
+    const sendBody = JSON.stringify({
+      user_ids: body.user_ids,
+      title,
+      body: message,
+      url,
+      category: tpl.category,
+      event_key: body.event_key,
+      dedup_key: body.dedup_key,
     });
-    const out = await res.json();
-    return new Response(JSON.stringify(out), {
-      status: res.status,
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${SERVICE_ROLE}`,
+    };
+    const [fcmRes, pushRes] = await Promise.allSettled([
+      fetch(`${SUPABASE_URL}/functions/v1/send-fcm`, { method: "POST", headers, body: sendBody }),
+      fetch(`${SUPABASE_URL}/functions/v1/send-push`, { method: "POST", headers, body: sendBody }),
+    ]);
+    const fcmOut = fcmRes.status === "fulfilled" ? await fcmRes.value.json().catch(() => ({})) : { error: String((fcmRes as any).reason) };
+    const pushOut = pushRes.status === "fulfilled" ? await pushRes.value.json().catch(() => ({})) : { error: String((pushRes as any).reason) };
+    return new Response(JSON.stringify({ fcm: fcmOut, web_push: pushOut }), {
+      status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
