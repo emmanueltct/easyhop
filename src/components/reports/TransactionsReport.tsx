@@ -355,13 +355,20 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-6">
-        {[
+        {(viewerRole === "admin" ? [
           { label: "Lines", value: totals.rows, suffix: "" },
           { label: "Total Paid", value: totals.paid, suffix: "RWF", color: "text-primary" },
-          { label: viewerRole === "seller" ? "Visible Commission" : "Total Commission", value: totals.commission, suffix: "RWF", color: "text-accent-foreground" },
+          { label: "Buyer Commission", value: totals.buyer_commission, suffix: "RWF", color: "text-accent-foreground" },
+          { label: "Seller Commission", value: totals.seller_commission, suffix: "RWF", color: "text-accent-foreground" },
+          { label: "Total Commission", value: totals.total_commission, suffix: "RWF", color: "text-primary" },
           { label: "Seller Earning", value: totals.earning, suffix: "RWF", color: "text-foreground" },
           { label: "Refunded Lines", value: totals.refunded, suffix: "", color: "text-destructive" },
-        ].map((s, i) => (
+        ] : [
+          { label: "Lines", value: totals.rows, suffix: "" },
+          { label: "Commission Payable", value: totals.seller_commission, suffix: "RWF", color: "text-accent-foreground" },
+          { label: "Earnings After Commission", value: totals.earning, suffix: "RWF", color: "text-foreground" },
+          { label: "Refunded Lines", value: totals.refunded, suffix: "", color: "text-destructive" },
+        ]).map((s, i) => (
           <motion.div key={s.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-4 shadow-sm">
             <p className="text-xs text-muted-foreground">{s.label}</p>
             <p className={cn("text-lg font-bold", s.color || "text-foreground")}>{typeof s.value === "number" ? s.value.toLocaleString() : s.value} {s.suffix}</p>
