@@ -287,10 +287,10 @@ const AdminWalletManagement = () => {
             <Wallet className="h-5 w-5" /> User wallets
           </CardTitle>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => exportToExcel(exportRows(), "user-wallets")}>
+            <Button variant="outline" size="sm" onClick={() => exportToExcel(wallets, walletColumns, "user-wallets")}>
               <Download className="mr-2 h-4 w-4" /> Excel
             </Button>
-            <Button variant="outline" size="sm" onClick={() => exportToPDF(exportRows(), "user-wallets", "User Wallets")}>
+            <Button variant="outline" size="sm" onClick={() => exportToPDF(wallets, walletColumns, "user-wallets", { title: "User Wallets" })}>
               <Download className="mr-2 h-4 w-4" /> PDF
             </Button>
           </div>
