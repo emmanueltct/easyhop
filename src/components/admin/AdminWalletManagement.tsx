@@ -242,15 +242,15 @@ const AdminWalletManagement = () => {
   const totalPaid = wallets.reduce((s, w) => s + w.total_paid, 0);
   const totalPending = wallets.reduce((s, w) => s + w.pending, 0);
 
-  const exportRows = () => wallets.map((w) => ({
-    User: w.full_name,
-    Email: w.email,
-    Role: w.role,
-    "Total earnings": w.total_earnings,
-    "Total paid": w.total_paid,
-    Pending: w.pending,
-    Balance: w.balance,
-  }));
+  const walletColumns = [
+    { header: "User", accessor: "full_name" as const },
+    { header: "Email", accessor: "email" as const },
+    { header: "Role", accessor: "role" as const },
+    { header: "Total earnings", accessor: "total_earnings" as const },
+    { header: "Total paid", accessor: "total_paid" as const },
+    { header: "Pending", accessor: "pending" as const },
+    { header: "Balance", accessor: "balance" as const },
+  ];
 
   return (
     <div className="space-y-6">
