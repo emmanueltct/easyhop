@@ -297,17 +297,20 @@ const WalletPage = () => {
                       </thead>
                       <tbody>
                         {ledger.map((e) => (
-                          <tr key={e.id} className="border-b last:border-0">
+                          <tr key={e.id} className={`border-b last:border-0 ${e.locked ? "opacity-70" : ""}`}>
                             <td className="py-2 pr-4 whitespace-nowrap">
                               {new Date(e.created_at).toLocaleString()}
                             </td>
                             <td className="py-2 pr-4">
-                              <Badge variant="outline">{entryLabel(e.entry_type)}</Badge>
+                              <Badge variant={e.locked ? "secondary" : "outline"} className="gap-1">
+                                {e.locked && <Lock className="h-3 w-3" />}
+                                {entryLabel(e.entry_type)}
+                              </Badge>
                             </td>
                             <td className="py-2 pr-4">{e.description}</td>
                             <td
                               className={`py-2 pr-4 text-right font-mono ${
-                                e.amount >= 0 ? "text-primary" : "text-destructive"
+                                e.locked ? "text-muted-foreground" : e.amount >= 0 ? "text-primary" : "text-destructive"
                               }`}
                             >
                               {e.amount >= 0 ? "+" : ""}
