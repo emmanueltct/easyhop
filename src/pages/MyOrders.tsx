@@ -168,7 +168,80 @@ const MyOrders = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border">
+        {/* Mobile card list */}
+        <div className="space-y-3 md:hidden">
+          {paginated.length === 0 && (
+            <div className="rounded-xl border p-6 text-center text-muted-foreground">No orders yet</div>
+          )}
+          {paginated.map((o) => {
+            const al = actionLoading[o.id];
+            return (
+              <motion.div
+                key={o.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-xl border bg-card p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono text-xs text-muted-foreground">#{o.id.slice(0, 8)}</div>
+                    <div className="mt-1 text-base font-semibold text-foreground">
+                      {o.total?.toLocaleString()} RWF
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      statusColors[o.status] || "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {statusLabels[o.status] || o.status}
+                  </span>
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">{formatDateTime(o.created_at)}</div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" className="flex-1 rounded-xl" onClick={() => openDetail(o)}>
+                    <Eye className="h-3.5 w-3.5 mr-1" /> Details
+                  </Button>
+                  {o.status === "delivered" && (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      className="flex-1 rounded-xl"
+                      disabled={al === "confirm"}
+                      onClick={() => handleConfirmReceipt(o)}
+                    >
+                      {al === "confirm" ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                      ) : (
+                        <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                      )}
+                      Confirm
+                    </Button>
+                  )}
+                  {(o.status === "pending_payment" || o.status === "payment_confirmed") && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 rounded-xl text-destructive hover:text-destructive"
+                      disabled={al === "cancel"}
+                      onClick={() => handleCancelOrder(o)}
+                    >
+                      {al === "cancel" ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                      )}
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden md:block overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
@@ -180,7 +253,9 @@ const MyOrders = () => {
               </tr>
             </thead>
             <tbody>
-              {paginated.map(o => (
+              {paginated.map(o => {
+                const al = actionLoading[o.id];
+                return (
                 <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
@@ -196,19 +271,20 @@ const MyOrders = () => {
                         <Eye className="h-4 w-4" />
                       </Button>
                        {o.status === "delivered" && (
-                         <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" onClick={() => handleConfirmReceipt(o)}>
-                           <CheckCircle className="h-3 w-3 mr-1" /> Confirm Received
+                         <Button size="sm" variant="default" className="h-8 text-xs rounded-xl" disabled={al === "confirm"} onClick={() => handleConfirmReceipt(o)}>
+                           {al === "confirm" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <CheckCircle className="h-3 w-3 mr-1" />} Confirm Received
                          </Button>
                        )}
                        {(o.status === "pending_payment" || o.status === "payment_confirmed") && (
-                         <Button size="sm" variant="outline" className="h-8 text-xs rounded-xl text-destructive hover:text-destructive" onClick={() => handleCancelOrder(o)}>
-                           <XCircle className="h-3 w-3 mr-1" /> Cancel
+                         <Button size="sm" variant="outline" className="h-8 text-xs rounded-xl text-destructive hover:text-destructive" disabled={al === "cancel"} onClick={() => handleCancelOrder(o)}>
+                           {al === "cancel" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />} Cancel
                          </Button>
                        )}
                     </div>
                   </td>
                 </motion.tr>
-              ))}
+                );
+              })}
               {paginated.length === 0 && (
                 <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No orders yet</td></tr>
               )}
