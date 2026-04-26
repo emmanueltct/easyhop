@@ -54,8 +54,9 @@ const entryLabel = (t: string) => {
 const WalletPage = () => {
   const { user, role } = useAuth();
   const navigate = useNavigate();
-  const { balance, totalEarnings, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
+  const { balance, totalEarnings, totalCommission, lockedBalance, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
     useWallet();
+  const [cancelling, setCancelling] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
