@@ -60,27 +60,57 @@ Deno.serve(async (req) => {
     const message = body.body_override || fill(tpl.body_template, vars);
     const url = body.url_override || fill(tpl.action_url_template || "", vars) || "/";
 
-    // Send via both FCM (preferred) and legacy web-push (fallback) in parallel.
-    const sendBody = JSON.stringify({
-      user_ids: body.user_ids,
+    // Split users: those with an FCM token go to FCM only; the rest fall back to legacy web-push.
+    // This prevents duplicate notifications when both channels are registered.
+    const { data: fcmRows } = await admin
+      .from("fcm_tokens")
+      .select("user_id")
+      .in("user_id", body.user_ids);
+    const fcmUserSet = new Set((fcmRows || []).map((r: any) => r.user_id));
+    const fcmUsers = body.user_ids.filter((u) => fcmUserSet.has(u));
+    const pushOnlyUsers = body.user_ids.filter((u) => !fcmUserSet.has(u));
+
+    const baseBody = {
       title,
       body: message,
       url,
       category: tpl.category,
       event_key: body.event_key,
       dedup_key: body.dedup_key,
-    });
+    };
     const headers = {
       "Content-Type": "application/json",
       Authorization: `Bearer ${SERVICE_ROLE}`,
     };
-    const [fcmRes, pushRes] = await Promise.allSettled([
-      fetch(`${SUPABASE_URL}/functions/v1/send-fcm`, { method: "POST", headers, body: sendBody }),
-      fetch(`${SUPABASE_URL}/functions/v1/send-push`, { method: "POST", headers, body: sendBody }),
-    ]);
-    const fcmOut = fcmRes.status === "fulfilled" ? await fcmRes.value.json().catch(() => ({})) : { error: String((fcmRes as any).reason) };
-    const pushOut = pushRes.status === "fulfilled" ? await pushRes.value.json().catch(() => ({})) : { error: String((pushRes as any).reason) };
-    return new Response(JSON.stringify({ fcm: fcmOut, web_push: pushOut }), {
+
+    const calls: Promise<any>[] = [];
+    if (fcmUsers.length > 0) {
+      calls.push(
+        fetch(`${SUPABASE_URL}/functions/v1/send-fcm`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ ...baseBody, user_ids: fcmUsers }),
+        }).then((r) => r.json()).catch((e) => ({ error: String(e) }))
+      );
+    } else {
+      calls.push(Promise.resolve({ skipped: "no fcm users" }));
+    }
+    // Legacy web-push receives only users without an FCM token AND must still write
+    // in-app notification rows for everyone else. Send a separate "in-app only" call.
+    if (pushOnlyUsers.length > 0) {
+      calls.push(
+        fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ ...baseBody, user_ids: pushOnlyUsers }),
+        }).then((r) => r.json()).catch((e) => ({ error: String(e) }))
+      );
+    } else {
+      calls.push(Promise.resolve({ skipped: "no web-push users" }));
+    }
+
+    const [fcmOut, pushOut] = await Promise.all(calls);
+    return new Response(JSON.stringify({ fcm: fcmOut, web_push: pushOut, fcm_count: fcmUsers.length, push_count: pushOnlyUsers.length }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
