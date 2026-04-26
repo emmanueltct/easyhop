@@ -46,6 +46,7 @@ const App = () => (
           <CartDrawer />
           <EngagementPrompt />
           <FcmInit />
+          <RequirePhone />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
