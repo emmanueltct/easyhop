@@ -203,6 +203,24 @@ const Signup = () => {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="phone" className="text-sm font-semibold">Phone number</Label>
+              <div className="relative">
+                <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="+250 788 000 000"
+                  className="h-12 pl-11 text-base rounded-xl border-border bg-muted/30 focus:bg-background transition-colors"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                  minLength={7}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">We need this to contact you about deliveries.</p>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="password" className="text-sm font-semibold">Password</Label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
