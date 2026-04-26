@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
