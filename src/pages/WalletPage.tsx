@@ -41,6 +41,8 @@ const entryLabel = (t: string) => {
   const map: Record<string, string> = {
     earning: "Earning",
     refund_credit: "Refund credit",
+    refund_credit_locked: "Refund pending",
+    commission: "Platform commission",
     withdrawal_pending: "Withdrawal hold",
     withdrawal_paid: "Withdrawal paid",
     withdrawal_reversed: "Withdrawal reversed",
