@@ -1,12 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, Store, ShoppingBag, Heart, User } from "lucide-react";
+import { Home, Store, ShoppingBag, ClipboardList, User } from "lucide-react";
 
 const navItems = [
   { to: "/", icon: Home, label: "Home" },
   { to: "/markets", icon: Store, label: "Markets" },
   { to: "/products", icon: ShoppingBag, label: "Products" },
-  { to: "/wishlist", icon: Heart, label: "Wishlist" },
-  { to: "/account", icon: User, label: "Account" },
+  { to: "/my-orders", icon: ClipboardList, label: "Orders" },
+  { to: "/profile", icon: User, label: "Account" },
 ];
 
 const MobileNav = () => {
