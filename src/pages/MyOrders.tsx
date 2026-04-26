@@ -81,8 +81,13 @@ const MyOrders = () => {
   };
 
   const handleConfirmReceipt = async (order: any) => {
+    setActionLoading((s) => ({ ...s, [order.id]: "confirm" }));
     const { error } = await supabase.from("orders").update({ status: "buyer_confirmed" }).eq("id", order.id);
-    if (error) { toast.error("Failed to confirm"); return; }
+    if (error) {
+      setActionLoading((s) => ({ ...s, [order.id]: null }));
+      toast.error("Failed to confirm");
+      return;
+    }
     await notifyEvent({
       event_key: "order.buyer_confirmed",
       user_ids: [order.user_id],
@@ -90,6 +95,7 @@ const MyOrders = () => {
       dedup_key: `buyer-confirmed-${order.id}`,
     });
     toast.success("Order receipt confirmed! Thank you.");
+    setActionLoading((s) => ({ ...s, [order.id]: null }));
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(null);
   };
@@ -99,8 +105,13 @@ const MyOrders = () => {
       toast.error("Can only cancel orders before shopping starts");
       return;
     }
+    setActionLoading((s) => ({ ...s, [order.id]: "cancel" }));
     const { error } = await supabase.from("orders").update({ status: "cancelled" }).eq("id", order.id);
-    if (error) { toast.error("Failed to cancel order"); return; }
+    if (error) {
+      setActionLoading((s) => ({ ...s, [order.id]: null }));
+      toast.error("Failed to cancel order");
+      return;
+    }
     await notifyEvent({
       event_key: "order.cancelled",
       user_ids: [order.user_id],
@@ -108,6 +119,7 @@ const MyOrders = () => {
       dedup_key: `cancelled-${order.id}`,
     });
     toast.success("Order cancelled");
+    setActionLoading((s) => ({ ...s, [order.id]: null }));
     fetchOrders();
     if (detailOrder?.id === order.id) setDetailOrder(null);
   };
