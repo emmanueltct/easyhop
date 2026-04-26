@@ -40,6 +40,7 @@ const MyOrders = () => {
   const [detailSellers, setDetailSellers] = useState<Record<string, { full_name: string; phone: string }>>({});
   const [detailSellerMap, setDetailSellerMap] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
+  const [actionLoading, setActionLoading] = useState<Record<string, "confirm" | "cancel" | null>>({});
   const PAGE_SIZE = 10;
 
   const fetchOrders = async () => {
