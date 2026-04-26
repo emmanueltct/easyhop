@@ -31,6 +31,7 @@ import ContactSupport from "./pages/ContactSupport";
 import WalletPage from "./pages/WalletPage";
 import NotFound from "./pages/NotFound";
 import FcmInit from "./components/layout/FcmInit";
+import RequirePhone from "./components/auth/RequirePhone";
 
 const queryClient = new QueryClient();
 
