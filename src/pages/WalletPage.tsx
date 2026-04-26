@@ -12,7 +12,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Wallet, ArrowDown, ArrowUp, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Wallet, ArrowDown, ArrowUp, Clock, CheckCircle2, XCircle, Lock, Loader2, Briefcase } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWallet } from "@/hooks/useWallet";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +41,8 @@ const entryLabel = (t: string) => {
   const map: Record<string, string> = {
     earning: "Earning",
     refund_credit: "Refund credit",
+    refund_credit_locked: "Refund pending",
+    commission: "Platform commission",
     withdrawal_pending: "Withdrawal hold",
     withdrawal_paid: "Withdrawal paid",
     withdrawal_reversed: "Withdrawal reversed",
@@ -52,8 +54,9 @@ const entryLabel = (t: string) => {
 const WalletPage = () => {
   const { user, role } = useAuth();
   const navigate = useNavigate();
-  const { balance, totalEarnings, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
+  const { balance, totalEarnings, totalCommission, lockedBalance, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
     useWallet();
+  const [cancelling, setCancelling] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -117,17 +120,21 @@ const WalletPage = () => {
   };
 
   const cancelWithdrawal = async (id: string) => {
+    setCancelling(id);
     const { error } = await supabase
       .from("withdrawal_requests")
       .update({ status: "cancelled" })
       .eq("id", id);
+    setCancelling(null);
     if (error) return toast.error(error.message);
     toast.success("Withdrawal cancelled");
     refresh();
   };
 
-  const available = Math.max(0, balance - pendingWithdrawals);
+  // Available = balance excluding locked sub-balance and pending withdrawals
+  const available = Math.max(0, balance - lockedBalance - pendingWithdrawals);
   const isBuyer = role === "buyer" || !role;
+  const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
   return (
     <>
@@ -194,6 +201,7 @@ const WalletPage = () => {
                     Cancel
                   </Button>
                   <Button onClick={submitWithdrawal} disabled={submitting}>
+                    {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {submitting ? "Submitting..." : "Submit request"}
                   </Button>
                 </DialogFooter>
@@ -202,13 +210,27 @@ const WalletPage = () => {
           )}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm text-muted-foreground">Available balance</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{formatPrice(available)}</div>
+              <p className="text-xs text-muted-foreground mt-1">Withdrawable now</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                <Lock className="h-3.5 w-3.5" /> Locked sub-balance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatPrice(lockedBalance)}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {isBuyer ? "Pending refund approvals" : "Held for pending approvals"}
+              </p>
             </CardContent>
           </Card>
           <Card>
@@ -221,22 +243,28 @@ const WalletPage = () => {
               <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total paid out</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(totalPaidOut)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
-            </CardContent>
-          </Card>
+          {isPlatformAdmin ? (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                  <Briefcase className="h-3.5 w-3.5" /> Platform commission
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
+                <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <Tabs defaultValue="ledger">
@@ -269,17 +297,20 @@ const WalletPage = () => {
                       </thead>
                       <tbody>
                         {ledger.map((e) => (
-                          <tr key={e.id} className="border-b last:border-0">
+                          <tr key={e.id} className={`border-b last:border-0 ${e.locked ? "opacity-70" : ""}`}>
                             <td className="py-2 pr-4 whitespace-nowrap">
                               {new Date(e.created_at).toLocaleString()}
                             </td>
                             <td className="py-2 pr-4">
-                              <Badge variant="outline">{entryLabel(e.entry_type)}</Badge>
+                              <Badge variant={e.locked ? "secondary" : "outline"} className="gap-1">
+                                {e.locked && <Lock className="h-3 w-3" />}
+                                {entryLabel(e.entry_type)}
+                              </Badge>
                             </td>
                             <td className="py-2 pr-4">{e.description}</td>
                             <td
                               className={`py-2 pr-4 text-right font-mono ${
-                                e.amount >= 0 ? "text-primary" : "text-destructive"
+                                e.locked ? "text-muted-foreground" : e.amount >= 0 ? "text-primary" : "text-destructive"
                               }`}
                             >
                               {e.amount >= 0 ? "+" : ""}
@@ -330,7 +361,13 @@ const WalletPage = () => {
                           )}
                         </div>
                         {w.status === "pending" && (
-                          <Button size="sm" variant="ghost" onClick={() => cancelWithdrawal(w.id)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={cancelling === w.id}
+                            onClick={() => cancelWithdrawal(w.id)}
+                          >
+                            {cancelling === w.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                             Cancel
                           </Button>
                         )}

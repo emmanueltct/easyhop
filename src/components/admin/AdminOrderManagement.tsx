@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -464,6 +465,11 @@ export default function AdminOrderManagement() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div>
+                  <h4 className="font-semibold text-foreground mb-3">Order tracking history</h4>
+                  <OrderActivityTimeline orderId={detailOrder.id} />
                 </div>
               </div>
             );

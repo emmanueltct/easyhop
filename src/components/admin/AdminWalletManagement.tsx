@@ -12,7 +12,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, XCircle, DollarSign, Wallet, Download } from "lucide-react";
+import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPrice } from "@/lib/formatters";
@@ -448,6 +448,7 @@ const AdminWalletManagement = () => {
               Cancel
             </Button>
             <Button onClick={submitAction} disabled={submitting}>
+              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {submitting ? "Working..." : "Confirm"}
             </Button>
           </DialogFooter>

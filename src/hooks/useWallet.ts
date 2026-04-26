@@ -12,6 +12,7 @@ export interface LedgerEntry {
   reference_id: string | null;
   description: string;
   created_at: string;
+  locked?: boolean;
 }
 
 export interface WithdrawalRequest {
@@ -88,7 +89,13 @@ export function useWallet(userId?: string) {
   }, [targetId, refresh]);
 
   const totalEarnings = ledger
-    .filter((e) => e.entry_type === "earning" || e.entry_type === "refund_credit")
+    .filter((e) => (e.entry_type === "earning" || e.entry_type === "refund_credit") && !e.locked)
+    .reduce((s, e) => s + e.amount, 0);
+  const totalCommission = ledger
+    .filter((e) => e.entry_type === "commission")
+    .reduce((s, e) => s + e.amount, 0);
+  const lockedBalance = ledger
+    .filter((e) => e.locked)
     .reduce((s, e) => s + e.amount, 0);
   const totalPaidOut = withdrawals
     .filter((w) => w.status === "paid")
@@ -100,6 +107,8 @@ export function useWallet(userId?: string) {
   return {
     balance,
     totalEarnings,
+    totalCommission,
+    lockedBalance,
     totalPaidOut,
     pendingWithdrawals,
     ledger,
