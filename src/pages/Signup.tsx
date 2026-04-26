@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 const Signup = () => {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -27,15 +28,30 @@ const Signup = () => {
       toast({ title: "Password too short", description: "Use at least 6 characters.", variant: "destructive" });
       return;
     }
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length < 7) {
+      toast({ title: "Phone required", description: "Please provide a valid phone number.", variant: "destructive" });
+      return;
+    }
     setIsLoading(true);
     const { error } = await signUp(email, password, fullName);
-    setIsLoading(false);
     if (error) {
+      setIsLoading(false);
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Account created!", description: "Check your email to verify your account." });
-      navigate("/login");
+      return;
     }
+    // Persist phone immediately on the profile for the just-created user (handle_new_user already inserted the row).
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (u) {
+        await supabase.from("profiles").update({ phone: cleanPhone }).eq("user_id", u.id);
+      }
+    } catch (e) {
+      console.error("phone save failed", e);
+    }
+    setIsLoading(false);
+    toast({ title: "Account created!", description: "Check your email to verify your account." });
+    navigate("/login");
   };
 
   const handleGoogleSignIn = async () => {
