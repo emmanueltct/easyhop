@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, User, ShoppingBasket, Truck, Store } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, User, ShoppingBasket, Truck, Store, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { lovable } from "@/integrations/lovable/index";
+import { supabase } from "@/integrations/supabase/client";
 
 const Signup = () => {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -26,15 +28,30 @@ const Signup = () => {
       toast({ title: "Password too short", description: "Use at least 6 characters.", variant: "destructive" });
       return;
     }
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length < 7) {
+      toast({ title: "Phone required", description: "Please provide a valid phone number.", variant: "destructive" });
+      return;
+    }
     setIsLoading(true);
     const { error } = await signUp(email, password, fullName);
-    setIsLoading(false);
     if (error) {
+      setIsLoading(false);
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Account created!", description: "Check your email to verify your account." });
-      navigate("/login");
+      return;
     }
+    // Persist phone immediately on the profile for the just-created user (handle_new_user already inserted the row).
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (u) {
+        await supabase.from("profiles").update({ phone: cleanPhone }).eq("user_id", u.id);
+      }
+    } catch (e) {
+      console.error("phone save failed", e);
+    }
+    setIsLoading(false);
+    toast({ title: "Account created!", description: "Check your email to verify your account." });
+    navigate("/login");
   };
 
   const handleGoogleSignIn = async () => {
@@ -183,6 +200,24 @@ const Signup = () => {
                   required
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone" className="text-sm font-semibold">Phone number</Label>
+              <div className="relative">
+                <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="+250 788 000 000"
+                  className="h-12 pl-11 text-base rounded-xl border-border bg-muted/30 focus:bg-background transition-colors"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                  minLength={7}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">We need this to contact you about deliveries.</p>
             </div>
 
             <div className="space-y-2">

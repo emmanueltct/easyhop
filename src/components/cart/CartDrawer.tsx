@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 }
 
 const CartDrawer = () => {
+  const navigate = useNavigate();
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
   const { user } = useAuth();
   const [fees, setFees] = useState<any>({
@@ -529,6 +531,20 @@ const CartDrawer = () => {
                 <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}>
                   <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="w-full rounded-xl"
+                  size="sm"
+                  onClick={() => {
+                    if (cart?.market_id) {
+                      setIsOpen(false);
+                      navigate(`/markets/${cart.market_id}`);
+                    }
+                  }}
+                  disabled={!cart?.market_id}
+                >
+                  Continue shopping{marketName ? ` at ${marketName}` : ""}
                 </Button>
                 <Button variant="outline" className="w-full rounded-xl" size="sm" onClick={clearCart}>
                   Clear Cart

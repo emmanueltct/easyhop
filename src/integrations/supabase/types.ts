@@ -519,6 +519,45 @@ export type Database = {
         }
         Relationships: []
       }
+      order_activity_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          new_status: string | null
+          note: string | null
+          old_status: string | null
+          order_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          new_status?: string | null
+          note?: string | null
+          old_status?: string | null
+          order_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          new_status?: string | null
+          note?: string | null
+          old_status?: string | null
+          order_id?: string
+        }
+        Relationships: []
+      }
       order_item_statuses: {
         Row: {
           created_at: string
@@ -700,6 +739,24 @@ export type Database = {
           min_order_amount?: number
           seller_fee_percent?: number
           transport_fee_per_km?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_wallet_owner: {
+        Row: {
+          id: number
+          owner_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          owner_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          owner_user_id?: string
           updated_at?: string
         }
         Relationships: []
@@ -1213,6 +1270,7 @@ export type Database = {
           description: string
           entry_type: string
           id: string
+          locked: boolean
           reference_id: string | null
           reference_type: string | null
           user_id: string
@@ -1225,6 +1283,7 @@ export type Database = {
           description?: string
           entry_type: string
           id?: string
+          locked?: boolean
           reference_id?: string | null
           reference_type?: string | null
           user_id: string
@@ -1237,6 +1296,7 @@ export type Database = {
           description?: string
           entry_type?: string
           id?: string
+          locked?: boolean
           reference_id?: string | null
           reference_type?: string | null
           user_id?: string
@@ -1310,6 +1370,8 @@ export type Database = {
           amount: number
           created_at: string
           id: string
+          initiated_by: string | null
+          initiator_role: string
           notes: string
           paid_at: string | null
           paid_by: string | null
@@ -1328,6 +1390,8 @@ export type Database = {
           amount: number
           created_at?: string
           id?: string
+          initiated_by?: string | null
+          initiator_role?: string
           notes?: string
           paid_at?: string | null
           paid_by?: string | null
@@ -1346,6 +1410,8 @@ export type Database = {
           amount?: number
           created_at?: string
           id?: string
+          initiated_by?: string | null
+          initiator_role?: string
           notes?: string
           paid_at?: string | null
           paid_by?: string | null
@@ -1367,6 +1433,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_available_balance: { Args: { _user_id: string }; Returns: number }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
@@ -1383,18 +1450,32 @@ export type Database = {
         }
         Returns: boolean
       }
-      post_wallet_entry: {
-        Args: {
-          _amount: number
-          _created_by: string
-          _description: string
-          _entry_type: string
-          _reference_id: string
-          _reference_type: string
-          _user_id: string
-        }
-        Returns: string
-      }
+      post_wallet_entry:
+        | {
+            Args: {
+              _amount: number
+              _created_by: string
+              _description: string
+              _entry_type: string
+              _reference_id: string
+              _reference_type: string
+              _user_id: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _amount: number
+              _created_by: string
+              _description: string
+              _entry_type: string
+              _locked?: boolean
+              _reference_id: string
+              _reference_type: string
+              _user_id: string
+            }
+            Returns: string
+          }
     }
     Enums: {
       app_role: "admin" | "seller" | "buyer" | "agent" | "driver"

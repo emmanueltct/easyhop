@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { User, Save, MapPin, Lock } from "lucide-react";
+import { User, Save, MapPin, Lock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,8 @@ import { notifyEvent } from "@/lib/notify";
 
 const ProfilePage = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const missingPhone = searchParams.get("missing") === "phone";
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -120,12 +123,24 @@ const ProfilePage = () => {
           </div>
 
           <div className="space-y-6">
+            {missingPhone && !phone && (
+              <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-semibold text-destructive">Phone number required</p>
+                  <p className="text-muted-foreground">Add your phone below to continue using the app.</p>
+                </div>
+              </div>
+            )}
             {/* Personal Info */}
             <div className="rounded-xl border bg-card p-6">
               <h2 className="text-lg font-semibold text-foreground mb-4">Personal Information</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><Label>Full Name</Label><Input value={fullName} onChange={e => setFullName(e.target.value)} className="mt-1" /></div>
-                <div><Label>Phone</Label><Input value={phone} onChange={e => setPhone(e.target.value)} className="mt-1" placeholder="+250 788 000 000" /></div>
+                <div>
+                  <Label>Phone {missingPhone && <span className="text-destructive">*</span>}</Label>
+                  <Input value={phone} onChange={e => setPhone(e.target.value)} className={`mt-1 ${missingPhone && !phone ? "border-destructive" : ""}`} placeholder="+250 788 000 000" />
+                </div>
                 <div><Label>Email</Label><Input value={profile?.email || user.email || ""} disabled className="mt-1 bg-muted" /></div>
                 <div><Label>Auth Provider</Label><Input value={profile?.auth_provider || "manual"} disabled className="mt-1 bg-muted capitalize" /></div>
               </div>

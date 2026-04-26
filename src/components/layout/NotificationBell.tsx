@@ -48,30 +48,12 @@ export default function NotificationBell() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
-        (payload) => {
-          const newNotif = payload.new as Notification;
-          // In-app fallback: toast + sound (push SW handles desktop when minimized)
+        (_payload) => {
+          // De-duplicate: useFcm handles foreground toasts, and the FCM service worker
+          // shows OS notifications when the page is hidden. We just play a sound and
+          // refresh the unread list/badge here.
           if (!initialLoad.current) {
             playNotificationSound();
-            toast(newNotif.title, {
-              description: newNotif.message,
-              action: newNotif.action_url
-                ? { label: "View", onClick: () => navigate(newNotif.action_url!) }
-                : undefined,
-            });
-            // If the page is hidden and push permission is denied, fall back to a one-shot Notification
-            if (
-              document.visibilityState !== "visible" &&
-              typeof Notification !== "undefined" &&
-              Notification.permission === "granted"
-            ) {
-              try {
-                new Notification(newNotif.title, {
-                  body: newNotif.message,
-                  icon: "/placeholder.svg",
-                });
-              } catch { /* ignore */ }
-            }
           }
           fetchNotifications();
         }
