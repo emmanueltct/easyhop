@@ -361,7 +361,13 @@ const WalletPage = () => {
                           )}
                         </div>
                         {w.status === "pending" && (
-                          <Button size="sm" variant="ghost" onClick={() => cancelWithdrawal(w.id)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={cancelling === w.id}
+                            onClick={() => cancelWithdrawal(w.id)}
+                          >
+                            {cancelling === w.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                             Cancel
                           </Button>
                         )}
