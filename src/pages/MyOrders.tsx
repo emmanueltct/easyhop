@@ -365,8 +365,13 @@ const MyOrders = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
             {detailOrder?.status === "delivered" && (
-              <Button onClick={() => handleConfirmReceipt(detailOrder)}>
-                <CheckCircle className="mr-2 h-4 w-4" /> Confirm Received
+              <Button disabled={actionLoading[detailOrder.id] === "confirm"} onClick={() => handleConfirmReceipt(detailOrder)}>
+                {actionLoading[detailOrder.id] === "confirm" ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                )}
+                Confirm Received
               </Button>
             )}
           </DialogFooter>
