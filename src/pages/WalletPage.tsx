@@ -120,17 +120,21 @@ const WalletPage = () => {
   };
 
   const cancelWithdrawal = async (id: string) => {
+    setCancelling(id);
     const { error } = await supabase
       .from("withdrawal_requests")
       .update({ status: "cancelled" })
       .eq("id", id);
+    setCancelling(null);
     if (error) return toast.error(error.message);
     toast.success("Withdrawal cancelled");
     refresh();
   };
 
-  const available = Math.max(0, balance - pendingWithdrawals);
+  // Available = balance excluding locked sub-balance and pending withdrawals
+  const available = Math.max(0, balance - lockedBalance - pendingWithdrawals);
   const isBuyer = role === "buyer" || !role;
+  const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
   return (
     <>
