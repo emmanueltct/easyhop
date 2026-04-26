@@ -210,13 +210,27 @@ const WalletPage = () => {
           )}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm text-muted-foreground">Available balance</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{formatPrice(available)}</div>
+              <p className="text-xs text-muted-foreground mt-1">Withdrawable now</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                <Lock className="h-3.5 w-3.5" /> Locked sub-balance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatPrice(lockedBalance)}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {isBuyer ? "Pending refund approvals" : "Held for pending approvals"}
+              </p>
             </CardContent>
           </Card>
           <Card>
@@ -229,22 +243,28 @@ const WalletPage = () => {
               <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total paid out</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(totalPaidOut)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
-            </CardContent>
-          </Card>
+          {isPlatformAdmin ? (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                  <Briefcase className="h-3.5 w-3.5" /> Platform commission
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
+                <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <Tabs defaultValue="ledger">
