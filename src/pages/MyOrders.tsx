@@ -4,7 +4,8 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store } from "lucide-react";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store, Loader2 } from "lucide-react";
+import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import {
