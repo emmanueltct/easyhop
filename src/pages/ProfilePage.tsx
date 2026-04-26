@@ -15,6 +15,8 @@ import { notifyEvent } from "@/lib/notify";
 
 const ProfilePage = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const missingPhone = searchParams.get("missing") === "phone";
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
