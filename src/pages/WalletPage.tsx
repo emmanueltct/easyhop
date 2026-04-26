@@ -201,6 +201,7 @@ const WalletPage = () => {
                     Cancel
                   </Button>
                   <Button onClick={submitWithdrawal} disabled={submitting}>
+                    {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {submitting ? "Submitting..." : "Submit request"}
                   </Button>
                 </DialogFooter>
