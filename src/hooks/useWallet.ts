@@ -12,6 +12,7 @@ export interface LedgerEntry {
   reference_id: string | null;
   description: string;
   created_at: string;
+  locked?: boolean;
 }
 
 export interface WithdrawalRequest {
