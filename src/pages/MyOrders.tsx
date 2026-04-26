@@ -305,7 +305,7 @@ const MyOrders = () => {
       <Footer />
 
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Placed on {detailOrder && new Date(detailOrder.created_at).toLocaleString()}</DialogDescription>
@@ -314,7 +314,7 @@ const MyOrders = () => {
             const grouped = getGroupedItems(detailOrder);
 
             return (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
@@ -331,10 +331,10 @@ const MyOrders = () => {
                   </div>
                 )}
                 <h4 className="font-semibold text-foreground">Products by Seller</h4>
-                <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                <div className="space-y-3 max-h-[260px] overflow-y-auto">
                   {Object.entries(grouped).map(([sellerId, group]) => (
                     <div key={sellerId} className="rounded-xl border p-3">
-                      <div className="mb-2 flex items-center gap-2">
+                      <div className="mb-2 flex items-center gap-2 flex-wrap">
                         <Store className="h-4 w-4 text-primary" />
                         <span className="font-semibold text-sm text-foreground">{group.sellerName}</span>
                         {group.sellerPhone && (
@@ -354,6 +354,10 @@ const MyOrders = () => {
                       ))}
                     </div>
                   ))}
+                </div>
+                <div>
+                  <h4 className="font-semibold text-foreground mb-3">Order tracking</h4>
+                  <OrderActivityTimeline orderId={detailOrder.id} />
                 </div>
               </div>
             );
