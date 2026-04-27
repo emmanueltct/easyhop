@@ -1,5 +1,4 @@
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
 import { useProducts, useCategories } from "@/hooks/useProducts";
@@ -106,7 +105,6 @@ const Products = () => {
         )}
       </main>
       <Footer />
-      <MobileNav />
     </div>
   );
 };

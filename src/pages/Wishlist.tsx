@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,7 +104,6 @@ const Wishlist = () => {
           <Link to="/login"><Button className="mt-4 rounded-xl">Sign In</Button></Link>
         </main>
         <Footer />
-        <MobileNav />
       </div>
     );
   }
@@ -189,7 +187,6 @@ const Wishlist = () => {
         )}
       </main>
       <Footer />
-      <MobileNav />
     </div>
   );
 };

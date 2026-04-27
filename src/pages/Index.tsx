@@ -1,5 +1,4 @@
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import HeroSection from "@/components/home/HeroSection";
 import CategoriesSection from "@/components/home/CategoriesSection";
@@ -18,7 +17,6 @@ const Index = () => (
       <HowItWorks />
     </main>
     <Footer />
-    <MobileNav />
   </div>
 );
 

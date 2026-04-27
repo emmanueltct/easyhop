@@ -1,5 +1,4 @@
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import MarketCard from "@/components/home/MarketCard";
 import { useMarkets } from "@/hooks/useMarkets";
@@ -30,7 +29,6 @@ const Markets = () => {
         )}
       </main>
       <Footer />
-      <MobileNav />
     </div>
   );
 };
