@@ -472,9 +472,10 @@ export default function TransactionsReport({ viewerRole, sellerId }: Props) {
               );
             }
             if (key === "buyer_commission" || key === "seller_commission" || key === "total_commission") {
-              if (!r.commission_visible && key !== "buyer_commission") return <span className="text-xs italic text-muted-foreground">hidden</span>;
+              if (!r.commission_visible && key !== "buyer_commission") return <span className="text-muted-foreground">—</span>;
               const v = (r as any)[key] as number;
-              return <span className={cn(v > 0 ? "text-primary" : "text-muted-foreground")}>{v.toLocaleString()}</span>;
+              if (!v || v <= 0) return <span className="text-muted-foreground">—</span>;
+              return <span className={cn("text-primary")}>{v.toLocaleString()}</span>;
             }
             if (numericKeys.includes(key)) return <>{((r as any)[key] as number).toLocaleString()}</>;
             return <>{(r as any)[key]}</>;
