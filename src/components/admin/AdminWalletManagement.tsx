@@ -252,8 +252,48 @@ const AdminWalletManagement = () => {
     load();
   };
 
-  const filtered =
-    filter === "all" ? withdrawals : withdrawals.filter((w) => w.status === filter);
+  const filtered = (() => {
+    let rows = filter === "all" ? withdrawals : withdrawals.filter((w) => w.status === filter);
+    if (dateFrom) {
+      const t = new Date(dateFrom).getTime();
+      rows = rows.filter((w) => new Date(w.updated_at || w.created_at).getTime() >= t);
+    }
+    if (dateTo) {
+      const t = new Date(dateTo).getTime() + 24 * 60 * 60 * 1000 - 1;
+      rows = rows.filter((w) => new Date(w.updated_at || w.created_at).getTime() <= t);
+    }
+    rows = [...rows].sort((a, b) => {
+      if (sortBy === "newest") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (sortBy === "oldest") return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      if (sortBy === "amount_desc") return b.amount - a.amount;
+      return a.amount - b.amount;
+    });
+    return rows;
+  })();
+
+  const initiateWithdrawal = async () => {
+    if (!user) return;
+    const amt = parseInt(initiateForm.amount, 10);
+    if (!initiateForm.user_id) return toast.error("Select a user");
+    if (!amt || amt <= 0) return toast.error("Enter a valid amount");
+    if (!initiateForm.destination.trim()) return toast.error("Enter the payment destination");
+    setInitiating(true);
+    const { error } = await supabase.from("withdrawal_requests").insert({
+      user_id: initiateForm.user_id,
+      amount: amt,
+      payment_method: "mobile_money",
+      payment_destination: initiateForm.destination.trim(),
+      notes: initiateForm.notes.trim() || "Initiated by admin",
+      initiated_by: user.id,
+      initiator_role: "admin",
+    });
+    setInitiating(false);
+    if (error) return toast.error(error.message);
+    toast.success("Withdrawal initiated for user");
+    setInitiateOpen(false);
+    setInitiateForm({ user_id: "", amount: "", destination: "", notes: "" });
+    load();
+  };
 
   const liabilities = wallets.reduce((s, w) => s + Math.max(0, w.balance), 0);
   const totalPaid = wallets.reduce((s, w) => s + w.total_paid, 0);
