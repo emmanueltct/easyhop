@@ -674,9 +674,13 @@ const AgentDashboard = () => {
       if (item.seller_id && sellers[item.seller_id]) {
         seller = sellers[item.seller_id];
       } else {
-        // Match to cart/snap item by variation_id
-        const cartItem = cartItems.find((ci: any) => ci.variation_id === item.variation_id);
-        const snapItem = snapItems.find((si: any) => si.variation_id === item.variation_id);
+        // Try matching by variation_id, then by product_name
+        const cartItem =
+          cartItems.find((ci: any) => ci.variation_id && ci.variation_id === item.variation_id) ||
+          cartItems.find((ci: any) => ci.product_name === item.product_name);
+        const snapItem =
+          snapItems.find((si: any) => si.variation_id && si.variation_id === item.variation_id) ||
+          snapItems.find((si: any) => si.product_name === item.product_name);
         const resolvedId = cartItem?.seller_id || snapItem?.seller_id;
         if (resolvedId && sellers[resolvedId]) {
           seller = sellers[resolvedId];
