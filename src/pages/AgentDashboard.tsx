@@ -136,37 +136,43 @@ const AgentDashboard = () => {
 
   useEffect(() => { fetchOrders(); }, [user]);
 
-  /** Resolve seller profiles from cart_snapshot + commission_snapshot seller_ids */
-  const resolveSellers = async (order: any): Promise<Record<string, SellerProfile>> => {
+  /** Resolve seller profiles + product->seller map from snapshot, statuses and listings */
+  const resolveSellers = async (order: any): Promise<{ profiles: Record<string, SellerProfile>; productSellerMap: Record<string, string> }> => {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
 
-    // Collect all seller_ids from cart_snapshot and commission_snapshot
     const sellerIds = new Set<string>();
-    cartItems.forEach((ci: any) => { if (ci.seller_id) sellerIds.add(ci.seller_id); });
-    snapItems.forEach((si: any) => { if (si.seller_id) sellerIds.add(si.seller_id); });
+    const productSellerMap: Record<string, string> = {};
+    cartItems.forEach((ci: any) => { if (ci.seller_id) { sellerIds.add(ci.seller_id); if (ci.product_id) productSellerMap[ci.product_id] = ci.seller_id; } });
+    snapItems.forEach((si: any) => { if (si.seller_id) { sellerIds.add(si.seller_id); if (si.product_id) productSellerMap[si.product_id] = si.seller_id; } });
 
-    // Also check order_item_statuses
     const { data: ois } = await supabase.from("order_item_statuses").select("seller_id").eq("order_id", order.id);
     (ois || []).forEach((o: any) => { if (o.seller_id) sellerIds.add(o.seller_id); });
 
-    // Fallback: look up via product_market_listings if no seller_ids found
-    if (sellerIds.size === 0) {
-      const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
-      if (productIds.length > 0 && order.market_id) {
-        const { data: listings } = await supabase.from("product_market_listings").select("seller_id").in("product_id", productIds).eq("market_id", order.market_id);
-        (listings || []).forEach((l: any) => { if (l.seller_id) sellerIds.add(l.seller_id); });
-      }
+    // Always supplement via product_market_listings — fills gaps when snapshots lack seller_id
+    const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
+    if (productIds.length > 0 && order.market_id) {
+      const { data: listings } = await supabase
+        .from("product_market_listings")
+        .select("seller_id, product_id")
+        .in("product_id", productIds)
+        .eq("market_id", order.market_id);
+      (listings || []).forEach((l: any) => {
+        if (l.seller_id) {
+          sellerIds.add(l.seller_id);
+          if (l.product_id && !productSellerMap[l.product_id]) productSellerMap[l.product_id] = l.seller_id;
+        }
+      });
     }
 
-    if (sellerIds.size === 0) return {};
+    if (sellerIds.size === 0) return { profiles: {}, productSellerMap };
 
     const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", [...sellerIds]);
     const map: Record<string, SellerProfile> = {};
     (profiles || []).forEach((p: any) => {
-      map[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" };
+      map[p.user_id] = { full_name: p.full_name || "Seller", phone: p.phone || "", email: p.email || "" };
     });
-    return map;
+    return { profiles: map, productSellerMap };
   };
 
   const handleStartShopping = async (order: any) => {
