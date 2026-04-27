@@ -15,6 +15,20 @@ const Products = () => {
   const { categories } = useCategories();
   const { markets } = useMarkets();
 
+  // Sync state <-> URL when category changes (e.g. from home page click)
+  useEffect(() => {
+    const fromUrl = searchParams.get("category") || "all";
+    if (fromUrl !== selectedCategory) setSelectedCategory(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const updateCategory = (id: string) => {
+    setSelectedCategory(id);
+    const next = new URLSearchParams(searchParams);
+    if (id === "all") next.delete("category"); else next.set("category", id);
+    setSearchParams(next, { replace: true });
+  };
+
   const filtered = selectedCategory === "all"
     ? products
     : products.filter((p) => p.categoryId === selectedCategory);
