@@ -85,9 +85,11 @@ const AdminWalletManagement = () => {
       .order("created_at", { ascending: false });
 
     const userIds = Array.from(new Set((w || []).map((x) => x.user_id)));
+    const initiatorIds = Array.from(new Set((w || []).map((x: any) => x.initiated_by).filter(Boolean)));
+    const allIds = Array.from(new Set([...userIds, ...initiatorIds]));
     const [{ data: profiles }, { data: roles }] = await Promise.all([
-      userIds.length
-        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", userIds)
+      allIds.length
+        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", allIds)
         : Promise.resolve({ data: [] as any[] }),
       userIds.length
         ? supabase.from("user_roles").select("user_id, role").in("user_id", userIds)
@@ -100,6 +102,7 @@ const AdminWalletManagement = () => {
       user_name: pMap.get(x.user_id)?.full_name || "Unknown",
       user_email: pMap.get(x.user_id)?.email || "",
       user_role: rMap.get(x.user_id) || "user",
+      initiator_name: x.initiated_by ? (pMap.get(x.initiated_by)?.full_name || "Admin") : (pMap.get(x.user_id)?.full_name || "User"),
     }));
     setWithdrawals(enriched);
 
