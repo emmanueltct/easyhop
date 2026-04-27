@@ -173,7 +173,8 @@ export default function NotificationBell() {
                   </div>
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteNotification(n.id); }}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity ml-2 shrink-0"
+                    aria-label="Delete notification"
+                    className="text-muted-foreground hover:text-destructive transition-colors ml-2 shrink-0 p-1 -m-1"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
