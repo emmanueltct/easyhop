@@ -187,11 +187,11 @@ const AgentDashboard = () => {
       if (error) { toast.error("Failed to update"); return; }
 
       // Resolve sellers for seller_id
-      const sellers = await resolveSellers(order);
+      const { productSellerMap } = await resolveSellers(order);
       const items = order.cart_snapshot.map((item: any, idx: number) => {
         const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
         const snapItem = snapItems[idx] || {};
-        const sellerId = item.seller_id || snapItem.seller_id || null;
+        const sellerId = item.seller_id || snapItem.seller_id || (item.product_id ? productSellerMap[item.product_id] : null) || null;
         return {
           order_id: order.id,
           product_name: item.product_name,
