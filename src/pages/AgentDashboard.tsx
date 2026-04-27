@@ -495,6 +495,9 @@ const AgentDashboard = () => {
     toast.success("Order packed!");
     setPickingOrder(null);
     fetchOrders();
+    } finally {
+      setFinishSubmitting(false);
+    }
   };
 
   const handleAssignDriver = async () => {
