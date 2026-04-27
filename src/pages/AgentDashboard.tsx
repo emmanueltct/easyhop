@@ -309,7 +309,7 @@ const AgentDashboard = () => {
     setDetailDriver(null);
     setDetailListingMap({});
 
-    const sellers = await resolveSellers(order);
+    const { profiles: sellers } = await resolveSellers(order);
 
     // Build a product_id -> seller_id map from product_market_listings as a fallback
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
@@ -331,7 +331,7 @@ const AgentDashboard = () => {
           .select("user_id, full_name, phone, email")
           .in("user_id", extraIds);
         (extraProfiles || []).forEach((p: any) => {
-          sellers[p.user_id] = { full_name: p.full_name || "Unknown", phone: p.phone || "", email: p.email || "" };
+          sellers[p.user_id] = { full_name: p.full_name || "Seller", phone: p.phone || "", email: p.email || "" };
         });
       }
     }
