@@ -4,10 +4,12 @@ import ProductCard from "@/components/home/ProductCard";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 const Products = () => {
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
   const [selectedMarket, setSelectedMarket] = useState("all");
   const { products, loading: productsLoading } = useProducts(selectedMarket !== "all" ? selectedMarket : undefined);
   const { categories } = useCategories();
