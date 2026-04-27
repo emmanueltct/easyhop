@@ -118,7 +118,7 @@ export default function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="end">
+      <PopoverContent className="w-[calc(100vw-1rem)] max-w-96 p-0" align="end" sideOffset={8} collisionPadding={8}>
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-foreground text-sm">Notifications</h4>
           {unreadCount > 0 && (
