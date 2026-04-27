@@ -56,6 +56,7 @@ const CategoriesSection = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.3, delay: i * 0.05 }}
             whileHover={{ y: -4 }}
+            onClick={() => goTo(cat.id)}
           >
             <span className="text-3xl">{cat.icon}</span>
             <span className="text-xs font-semibold text-card-foreground">{cat.name}</span>
