@@ -1119,8 +1119,10 @@ const AgentDashboard = () => {
               const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder);
               return groups.map((group, gi) => (
                 <div key={gi} className="space-y-2">
-                  <div className="flex items-center gap-2 border-b pb-1">
-                    <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Seller"}</span>
+                  <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
+                    <span className="text-xs font-semibold text-foreground">
+                      🏪 {group.seller?.full_name || (Object.keys(pickingSellers).length > 0 ? "Unassigned seller" : "Loading seller…")}
+                    </span>
                     {group.seller?.phone && (
                       <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
                     )}
@@ -1128,7 +1130,9 @@ const AgentDashboard = () => {
                       <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Mail className="h-2.5 w-2.5" />{group.seller.email}</span>
                     )}
                   </div>
-                  {group.items.map(item => (
+                  {group.items.map(item => {
+                    const busy = itemSubmitting[item.id];
+                    return (
                     <div key={item.id} className={`rounded-xl border p-4 ${
                       item.status === "picked" ? "border-primary/30 bg-primary/5" :
                       item.status === "not_available" ? "border-destructive/30 bg-destructive/5" :
@@ -1145,31 +1149,32 @@ const AgentDashboard = () => {
                       </div>
                       {item.status === "pending" && (
                         <div className="flex gap-2 mt-3">
-                          <Button size="sm" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "picked")}>
-                            <Check className="h-3 w-3 mr-1" /> Picked
+                          <Button size="sm" className="flex-1 rounded-xl" disabled={!!busy} onClick={() => handleItemStatus(item.id, "picked")}>
+                            {busy === "picked" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Check className="h-3 w-3 mr-1" />} Picked
                           </Button>
-                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl" onClick={() => handleItemStatus(item.id, "not_available")}>
-                            <XCircle className="h-3 w-3 mr-1" /> Not Available
+                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl" disabled={!!busy} onClick={() => handleItemStatus(item.id, "not_available")}>
+                            {busy === "not_available" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />} Not Available
                           </Button>
                         </div>
                       )}
                       {item.status === "picked" && (
                         <div className="flex gap-2 mt-3">
-                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "not_available")}>
-                            <XCircle className="h-3 w-3 mr-1" /> Mark Not Available
+                          <Button size="sm" variant="destructive" className="flex-1 rounded-xl text-xs" disabled={!!busy} onClick={() => handleItemStatus(item.id, "not_available")}>
+                            {busy === "not_available" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />} Mark Not Available
                           </Button>
                         </div>
                       )}
                       {item.status === "not_available" && (
                         <div className="mt-2 space-y-1">
                           <p className="text-xs text-destructive">Refund: {((item.refund_amount || 0) > 0 ? item.refund_amount : (item.unit_price || 0) * (item.quantity || 1)).toLocaleString()} RWF</p>
-                          <Button size="sm" className="rounded-xl text-xs" onClick={() => handleItemStatus(item.id, "picked")}>
-                            <Check className="h-3 w-3 mr-1" /> Change to Picked
+                          <Button size="sm" className="rounded-xl text-xs" disabled={!!busy} onClick={() => handleItemStatus(item.id, "picked")}>
+                            {busy === "picked" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Check className="h-3 w-3 mr-1" />} Change to Picked
                           </Button>
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ));
             })()}
@@ -1189,12 +1194,13 @@ const AgentDashboard = () => {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPickingOrder(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setPickingOrder(null)} disabled={finishSubmitting}>Cancel</Button>
             <Button
               onClick={handleFinishPicking}
-              disabled={itemStatuses.some(i => i.status === "pending")}
+              disabled={itemStatuses.some(i => i.status === "pending") || finishSubmitting}
             >
-              <Package className="mr-2 h-4 w-4" /> Finish & Pack Order
+              {finishSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Package className="mr-2 h-4 w-4" />}
+              {finishSubmitting ? "Packing…" : "Finish & Pack Order"}
             </Button>
           </DialogFooter>
         </DialogContent>
