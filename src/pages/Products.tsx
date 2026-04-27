@@ -18,12 +18,12 @@ const Products = () => {
   // Sync state <-> URL when category changes (e.g. from home page click)
   useEffect(() => {
     const fromUrl = searchParams.get("category") || "all";
-    if (fromUrl !== selectedCategory) setSelectedCategory(fromUrl);
+    if (fromUrl !== selectedCategory) updateCategory(fromUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const updateCategory = (id: string) => {
-    setSelectedCategory(id);
+    updateCategory(id);
     const next = new URLSearchParams(searchParams);
     if (id === "all") next.delete("category"); else next.set("category", id);
     setSearchParams(next, { replace: true });
@@ -74,7 +74,7 @@ const Products = () => {
           {/* Category filter */}
           <div className="flex gap-2 overflow-x-auto pb-2">
             <button
-              onClick={() => setSelectedCategory("all")}
+              onClick={() => updateCategory("all")}
               className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                 selectedCategory === "all"
                   ? "bg-primary text-primary-foreground"
@@ -86,7 +86,7 @@ const Products = () => {
             {categories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => updateCategory(cat.id)}
                 className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   selectedCategory === cat.id
                     ? "bg-primary text-primary-foreground"
