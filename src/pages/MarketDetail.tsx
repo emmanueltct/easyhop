@@ -1,7 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
 import { useProducts, useCategories } from "@/hooks/useProducts";
@@ -130,7 +129,6 @@ const MarketDetail = () => {
         </div>
       </main>
       <Footer />
-      <MobileNav />
     </div>
   );
 };

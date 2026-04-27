@@ -532,6 +532,9 @@ const CartDrawer = () => {
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}>
                   <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
                 </Button>
+                <Button variant="outline" className="w-full rounded-xl" size="sm" onClick={clearCart}>
+                  Clear Cart
+                </Button>
                 <Button
                   variant="secondary"
                   className="w-full rounded-xl"
@@ -545,9 +548,6 @@ const CartDrawer = () => {
                   disabled={!cart?.market_id}
                 >
                   Continue shopping{marketName ? ` at ${marketName}` : ""}
-                </Button>
-                <Button variant="outline" className="w-full rounded-xl" size="sm" onClick={clearCart}>
-                  Clear Cart
                 </Button>
               </div>
             </>

@@ -32,6 +32,7 @@ import WalletPage from "./pages/WalletPage";
 import NotFound from "./pages/NotFound";
 import FcmInit from "./components/layout/FcmInit";
 import RequirePhone from "./components/auth/RequirePhone";
+import MobileNav from "./components/layout/MobileNav";
 
 const queryClient = new QueryClient();
 
@@ -77,6 +78,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <MobileNav />
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>

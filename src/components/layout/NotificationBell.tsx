@@ -118,7 +118,7 @@ export default function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="end">
+      <PopoverContent className="w-[calc(100vw-1rem)] max-w-96 p-0" align="end" sideOffset={8} collisionPadding={8}>
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-foreground text-sm">Notifications</h4>
           {unreadCount > 0 && (
@@ -173,7 +173,8 @@ export default function NotificationBell() {
                   </div>
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteNotification(n.id); }}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity ml-2 shrink-0"
+                    aria-label="Delete notification"
+                    className="text-muted-foreground hover:text-destructive transition-colors ml-2 shrink-0 p-1 -m-1"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

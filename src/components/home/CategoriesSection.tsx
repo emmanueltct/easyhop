@@ -1,10 +1,13 @@
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { useCategories } from "@/hooks/useProducts";
 import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const CategoriesSection = () => {
+  const navigate = useNavigate();
   const { categories, loading } = useCategories();
   const scrollRef = useAutoSlide(categories.length, 1500);
+  const goTo = (id: string) => navigate(`/products?category=${encodeURIComponent(id)}`);
 
   if (loading) return null;
 
@@ -34,6 +37,7 @@ const CategoriesSection = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.3, delay: i * 0.05 }}
             whileHover={{ y: -4 }}
+            onClick={() => goTo(cat.id)}
           >
             <span className="text-3xl">{cat.icon}</span>
             <span className="text-xs font-semibold text-card-foreground whitespace-nowrap">{cat.name}</span>
@@ -52,6 +56,7 @@ const CategoriesSection = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.3, delay: i * 0.05 }}
             whileHover={{ y: -4 }}
+            onClick={() => goTo(cat.id)}
           >
             <span className="text-3xl">{cat.icon}</span>
             <span className="text-xs font-semibold text-card-foreground">{cat.name}</span>

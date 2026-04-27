@@ -1,6 +1,5 @@
 import { useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
-import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
 import { useProduct } from "@/hooks/useProducts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
@@ -382,7 +381,6 @@ const ProductDetail = () => {
         {product && <ProductReviews productId={product.id} />}
       </main>
       <Footer />
-      <MobileNav />
     </div>
   );
 };
