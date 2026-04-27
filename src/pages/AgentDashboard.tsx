@@ -220,7 +220,7 @@ const AgentDashboard = () => {
 
   const handleOpenPicking = async (order: any) => {
     const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
-    const sellers = await resolveSellers(order);
+    const { profiles: sellers, productSellerMap } = await resolveSellers(order);
     setPickingSellers(sellers);
 
     if (!data || data.length === 0) {
@@ -228,7 +228,7 @@ const AgentDashboard = () => {
       const items = order.cart_snapshot.map((item: any, idx: number) => {
         const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
         const snapItem = snapItems[idx] || {};
-        const sellerId = item.seller_id || snapItem.seller_id || null;
+        const sellerId = item.seller_id || snapItem.seller_id || (item.product_id ? productSellerMap[item.product_id] : null) || null;
         return {
           order_id: order.id,
           product_name: item.product_name,
