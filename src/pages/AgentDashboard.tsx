@@ -82,6 +82,8 @@ const AgentDashboard = () => {
   // Item picking
   const [pickingOrder, setPickingOrder] = useState<any>(null);
   const [itemStatuses, setItemStatuses] = useState<any[]>([]);
+  const [itemSubmitting, setItemSubmitting] = useState<Record<string, "picked" | "not_available" | null>>({});
+  const [finishSubmitting, setFinishSubmitting] = useState(false);
   // Seller profiles for picking and detail
   const [pickingSellers, setPickingSellers] = useState<Record<string, SellerProfile>>({});
 
