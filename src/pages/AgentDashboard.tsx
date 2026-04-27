@@ -373,6 +373,9 @@ const AgentDashboard = () => {
 
   const handleFinishPicking = async () => {
     if (!pickingOrder || !user) return;
+    if (finishSubmitting) return;
+    setFinishSubmitting(true);
+    try {
     // Use buyer price for refund calculation
     const snapItems = pickingOrder?.commission_snapshot?.items || [];
     const totalRefund = itemStatuses
