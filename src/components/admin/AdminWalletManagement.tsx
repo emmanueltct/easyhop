@@ -12,7 +12,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2, ArrowUp } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPrice } from "@/lib/formatters";
@@ -41,9 +41,13 @@ interface WithdrawalRow {
   payment_tx_id: string | null;
   payment_amount: number | null;
   created_at: string;
+  updated_at?: string;
+  initiated_by?: string | null;
+  initiator_role?: string | null;
   user_name?: string;
   user_email?: string;
   user_role?: string;
+  initiator_name?: string;
 }
 
 const AdminWalletManagement = () => {
@@ -53,6 +57,11 @@ const AdminWalletManagement = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("pending");
 
+  // Filters
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "amount_desc" | "amount_asc">("newest");
+
   // Action dialogs
   const [active, setActive] = useState<WithdrawalRow | null>(null);
   const [actionMode, setActionMode] = useState<"approve" | "reject" | "pay" | null>(null);
@@ -60,6 +69,11 @@ const AdminWalletManagement = () => {
   const [txId, setTxId] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Admin-initiated withdrawal
+  const [initiateOpen, setInitiateOpen] = useState(false);
+  const [initiateForm, setInitiateForm] = useState({ user_id: "", amount: "", destination: "", notes: "" });
+  const [initiating, setInitiating] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -71,9 +85,11 @@ const AdminWalletManagement = () => {
       .order("created_at", { ascending: false });
 
     const userIds = Array.from(new Set((w || []).map((x) => x.user_id)));
+    const initiatorIds = Array.from(new Set((w || []).map((x: any) => x.initiated_by).filter(Boolean)));
+    const allIds = Array.from(new Set([...userIds, ...initiatorIds]));
     const [{ data: profiles }, { data: roles }] = await Promise.all([
-      userIds.length
-        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", userIds)
+      allIds.length
+        ? supabase.from("profiles").select("user_id, full_name, email").in("user_id", allIds)
         : Promise.resolve({ data: [] as any[] }),
       userIds.length
         ? supabase.from("user_roles").select("user_id, role").in("user_id", userIds)
@@ -86,6 +102,7 @@ const AdminWalletManagement = () => {
       user_name: pMap.get(x.user_id)?.full_name || "Unknown",
       user_email: pMap.get(x.user_id)?.email || "",
       user_role: rMap.get(x.user_id) || "user",
+      initiator_name: x.initiated_by ? (pMap.get(x.initiated_by)?.full_name || "Admin") : (pMap.get(x.user_id)?.full_name || "User"),
     }));
     setWithdrawals(enriched);
 
@@ -235,8 +252,48 @@ const AdminWalletManagement = () => {
     load();
   };
 
-  const filtered =
-    filter === "all" ? withdrawals : withdrawals.filter((w) => w.status === filter);
+  const filtered = (() => {
+    let rows = filter === "all" ? withdrawals : withdrawals.filter((w) => w.status === filter);
+    if (dateFrom) {
+      const t = new Date(dateFrom).getTime();
+      rows = rows.filter((w) => new Date(w.updated_at || w.created_at).getTime() >= t);
+    }
+    if (dateTo) {
+      const t = new Date(dateTo).getTime() + 24 * 60 * 60 * 1000 - 1;
+      rows = rows.filter((w) => new Date(w.updated_at || w.created_at).getTime() <= t);
+    }
+    rows = [...rows].sort((a, b) => {
+      if (sortBy === "newest") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (sortBy === "oldest") return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      if (sortBy === "amount_desc") return b.amount - a.amount;
+      return a.amount - b.amount;
+    });
+    return rows;
+  })();
+
+  const initiateWithdrawal = async () => {
+    if (!user) return;
+    const amt = parseInt(initiateForm.amount, 10);
+    if (!initiateForm.user_id) return toast.error("Select a user");
+    if (!amt || amt <= 0) return toast.error("Enter a valid amount");
+    if (!initiateForm.destination.trim()) return toast.error("Enter the payment destination");
+    setInitiating(true);
+    const { error } = await supabase.from("withdrawal_requests").insert({
+      user_id: initiateForm.user_id,
+      amount: amt,
+      payment_method: "mobile_money",
+      payment_destination: initiateForm.destination.trim(),
+      notes: initiateForm.notes.trim() || "Initiated by admin",
+      initiated_by: user.id,
+      initiator_role: "admin",
+    });
+    setInitiating(false);
+    if (error) return toast.error(error.message);
+    toast.success("Withdrawal initiated for user");
+    setInitiateOpen(false);
+    setInitiateForm({ user_id: "", amount: "", destination: "", notes: "" });
+    load();
+  };
 
   const liabilities = wallets.reduce((s, w) => s + Math.max(0, w.balance), 0);
   const totalPaid = wallets.reduce((s, w) => s + w.total_paid, 0);
@@ -336,24 +393,55 @@ const AdminWalletManagement = () => {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <DollarSign className="h-5 w-5" /> Withdrawal requests
-          </CardTitle>
-          <div className="w-full sm:w-48">
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-                <SelectItem value="all">All</SelectItem>
-              </SelectContent>
-            </Select>
+        <CardHeader className="flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" /> Withdrawal requests
+            </CardTitle>
+            <Button size="sm" onClick={() => setInitiateOpen(true)}>
+              <ArrowUp className="mr-1 h-4 w-4" /> Initiate withdrawal
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className="w-40">
+              <Label className="text-xs">Status</Label>
+              <Select value={filter} onValueChange={setFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                  <SelectItem value="all">All</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-40">
+              <Label className="text-xs">From (update date)</Label>
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            </div>
+            <div className="w-40">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            </div>
+            <div className="w-44">
+              <Label className="text-xs">Sort</Label>
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                  <SelectItem value="amount_desc">Amount (high → low)</SelectItem>
+                  <SelectItem value="amount_asc">Amount (low → high)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }}>
+                Clear dates
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -373,6 +461,12 @@ const AdminWalletManagement = () => {
                       <span className="font-semibold">{formatPrice(w.amount)}</span>
                       <Badge variant="outline" className="capitalize">{w.status}</Badge>
                       <Badge variant="secondary" className="capitalize">{w.user_role}</Badge>
+                      <Badge
+                        variant={w.initiator_role === "admin" ? "default" : "outline"}
+                        className="capitalize text-[10px]"
+                      >
+                        Initiated by {w.initiator_role === "admin" ? `Admin (${w.initiator_name})` : "User"}
+                      </Badge>
                     </div>
                     <div className="text-sm">
                       <span className="font-medium">{w.user_name}</span>
@@ -380,6 +474,9 @@ const AdminWalletManagement = () => {
                     </div>
                     <div className="text-xs text-muted-foreground">
                       To {w.payment_destination} · {new Date(w.created_at).toLocaleString()}
+                      {w.updated_at && w.updated_at !== w.created_at && (
+                        <> · updated {new Date(w.updated_at).toLocaleString()}</>
+                      )}
                     </div>
                     {w.notes && <div className="text-xs">Note: {w.notes}</div>}
                     {w.payment_tx_id && (

@@ -20,33 +20,24 @@ export function usePushSubscription() {
   const syncSubscription = useCallback(async (endpointPayload: ReturnType<typeof subscriptionToPayload>) => {
     if (!user) return { ok: false as const, reason: "no-user" as const };
 
-    const { data: existing, error: existingError } = await supabase
+    // Upsert by endpoint (unique key) — avoids 23505 duplicate key errors
+    // when the same browser/device re-subscribes after reload, login, or reinstall.
+    const { error } = await supabase
       .from("push_subscriptions")
-      .select("id, user_id")
-      .eq("endpoint", endpointPayload.endpoint)
-      .maybeSingle();
-
-    if (existingError) {
-      console.error("push lookup error", existingError);
-      return { ok: false as const, reason: "lookup-failed" as const };
-    }
-
-    if (existing?.user_id === user.id) {
-      setSubscribed(true);
-      return { ok: true as const };
-    }
-
-    const { error } = await supabase.from("push_subscriptions").insert({
-      user_id: user.id,
-      endpoint: endpointPayload.endpoint,
-      p256dh: endpointPayload.p256dh,
-      auth: endpointPayload.auth,
-      user_agent: navigator.userAgent,
-      last_used_at: new Date().toISOString(),
-    });
+      .upsert(
+        {
+          user_id: user.id,
+          endpoint: endpointPayload.endpoint,
+          p256dh: endpointPayload.p256dh,
+          auth: endpointPayload.auth,
+          user_agent: navigator.userAgent,
+          last_used_at: new Date().toISOString(),
+        },
+        { onConflict: "endpoint" }
+      );
 
     if (error) {
-      console.error("push insert error", error);
+      console.error("push upsert error", error);
       return { ok: false as const, reason: "persist-failed" as const };
     }
 
