@@ -41,9 +41,13 @@ interface WithdrawalRow {
   payment_tx_id: string | null;
   payment_amount: number | null;
   created_at: string;
+  updated_at?: string;
+  initiated_by?: string | null;
+  initiator_role?: string | null;
   user_name?: string;
   user_email?: string;
   user_role?: string;
+  initiator_name?: string;
 }
 
 const AdminWalletManagement = () => {
@@ -53,6 +57,11 @@ const AdminWalletManagement = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("pending");
 
+  // Filters
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "amount_desc" | "amount_asc">("newest");
+
   // Action dialogs
   const [active, setActive] = useState<WithdrawalRow | null>(null);
   const [actionMode, setActionMode] = useState<"approve" | "reject" | "pay" | null>(null);
@@ -60,6 +69,11 @@ const AdminWalletManagement = () => {
   const [txId, setTxId] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Admin-initiated withdrawal
+  const [initiateOpen, setInitiateOpen] = useState(false);
+  const [initiateForm, setInitiateForm] = useState({ user_id: "", amount: "", destination: "", notes: "" });
+  const [initiating, setInitiating] = useState(false);
 
   const load = async () => {
     setLoading(true);
