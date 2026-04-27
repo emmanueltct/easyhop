@@ -393,24 +393,55 @@ const AdminWalletManagement = () => {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <DollarSign className="h-5 w-5" /> Withdrawal requests
-          </CardTitle>
-          <div className="w-full sm:w-48">
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-                <SelectItem value="all">All</SelectItem>
-              </SelectContent>
-            </Select>
+        <CardHeader className="flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" /> Withdrawal requests
+            </CardTitle>
+            <Button size="sm" onClick={() => setInitiateOpen(true)}>
+              <ArrowUp className="mr-1 h-4 w-4" /> Initiate withdrawal
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className="w-40">
+              <Label className="text-xs">Status</Label>
+              <Select value={filter} onValueChange={setFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                  <SelectItem value="all">All</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-40">
+              <Label className="text-xs">From (update date)</Label>
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            </div>
+            <div className="w-40">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            </div>
+            <div className="w-44">
+              <Label className="text-xs">Sort</Label>
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                  <SelectItem value="amount_desc">Amount (high → low)</SelectItem>
+                  <SelectItem value="amount_asc">Amount (low → high)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }}>
+                Clear dates
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -430,6 +461,12 @@ const AdminWalletManagement = () => {
                       <span className="font-semibold">{formatPrice(w.amount)}</span>
                       <Badge variant="outline" className="capitalize">{w.status}</Badge>
                       <Badge variant="secondary" className="capitalize">{w.user_role}</Badge>
+                      <Badge
+                        variant={w.initiator_role === "admin" ? "default" : "outline"}
+                        className="capitalize text-[10px]"
+                      >
+                        Initiated by {w.initiator_role === "admin" ? `Admin (${w.initiator_name})` : "User"}
+                      </Badge>
                     </div>
                     <div className="text-sm">
                       <span className="font-medium">{w.user_name}</span>
@@ -437,6 +474,9 @@ const AdminWalletManagement = () => {
                     </div>
                     <div className="text-xs text-muted-foreground">
                       To {w.payment_destination} · {new Date(w.created_at).toLocaleString()}
+                      {w.updated_at && w.updated_at !== w.created_at && (
+                        <> · updated {new Date(w.updated_at).toLocaleString()}</>
+                      )}
                     </div>
                     {w.notes && <div className="text-xs">Note: {w.notes}</div>}
                     {w.payment_tx_id && (
