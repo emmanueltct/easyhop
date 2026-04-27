@@ -18,7 +18,7 @@ const Products = () => {
   // Sync state <-> URL when category changes (e.g. from home page click)
   useEffect(() => {
     const fromUrl = searchParams.get("category") || "all";
-    if (fromUrl !== selectedCategory) updateCategory(fromUrl);
+    if (fromUrl !== selectedCategory) setSelectedCategory(fromUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
