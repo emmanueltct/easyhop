@@ -4,8 +4,10 @@ import { useCategories } from "@/hooks/useProducts";
 import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const CategoriesSection = () => {
+  const navigate = useNavigate();
   const { categories, loading } = useCategories();
   const scrollRef = useAutoSlide(categories.length, 1500);
+  const goTo = (id: string) => navigate(`/products?category=${encodeURIComponent(id)}`);
 
   if (loading) return null;
 
