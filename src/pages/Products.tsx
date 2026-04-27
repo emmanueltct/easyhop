@@ -23,7 +23,7 @@ const Products = () => {
   }, [searchParams]);
 
   const updateCategory = (id: string) => {
-    updateCategory(id);
+    setSelectedCategory(id);
     const next = new URLSearchParams(searchParams);
     if (id === "all") next.delete("category"); else next.set("category", id);
     setSearchParams(next, { replace: true });
