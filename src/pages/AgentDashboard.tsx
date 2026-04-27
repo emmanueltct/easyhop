@@ -1107,7 +1107,7 @@ const AgentDashboard = () => {
               return groups.map((group, gi) => (
                 <div key={gi} className="space-y-2">
                   <div className="flex items-center gap-2 border-b pb-1">
-                    <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Unknown Seller"}</span>
+                    <span className="text-xs font-semibold text-foreground">🏪 {group.seller?.full_name || "Seller"}</span>
                     {group.seller?.phone && (
                       <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
                     )}
