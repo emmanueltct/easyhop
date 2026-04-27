@@ -268,33 +268,38 @@ const AgentDashboard = () => {
   };
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
-    const item = itemStatuses.find(i => i.id === itemId);
-    // Match snap item by (seller_id + variation_id) to differentiate same product from different sellers
-    const snapItems = pickingOrder?.commission_snapshot?.items || [];
-    const snapItem =
-      snapItems.find((si: any) => si.variation_id === item?.variation_id && (si.seller_id || "") === (item?.seller_id || "")) ||
-      snapItems.find((si: any) => si.variation_id === item?.variation_id) ||
-      snapItems.find((si: any) => si.product_name === item?.product_name && (si.seller_id || "") === (item?.seller_id || ""));
-    const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
-    const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
+    if (itemSubmitting[itemId]) return; // prevent double-click
+    setItemSubmitting(prev => ({ ...prev, [itemId]: status }));
+    try {
+      const item = itemStatuses.find(i => i.id === itemId);
+      const snapItems = pickingOrder?.commission_snapshot?.items || [];
+      const snapItem =
+        snapItems.find((si: any) => si.variation_id === item?.variation_id && (si.seller_id || "") === (item?.seller_id || "")) ||
+        snapItems.find((si: any) => si.variation_id === item?.variation_id) ||
+        snapItems.find((si: any) => si.product_name === item?.product_name && (si.seller_id || "") === (item?.seller_id || ""));
+      const buyerPrice = snapItem?.buyer_price || item?.unit_price || 0;
+      const refund = status === "not_available" ? buyerPrice * (item?.quantity || 1) : 0;
 
-    await supabase.from("order_item_statuses").update({
-      status, refund_amount: refund,
-    } as any).eq("id", itemId);
+      await supabase.from("order_item_statuses").update({
+        status, refund_amount: refund,
+      } as any).eq("id", itemId);
 
-    setItemStatuses(prev => prev.map(i => i.id === itemId ? { ...i, status, refund_amount: refund } : i));
+      setItemStatuses(prev => prev.map(i => i.id === itemId ? { ...i, status, refund_amount: refund } : i));
 
-    if (pickingOrder?.user_id) {
-      await notifyEvent({
-        event_key: status === "picked" ? "order.item_found" : "order.item_unavailable",
-        user_ids: [pickingOrder.user_id],
-        variables: {
-          order_short: shortOrderId(pickingOrder.id),
-          product_name: item?.product_name || "Item",
-          amount: refund.toLocaleString(),
-        },
-        dedup_key: `item-${status}-${itemId}`,
-      });
+      if (pickingOrder?.user_id) {
+        await notifyEvent({
+          event_key: status === "picked" ? "order.item_found" : "order.item_unavailable",
+          user_ids: [pickingOrder.user_id],
+          variables: {
+            order_short: shortOrderId(pickingOrder.id),
+            product_name: item?.product_name || "Item",
+            amount: refund.toLocaleString(),
+          },
+          dedup_key: `item-${status}-${itemId}`,
+        });
+      }
+    } finally {
+      setItemSubmitting(prev => ({ ...prev, [itemId]: null }));
     }
   };
 
