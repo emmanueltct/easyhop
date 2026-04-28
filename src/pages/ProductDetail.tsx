@@ -134,7 +134,7 @@ const ProductDetail = () => {
               {product.category}
             </span>
             <h1 className="mt-3 text-3xl font-bold text-foreground">{product.name}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>
+            {isAdmin && <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>}
 
             <p className="mt-4 text-muted-foreground">{product.description}</p>
 
