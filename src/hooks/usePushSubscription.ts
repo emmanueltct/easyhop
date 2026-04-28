@@ -20,24 +20,21 @@ export function usePushSubscription() {
   const syncSubscription = useCallback(async (endpointPayload: ReturnType<typeof subscriptionToPayload>) => {
     if (!user) return { ok: false as const, reason: "no-user" as const };
 
-    // Upsert by endpoint (unique key) — avoids 23505 duplicate key errors
-    // when the same browser/device re-subscribes after reload, login, or reinstall.
-    const { error } = await supabase
-      .from("push_subscriptions")
-      .upsert(
-        {
-          user_id: user.id,
-          endpoint: endpointPayload.endpoint,
-          p256dh: endpointPayload.p256dh,
-          auth: endpointPayload.auth,
-          user_agent: navigator.userAgent,
-          last_used_at: new Date().toISOString(),
-        },
-        { onConflict: "endpoint" }
-      );
+    // Delete any existing row(s) for this endpoint first (handles re-subscribe across users
+    // and avoids both 23505 duplicate-key and RLS update violations), then insert fresh.
+    await supabase.from("push_subscriptions").delete().eq("endpoint", endpointPayload.endpoint);
+
+    const { error } = await supabase.from("push_subscriptions").insert({
+      user_id: user.id,
+      endpoint: endpointPayload.endpoint,
+      p256dh: endpointPayload.p256dh,
+      auth: endpointPayload.auth,
+      user_agent: navigator.userAgent,
+      last_used_at: new Date().toISOString(),
+    });
 
     if (error) {
-      console.error("push upsert error", error);
+      console.error("push insert error", error);
       return { ok: false as const, reason: "persist-failed" as const };
     }
 
