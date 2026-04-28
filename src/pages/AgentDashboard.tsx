@@ -172,7 +172,8 @@ const AgentDashboard = () => {
     const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, phone, email").in("user_id", [...sellerIds]);
     const map: Record<string, SellerProfile> = {};
     (profiles || []).forEach((p: any) => {
-      map[p.user_id] = { full_name: p.full_name || "Seller", phone: p.phone || "", email: p.email || "" };
+      const fallbackName = (p.email ? String(p.email).split("@")[0] : "") || p.phone || "";
+      map[p.user_id] = { full_name: (p.full_name && p.full_name.trim()) || fallbackName || "Unnamed seller", phone: p.phone || "", email: p.email || "" };
     });
     return { profiles: map, productSellerMap };
   };
