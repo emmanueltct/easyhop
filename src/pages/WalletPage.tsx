@@ -146,13 +146,13 @@ const WalletPage = () => {
               <Wallet className="h-7 w-7 text-primary" />
               My Wallet
             </h1>
-            <p className="text-muted-foreground">
+             <p className="text-muted-foreground">
               {isBuyer
-                ? "Refund credits and balance history"
+                ? "Refund credits, withdrawals, and balance history"
                 : "Earnings, withdrawals, and balance history"}
             </p>
           </div>
-          {!isBuyer && (
+          {(
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button size="lg" disabled={available <= 0}>
