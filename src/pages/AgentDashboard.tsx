@@ -26,6 +26,7 @@ import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
 import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
