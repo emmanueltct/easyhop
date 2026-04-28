@@ -350,6 +350,7 @@ const CartDrawer = () => {
         quantity_fee: finalQuantityFee,
         commission_snapshot: commissionSnapshot,
         delivery_address: deliveryAddress,
+        delivery_description: deliveryDescription,
         delivery_lat: finalLat,
         delivery_lng: finalLng,
         delivery_distance_km: finalDistance,
