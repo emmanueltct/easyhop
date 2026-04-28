@@ -1152,12 +1152,12 @@ const AgentDashboard = () => {
           </DialogHeader>
           <div className="space-y-4 max-h-[400px] overflow-y-auto">
             {(() => {
-              const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder);
+              const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder, pickingProductSellerMap);
               return groups.map((group, gi) => (
                 <div key={gi} className="space-y-2">
                   <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
                     <span className="text-xs font-semibold text-foreground">
-                      🏪 {group.seller?.full_name || (Object.keys(pickingSellers).length > 0 ? "Unassigned seller" : "Loading seller…")}
+                      🏪 {pickingSellersLoading ? "Loading seller…" : (group.seller?.full_name || "Unassigned seller")}
                     </span>
                     {group.seller?.phone && (
                       <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>
