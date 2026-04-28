@@ -320,16 +320,13 @@ const MyOrders = () => {
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
                   <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
                 </div>
-                {detailOrder.delivery_address && (
-                  <div className="flex items-start gap-2 rounded-lg border p-3">
-                    <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                      <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
-                      {detailOrder.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{detailOrder.delivery_distance_km}km from market</p>}
-                    </div>
-                  </div>
-                )}
+                <DeliveryDetails
+                  address={detailOrder.delivery_address}
+                  description={(detailOrder as any).delivery_description}
+                  distanceKm={detailOrder.delivery_distance_km}
+                  defaultExpanded
+                />
+
                 <h4 className="font-semibold text-foreground">Products by Seller</h4>
                 <div className="space-y-3 max-h-[260px] overflow-y-auto">
                   {Object.entries(grouped).map(([sellerId, group]) => (
