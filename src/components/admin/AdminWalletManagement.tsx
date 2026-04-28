@@ -661,6 +661,95 @@ const AdminWalletManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Per-user ledger drilldown — full balance traceability */}
+      <Dialog open={!!ledgerUser} onOpenChange={(o) => !o && setLedgerUser(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" /> Wallet ledger — {ledgerUser?.full_name}
+            </DialogTitle>
+            <DialogDescription>
+              Full audit trail of every transaction. Current balance:{" "}
+              <span className="font-semibold text-foreground">{formatPrice(ledgerUser?.balance || 0)}</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-44">
+              <Label className="text-xs">Filter by type</Label>
+              <Select value={ledgerType} onValueChange={setLedgerType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All entries</SelectItem>
+                  <SelectItem value="earning">Earnings</SelectItem>
+                  <SelectItem value="commission">Commission</SelectItem>
+                  <SelectItem value="refund_credit">Refund credits</SelectItem>
+                  <SelectItem value="withdrawal_pending">Withdrawals (pending)</SelectItem>
+                  <SelectItem value="withdrawal_paid">Withdrawals (paid)</SelectItem>
+                  <SelectItem value="withdrawal_reversed">Withdrawals (reversed)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="overflow-y-auto flex-1 -mx-6 px-6">
+            {ledgerLoading ? (
+              <div className="py-8 text-center text-muted-foreground">Loading ledger...</div>
+            ) : ledgerRows.length === 0 ? (
+              <div className="py-8 text-center text-muted-foreground">No ledger entries</div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-background text-left text-xs uppercase text-muted-foreground border-b">
+                  <tr>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Type</th>
+                    <th className="py-2 pr-3">Description</th>
+                    <th className="py-2 pr-3 text-right">Amount</th>
+                    <th className="py-2 pr-3 text-right">Balance after</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledgerRows
+                    .filter((r) => ledgerType === "all" || r.entry_type === ledgerType)
+                    .map((r) => {
+                      const positive = r.amount >= 0;
+                      return (
+                        <tr key={r.id} className="border-b last:border-0">
+                          <td className="py-2 pr-3 text-xs whitespace-nowrap">
+                            {new Date(r.created_at).toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <Badge variant="outline" className="capitalize text-[10px]">
+                              {r.entry_type.replace(/_/g, " ")}
+                            </Badge>
+                            {r.locked && (
+                              <Badge variant="secondary" className="ml-1 text-[10px]">locked</Badge>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3 text-xs">{r.description}</td>
+                          <td
+                            className={`py-2 pr-3 text-right font-mono font-semibold ${
+                              positive ? "text-emerald-600" : "text-destructive"
+                            }`}
+                          >
+                            {positive ? "+" : ""}
+                            {formatPrice(r.amount)}
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono">{formatPrice(r.balance_after)}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setLedgerUser(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
