@@ -129,9 +129,20 @@ export default function NotificationBell() {
       <PopoverContent className="w-[calc(100vw-1rem)] max-w-96 p-0" align="end" sideOffset={8} collisionPadding={8}>
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-foreground text-sm">Notifications</h4>
-          {unreadCount > 0 && (
-            <button onClick={markAllRead} className="text-xs text-primary hover:underline">Mark all read</button>
-          )}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={toggleMute}
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              aria-label={muted ? "Unmute notification sounds" : "Mute notification sounds"}
+              title={muted ? "Unmute notification sounds" : "Mute notification sounds"}
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {muted ? "Muted" : "Sound"}
+            </button>
+            {unreadCount > 0 && (
+              <button onClick={markAllRead} className="text-xs text-primary hover:underline">Mark all read</button>
+            )}
+          </div>
         </div>
 
         {showEnablePrompt && (
