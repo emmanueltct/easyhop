@@ -343,7 +343,7 @@ const ProductDetail = () => {
                 <thead>
                   <tr className="border-b">
                     <th className="pb-3 text-left font-semibold text-foreground">Market</th>
-                    <th className="pb-3 text-left font-semibold text-foreground">Seller</th>
+                    {isAdmin && <th className="pb-3 text-left font-semibold text-foreground">Seller</th>}
                     <th className="pb-3 text-left font-semibold text-foreground">Status</th>
                     <th className="pb-3 text-left font-semibold text-foreground">Options</th>
                   </tr>
@@ -353,8 +353,8 @@ const ProductDetail = () => {
                     const m = markets.find((mk) => mk.id === mp.marketId);
                     return (
                       <tr key={mp.listingId} className="border-b">
-                        <td className="py-3 font-medium text-foreground">{m?.name || "Unknown"}</td>
-                        <td className="py-3 text-muted-foreground">{mp.sellerName}</td>
+                        <td className="py-3 font-medium text-foreground">{m?.name || "—"}</td>
+                        {isAdmin && <td className="py-3 text-muted-foreground">{mp.sellerName}</td>}
                         <td className="py-3">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                             mp.status === "active" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"
