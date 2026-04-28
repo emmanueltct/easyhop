@@ -87,6 +87,8 @@ const AgentDashboard = () => {
   const [finishSubmitting, setFinishSubmitting] = useState(false);
   // Seller profiles for picking and detail
   const [pickingSellers, setPickingSellers] = useState<Record<string, SellerProfile>>({});
+  const [pickingProductSellerMap, setPickingProductSellerMap] = useState<Record<string, string>>({});
+  const [pickingSellersLoading, setPickingSellersLoading] = useState(false);
 
   const fetchOrders = async () => {
     if (!user) return;
@@ -223,9 +225,20 @@ const AgentDashboard = () => {
   };
 
   const handleOpenPicking = async (order: any) => {
-    const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    // Reset & open dialog FIRST so user sees loading, then resolve sellers BEFORE items render
+    setPickingSellers({});
+    setPickingProductSellerMap({});
+    setItemStatuses([]);
+    setPickingSellersLoading(true);
+    setPickingOrder(order);
+
+    // Resolve sellers FIRST (so dialog shows real names, not "Loading…")
     const { profiles: sellers, productSellerMap } = await resolveSellers(order);
     setPickingSellers(sellers);
+    setPickingProductSellerMap(productSellerMap);
+    setPickingSellersLoading(false);
+
+    const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
 
     if (!data || data.length === 0) {
       // Create items if not exists (backward compat) — with seller_id
@@ -264,9 +277,27 @@ const AgentDashboard = () => {
       if (duplicateIds.length > 0) {
         await supabase.from("order_item_statuses").delete().in("id", duplicateIds);
       }
-      setItemStatuses([...seen.values()]);
+      // Backfill missing seller_id from cart_snapshot / commission_snapshot / productSellerMap
+      const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+      const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+      const backfills: Array<{ id: string; seller_id: string }> = [];
+      const resolved = [...seen.values()].map((it: any) => {
+        if (it.seller_id) return it;
+        const ci = cartItems.find((c: any) => c.variation_id === it.variation_id) || cartItems.find((c: any) => c.product_name === it.product_name);
+        const si = snapItems.find((s: any) => s.variation_id === it.variation_id) || snapItems.find((s: any) => s.product_name === it.product_name);
+        const sid = ci?.seller_id || si?.seller_id || (ci?.product_id ? productSellerMap[ci.product_id] : null);
+        if (sid) {
+          backfills.push({ id: it.id, seller_id: sid });
+          return { ...it, seller_id: sid };
+        }
+        return it;
+      });
+      // Persist backfills async (best-effort) so future opens are instant
+      backfills.forEach(b => {
+        supabase.from("order_item_statuses").update({ seller_id: b.seller_id }).eq("id", b.id).then(() => {});
+      });
+      setItemStatuses(resolved);
     }
-    setPickingOrder(order);
   };
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
@@ -680,7 +711,12 @@ const AgentDashboard = () => {
   };
 
   /** Group item statuses by seller for picking dialog */
-  const groupItemStatusesBySeller = (items: any[], sellers: Record<string, SellerProfile>, order: any) => {
+  const groupItemStatusesBySeller = (
+    items: any[],
+    sellers: Record<string, SellerProfile>,
+    order: any,
+    productSellerMap: Record<string, string> = {}
+  ) => {
     const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
     const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
     const groups: Record<string, { seller: SellerProfile | null; items: any[] }> = {};
@@ -697,9 +733,12 @@ const AgentDashboard = () => {
         const snapItem =
           snapItems.find((si: any) => si.variation_id && si.variation_id === item.variation_id) ||
           snapItems.find((si: any) => si.product_name === item.product_name);
-        const resolvedId = cartItem?.seller_id || snapItem?.seller_id;
+        const fromListings = cartItem?.product_id ? productSellerMap[cartItem.product_id] : null;
+        const resolvedId = cartItem?.seller_id || snapItem?.seller_id || fromListings;
         if (resolvedId && sellers[resolvedId]) {
           seller = sellers[resolvedId];
+          sellerId = resolvedId;
+        } else if (resolvedId) {
           sellerId = resolvedId;
         }
       }
@@ -1113,12 +1152,12 @@ const AgentDashboard = () => {
           </DialogHeader>
           <div className="space-y-4 max-h-[400px] overflow-y-auto">
             {(() => {
-              const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder);
+              const groups = groupItemStatusesBySeller(itemStatuses, pickingSellers, pickingOrder, pickingProductSellerMap);
               return groups.map((group, gi) => (
                 <div key={gi} className="space-y-2">
                   <div className="flex items-center gap-2 border-b pb-1 flex-wrap">
                     <span className="text-xs font-semibold text-foreground">
-                      🏪 {group.seller?.full_name || (Object.keys(pickingSellers).length > 0 ? "Unassigned seller" : "Loading seller…")}
+                      🏪 {pickingSellersLoading ? "Loading seller…" : (group.seller?.full_name || "Unassigned seller")}
                     </span>
                     {group.seller?.phone && (
                       <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Phone className="h-2.5 w-2.5" />{group.seller.phone}</span>

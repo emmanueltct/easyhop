@@ -350,7 +350,22 @@ const CartDrawer = () => {
         quantity_fee: finalQuantityFee,
         commission_snapshot: commissionSnapshot,
         delivery_address: deliveryAddress,
-        delivery_description: deliveryDescription,
+        delivery_description: (() => {
+          // Include label (e.g. "Home", "Office") so agent/driver can see address type
+          let label = "";
+          if (deliveryMode === "saved" && selectedSavedAddress) {
+            const addr = savedAddresses.find(a => a.id === selectedSavedAddress);
+            label = addr?.label || "";
+          } else if (deliveryMode === "new") {
+            label = newAddressLabel.trim();
+          } else if (deliveryMode === "current") {
+            label = "Current location";
+          }
+          const parts: string[] = [];
+          if (label) parts.push(`📍 ${label}`);
+          if (deliveryDescription.trim()) parts.push(deliveryDescription.trim());
+          return parts.join("\n");
+        })(),
         delivery_lat: finalLat,
         delivery_lng: finalLng,
         delivery_distance_km: finalDistance,

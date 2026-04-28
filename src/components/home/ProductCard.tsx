@@ -78,10 +78,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           discountInfo.hasDiscount ? "border-destructive/30" : ""
         }`}
       >
-        {/* MOBILE: horizontal layout (image left, info right). DESKTOP (sm+): vertical card */}
-        <div className="flex sm:block">
+        {/* Vertical card on all sizes (image top, info below) */}
+        <div className="block">
           {/* Image */}
-          <div className="relative w-32 shrink-0 sm:w-full aspect-square sm:aspect-[4/3] overflow-hidden bg-muted">
+          <div className="relative w-full aspect-[4/3] overflow-hidden bg-muted">
             {product.image_url ? (
               <img
                 src={product.image_url}
@@ -93,6 +93,11 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <div className="flex h-full items-center justify-center text-5xl">🛒</div>
             )}
 
+            {/* Subtle dark gradient at top for text legibility on the image */}
+            {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
+            )}
+
             {pricing && !isAvailable && (
               <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
                 <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
@@ -101,6 +106,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </div>
             )}
 
+            {/* Top-left: discount OR pay-by-amount badge */}
             {discountInfo.hasDiscount && (
               <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
                 <Sparkles className="h-3 w-3" /> {discountInfo.discountPercent}% OFF
@@ -111,6 +117,26 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                 <Banknote className="h-3 w-3" /> Pay by amount
               </div>
             )}
+
+            {/* On-image overlay text near top: market + multi-market hint */}
+            <div className="absolute left-2 right-12 top-9 flex flex-wrap gap-1">
+              {currentMarketName && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm max-w-[60%] truncate">
+                  <Store className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{currentMarketName}</span>
+                </span>
+              )}
+              {marketCount > 1 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+                  In {marketCount} markets
+                </span>
+              )}
+              {hasMultipleUnits && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                  <Tag className="h-3 w-3" /> More sizes
+                </span>
+              )}
+            </div>
 
             <button
               onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
@@ -134,35 +160,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <h3 className="mt-0.5 font-bold text-card-foreground line-clamp-2 leading-tight text-[15px] sm:text-base">
                 {product.name}
               </h3>
-
-              {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {currentMarketName && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-[140px] truncate">
-                      <Store className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{currentMarketName}</span>
-                    </span>
-                  )}
-                  {marketCount > 1 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                      title="Compare prices across markets"
-                    >
-                      <Store className="h-3 w-3" />
-                      In {marketCount} markets
-                    </span>
-                  )}
-                  {hasMultipleUnits && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400"
-                      title="Multiple sizes/packs available"
-                    >
-                      <Tag className="h-3 w-3" />
-                      More sizes
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
 
             <div className="flex items-end justify-between gap-2">
