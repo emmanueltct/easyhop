@@ -1,6 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
-import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
 import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
