@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Trash2, BellOff, BellRing } from "lucide-react";
+import { Bell, Trash2, BellOff, BellRing, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
-import { playNotificationSound } from "@/lib/push";
+import { playNotificationSound, isNotificationMuted, setNotificationMuted } from "@/lib/push";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
