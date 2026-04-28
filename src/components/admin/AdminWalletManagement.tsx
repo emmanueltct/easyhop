@@ -467,11 +467,12 @@ const AdminWalletManagement = () => {
                   <th className="py-2 pr-4 text-right">Paid</th>
                   <th className="py-2 pr-4 text-right">Pending</th>
                   <th className="py-2 pr-4 text-right">Balance</th>
+                  <th className="py-2 pr-4 text-right">Ledger</th>
                 </tr>
               </thead>
               <tbody>
                 {wallets.map((w) => (
-                  <tr key={w.user_id} className="border-b last:border-0">
+                  <tr key={w.user_id} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="py-2 pr-4">
                       <div className="font-medium">{w.full_name}</div>
                       <div className="text-xs text-muted-foreground">{w.email}</div>
@@ -481,11 +482,16 @@ const AdminWalletManagement = () => {
                     <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.total_paid)}</td>
                     <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.pending)}</td>
                     <td className="py-2 pr-4 text-right font-mono font-semibold">{formatPrice(w.balance)}</td>
+                    <td className="py-2 pr-4 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => openLedger(w)}>
+                        <History className="mr-1 h-4 w-4" /> View
+                      </Button>
+                    </td>
                   </tr>
                 ))}
                 {wallets.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-6 text-center text-muted-foreground">
                       No wallets yet
                     </td>
                   </tr>
