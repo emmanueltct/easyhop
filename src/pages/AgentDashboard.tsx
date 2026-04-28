@@ -26,6 +26,7 @@ import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
 import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -761,16 +762,13 @@ const AgentDashboard = () => {
                     {statusLabels[o.status]}
                   </span>
                 </div>
-                {o.delivery_address && (
-                  <div className="flex items-start gap-2 mb-3 rounded-lg border bg-background p-3">
-                    <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                      <p className="text-sm text-foreground">{o.delivery_address}</p>
-                      {o.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{o.delivery_distance_km}km from market</p>}
-                    </div>
-                  </div>
-                )}
+                <DeliveryDetails
+                  address={o.delivery_address}
+                  description={(o as any).delivery_description}
+                  distanceKm={o.delivery_distance_km}
+                  className="mb-3"
+                />
+
                 <div className="space-y-2 mb-4">
                   {o.cart_snapshot.map((item: any, i: number) => (
                     <div key={i} className="flex justify-between text-sm">
@@ -1012,15 +1010,12 @@ const AgentDashboard = () => {
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
               </div>
-              {detailOrder.delivery_address && (
-                <div className="flex items-start gap-2 rounded-lg border p-3">
-                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Delivery to</p>
-                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
-                  </div>
-                </div>
-              )}
+              <DeliveryDetails
+                address={detailOrder.delivery_address}
+                description={(detailOrder as any).delivery_description}
+                distanceKm={detailOrder.delivery_distance_km}
+              />
+
               {(detailBuyer || detailDriver) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {detailBuyer && (

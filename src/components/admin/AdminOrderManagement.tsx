@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { motion, AnimatePresence } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 interface OrderRow {
   id: string;
@@ -392,16 +393,13 @@ export default function AdminOrderManagement() {
                   <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 </div>
 
-                {(detailOrder as any).delivery_address && (
-                  <div className="flex items-start gap-2 rounded-lg border p-3">
-                    <span className="text-primary font-bold">📍</span>
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                      <p className="text-sm text-foreground">{(detailOrder as any).delivery_address}</p>
-                      {(detailOrder as any).delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{(detailOrder as any).delivery_distance_km}km from market</p>}
-                    </div>
-                  </div>
-                )}
+                <DeliveryDetails
+                  address={(detailOrder as any).delivery_address}
+                  description={(detailOrder as any).delivery_description}
+                  distanceKm={(detailOrder as any).delivery_distance_km}
+                  defaultExpanded
+                />
+
 
                 {/* Products grouped by seller */}
                 <div>

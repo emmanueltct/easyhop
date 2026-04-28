@@ -12,6 +12,7 @@ import {
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 const statusLabels: Record<string, string> = {
   in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Buyer Confirmed", cancelled: "Cancelled",
@@ -246,16 +247,13 @@ const DriverDashboard = () => {
                   <Phone className="h-3 w-3" /> {detailOrder.buyer_phone}
                 </p>
               </div>
-              {detailOrder.delivery_address && (
-                <div className="flex items-start gap-2 rounded-lg border p-3">
-                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Deliver to</p>
-                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
-                    {detailOrder.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{detailOrder.delivery_distance_km}km distance</p>}
-                  </div>
-                </div>
-              )}
+              <DeliveryDetails
+                address={detailOrder.delivery_address}
+                description={(detailOrder as any).delivery_description}
+                distanceKm={detailOrder.delivery_distance_km}
+                defaultExpanded
+              />
+
               <h4 className="font-semibold text-foreground">Items</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
                 {detailOrder.cart_snapshot.map((item: any, i: number) => (
