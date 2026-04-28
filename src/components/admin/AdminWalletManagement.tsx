@@ -197,6 +197,30 @@ const AdminWalletManagement = () => {
     });
 
     setWallets(Array.from(summary.values()).sort((a, b) => b.balance - a.balance));
+
+    // Platform commission wallet — owner stored in platform_wallet_owner
+    const { data: ownerRow } = await supabase
+      .from("platform_wallet_owner")
+      .select("owner_user_id")
+      .eq("id", 1)
+      .maybeSingle();
+    const ownerId = (ownerRow as any)?.owner_user_id || null;
+    setPlatformOwnerId(ownerId);
+    if (ownerId) {
+      const platformSummary = summary.get(ownerId);
+      setPlatformBalance(platformSummary?.balance || 0);
+      // Sum all commission entries across the system (platform earnings)
+      const totalCommission = (ledger || [])
+        .filter((r: any) => r.entry_type === "commission")
+        .reduce((s: number, r: any) => s + r.amount, 0);
+      setPlatformCommission(totalCommission);
+      // Platform paid out via withdrawals
+      const platformPaid = (w || [])
+        .filter((x: any) => x.user_id === ownerId && x.status === "paid")
+        .reduce((s: number, x: any) => s + (x.payment_amount ?? x.amount), 0);
+      setPlatformPaidOut(platformPaid);
+    }
+
     setLoading(false);
   };
 
