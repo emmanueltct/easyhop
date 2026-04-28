@@ -375,6 +375,46 @@ const AdminWalletManagement = () => {
 
   return (
     <div className="space-y-6">
+      {/* Platform commission wallet */}
+      <Card className="border-primary/30 bg-primary/5">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5 text-primary" /> Platform commission wallet
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <div className="text-xs text-muted-foreground">Total commission earned</div>
+              <div className="text-2xl font-bold">{formatPrice(platformCommission)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Total withdrawn</div>
+              <div className="text-2xl font-bold">{formatPrice(platformPaidOut)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Available balance</div>
+              <div className="text-2xl font-bold text-primary">{formatPrice(platformBalance)}</div>
+            </div>
+          </div>
+          {platformOwnerId && (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const w = wallets.find((x) => x.user_id === platformOwnerId);
+                  if (w) openLedger(w);
+                  else toast.error("No ledger entries for the platform wallet yet");
+                }}
+              >
+                <History className="mr-1 h-4 w-4" /> View platform ledger
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
