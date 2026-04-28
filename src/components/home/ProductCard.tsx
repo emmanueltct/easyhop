@@ -122,6 +122,37 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
           {/* Seller name hidden — only admins can see seller on product detail page */}
 
+          {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {currentMarketName && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-full truncate">
+                  <Store className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{currentMarketName}</span>
+                </span>
+              )}
+              {marketCount > 1 && (
+                <Link
+                  to={`/products/${product.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                  title="Available in multiple markets at different prices"
+                >
+                  <Store className="h-3 w-3" />
+                  Available in {marketCount} markets
+                </Link>
+              )}
+              {hasMultipleUnits && (
+                <Link
+                  to={`/products/${product.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-accent/40 px-2 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-accent/60 transition-colors"
+                  title="Other unit/pack options available"
+                >
+                  <Package className="h-3 w-3" />
+                  {unitOptions.length} unit options
+                </Link>
+              )}
+            </div>
+          )}
+
           <div className="mt-3 flex items-center justify-between">
             <div>
               {lowestPrice > 0 ? (
