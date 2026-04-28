@@ -24,6 +24,8 @@ const ProductDetail = () => {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission, fees, getCommissionAmount } = usePlatformFees();
   const { getDiscountedPrice } = useDiscounts();
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedListingId, setSelectedListingId] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
