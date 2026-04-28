@@ -95,14 +95,16 @@ export function usePushSubscription() {
 
   // Auto-sync existing subscription on login (no prompt)
   useEffect(() => {
-    if (!supported || !user || syncedRef.current) return;
+    if (!supported || !user || syncedRef.current) return undefined;
     syncedRef.current = true;
+    let cancelled = false;
     (async () => {
       try {
         const reg = await registerServiceWorker();
-        if (!reg) return;
+        if (cancelled || !reg) return;
         const sub = await reg.pushManager.getSubscription();
-        if (sub && Notification.permission === "granted") {
+        if (cancelled) return;
+        if (sub && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const payload = subscriptionToPayload(sub);
           await syncSubscription(payload);
         }
@@ -110,7 +112,11 @@ export function usePushSubscription() {
         console.error("push sync error", e);
       }
     })();
-  }, [supported, user, syncSubscription]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supported, user?.id]);
 
   return { supported, permission, subscribed, enable, disable };
 }
