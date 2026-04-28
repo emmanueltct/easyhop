@@ -87,6 +87,8 @@ const AgentDashboard = () => {
   const [finishSubmitting, setFinishSubmitting] = useState(false);
   // Seller profiles for picking and detail
   const [pickingSellers, setPickingSellers] = useState<Record<string, SellerProfile>>({});
+  const [pickingProductSellerMap, setPickingProductSellerMap] = useState<Record<string, string>>({});
+  const [pickingSellersLoading, setPickingSellersLoading] = useState(false);
 
   const fetchOrders = async () => {
     if (!user) return;
