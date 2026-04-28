@@ -331,6 +331,8 @@ const MyOrders = () => {
                   defaultExpanded
                 />
 
+                <OrderRefundSummary refundInfo={detailRefunds} />
+
                 <h4 className="font-semibold text-foreground">Products by Seller</h4>
                 <div className="space-y-3 max-h-[260px] overflow-y-auto">
                   {Object.entries(grouped).map(([sellerId, group]) => (
@@ -344,15 +346,36 @@ const MyOrders = () => {
                           </span>
                         )}
                       </div>
-                      {group.items.map((item: any, i: number) => (
-                        <div key={i} className="flex justify-between rounded-lg border p-2 mb-1">
-                          <div>
-                            <p className="font-medium text-foreground text-sm">{item.product_name}</p>
-                            <p className="text-xs text-muted-foreground">{item.quantity} × {item.unit_price?.toLocaleString()} RWF</p>
+                      {group.items.map((item: any, i: number) => {
+                        const itemForLookup = { ...item, seller_id: item.seller_id || sellerId };
+                        const refunded = detailRefunds.isRefundedItem(itemForLookup);
+                        const refundAmt = detailRefunds.getRefundAmount(itemForLookup);
+                        return (
+                          <div
+                            key={i}
+                            className={`flex justify-between rounded-lg border p-2 mb-1 ${
+                              refunded ? "border-destructive/40 bg-destructive/5" : ""
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className={`font-medium text-sm ${refunded ? "text-destructive line-through" : "text-foreground"}`}>
+                                {item.product_name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {item.quantity} × {item.unit_price?.toLocaleString()} RWF
+                              </p>
+                              {refunded && (
+                                <span className="mt-1 inline-block rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
+                                  Refunded -{refundAmt.toLocaleString()} RWF
+                                </span>
+                              )}
+                            </div>
+                            <span className={`font-semibold text-sm ${refunded ? "text-muted-foreground line-through" : ""}`}>
+                              {((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF
+                            </span>
                           </div>
-                          <span className="font-semibold text-sm">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
