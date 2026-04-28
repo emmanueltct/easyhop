@@ -1,6 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
-import { toast } from "sonner";
 import Footer from "@/components/layout/Footer";
 import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,21 +32,6 @@ const AdminDashboard = () => {
   const [tab, setTab] = useState<Tab>("users");
   const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
   const [allOrders, setAllOrders] = useState<any[]>([]);
-  const [generatingData, setGeneratingData] = useState(false);
-
-  const handleGenerateDummyData = async () => {
-    setGeneratingData(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-dummy-data");
-      if (error) throw error;
-      toast.success("Dummy data generated successfully!");
-      window.location.reload();
-    } catch (err: any) {
-      toast.error("Failed to generate dummy data: " + (err.message || "Unknown error"));
-    }
-    setGeneratingData(false);
-  };
-
   useEffect(() => {
     const fetchStats = async () => {
       const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }, { data: orders }, { data: mkts }, { data: prods }] = await Promise.all([
@@ -120,9 +104,6 @@ const AdminDashboard = () => {
               <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
             </div>
           </div>
-          <Button variant="outline" onClick={handleGenerateDummyData} disabled={generatingData} className="rounded-xl">
-            {generatingData ? "Generating..." : "🧪 Generate Dummy Data"}
-          </Button>
         </div>
 
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-8">
