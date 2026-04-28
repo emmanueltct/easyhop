@@ -14,6 +14,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useState } from "react";
 import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ProductDetail = () => {
   const { id } = useParams();
