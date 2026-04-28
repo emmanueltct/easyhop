@@ -101,7 +101,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             </div>
           </div>
 
-          <p className="mt-1 text-xs text-muted-foreground">{pricing?.sellerName || ""}</p>
+          {/* Seller name hidden — only admins can see seller on product detail page */}
 
           <div className="mt-3 flex items-center justify-between">
             <div>
