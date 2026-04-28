@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote } from "lucide-react";
+import { Heart, ShoppingCart, Banknote, Store, Package } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
+import { useMarkets } from "@/hooks/useMarkets";
 import type { DbProduct } from "@/hooks/useProducts";
 
 interface ProductCardProps {
