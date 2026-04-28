@@ -34,6 +34,7 @@ const DriverDashboard = () => {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
   const [stats, setStats] = useState({ pending: 0, delivered: 0, totalCollected: 0, transportCommission: 0 });
+  const detailRefunds = useOrderRefunds(detailOrder?.id);
 
   const fetchOrders = async () => {
     if (!user) return;
