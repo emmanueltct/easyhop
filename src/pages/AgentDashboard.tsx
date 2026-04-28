@@ -225,9 +225,20 @@ const AgentDashboard = () => {
   };
 
   const handleOpenPicking = async (order: any) => {
-    const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
+    // Reset & open dialog FIRST so user sees loading, then resolve sellers BEFORE items render
+    setPickingSellers({});
+    setPickingProductSellerMap({});
+    setItemStatuses([]);
+    setPickingSellersLoading(true);
+    setPickingOrder(order);
+
+    // Resolve sellers FIRST (so dialog shows real names, not "Loading…")
     const { profiles: sellers, productSellerMap } = await resolveSellers(order);
     setPickingSellers(sellers);
+    setPickingProductSellerMap(productSellerMap);
+    setPickingSellersLoading(false);
+
+    const { data } = await supabase.from("order_item_statuses").select("*").eq("order_id", order.id);
 
     if (!data || data.length === 0) {
       // Create items if not exists (backward compat) — with seller_id
@@ -266,9 +277,27 @@ const AgentDashboard = () => {
       if (duplicateIds.length > 0) {
         await supabase.from("order_item_statuses").delete().in("id", duplicateIds);
       }
-      setItemStatuses([...seen.values()]);
+      // Backfill missing seller_id from cart_snapshot / commission_snapshot / productSellerMap
+      const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
+      const snapItems = Array.isArray(order.commission_snapshot?.items) ? order.commission_snapshot.items : [];
+      const backfills: Array<{ id: string; seller_id: string }> = [];
+      const resolved = [...seen.values()].map((it: any) => {
+        if (it.seller_id) return it;
+        const ci = cartItems.find((c: any) => c.variation_id === it.variation_id) || cartItems.find((c: any) => c.product_name === it.product_name);
+        const si = snapItems.find((s: any) => s.variation_id === it.variation_id) || snapItems.find((s: any) => s.product_name === it.product_name);
+        const sid = ci?.seller_id || si?.seller_id || (ci?.product_id ? productSellerMap[ci.product_id] : null);
+        if (sid) {
+          backfills.push({ id: it.id, seller_id: sid });
+          return { ...it, seller_id: sid };
+        }
+        return it;
+      });
+      // Persist backfills async (best-effort) so future opens are instant
+      backfills.forEach(b => {
+        supabase.from("order_item_statuses").update({ seller_id: b.seller_id }).eq("id", b.id).then(() => {});
+      });
+      setItemStatuses(resolved);
     }
-    setPickingOrder(order);
   };
 
   const handleItemStatus = async (itemId: string, status: "picked" | "not_available") => {
