@@ -45,6 +45,7 @@ const MyOrders = () => {
   const [page, setPage] = useState(1);
   const [actionLoading, setActionLoading] = useState<Record<string, "confirm" | "cancel" | null>>({});
   const PAGE_SIZE = 10;
+  const detailRefunds = useOrderRefunds(detailOrder?.id);
 
   const fetchOrders = async () => {
     if (!user) return;
