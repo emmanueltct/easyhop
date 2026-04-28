@@ -14,6 +14,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useState } from "react";
 import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -23,6 +24,8 @@ const ProductDetail = () => {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission, fees, getCommissionAmount } = usePlatformFees();
   const { getDiscountedPrice } = useDiscounts();
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedListingId, setSelectedListingId] = useState("");
   const [selectedVariation, setSelectedVariation] = useState(0);
@@ -131,7 +134,7 @@ const ProductDetail = () => {
               {product.category}
             </span>
             <h1 className="mt-3 text-3xl font-bold text-foreground">{product.name}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>
+            {isAdmin && <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>}
 
             <p className="mt-4 text-muted-foreground">{product.description}</p>
 
@@ -162,9 +165,9 @@ const ProductDetail = () => {
             {/* Seller selector — show when multiple sellers in same market */}
             {marketListings.length > 1 && (
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-foreground">Select Seller</h3>
+                <h3 className="mb-2 text-sm font-semibold text-foreground">{isAdmin ? "Select Seller" : "Select Option"}</h3>
                 <div className="flex flex-wrap gap-2">
-                  {marketListings.map((ml) => (
+                  {marketListings.map((ml, idx) => (
                     <button
                       key={ml.listingId}
                       onClick={() => handleSelectSeller(ml.listingId)}
@@ -175,7 +178,7 @@ const ProductDetail = () => {
                       }`}
                     >
                       <User className="h-3.5 w-3.5" />
-                      {ml.sellerName}
+                      {isAdmin ? ml.sellerName : `Option ${idx + 1}`}
                       {ml.status !== "active" && (
                         <span className="ml-1 text-[10px] text-destructive">({ml.status})</span>
                       )}
@@ -340,7 +343,7 @@ const ProductDetail = () => {
                 <thead>
                   <tr className="border-b">
                     <th className="pb-3 text-left font-semibold text-foreground">Market</th>
-                    <th className="pb-3 text-left font-semibold text-foreground">Seller</th>
+                    {isAdmin && <th className="pb-3 text-left font-semibold text-foreground">Seller</th>}
                     <th className="pb-3 text-left font-semibold text-foreground">Status</th>
                     <th className="pb-3 text-left font-semibold text-foreground">Options</th>
                   </tr>
@@ -350,8 +353,8 @@ const ProductDetail = () => {
                     const m = markets.find((mk) => mk.id === mp.marketId);
                     return (
                       <tr key={mp.listingId} className="border-b">
-                        <td className="py-3 font-medium text-foreground">{m?.name || "Unknown"}</td>
-                        <td className="py-3 text-muted-foreground">{mp.sellerName}</td>
+                        <td className="py-3 font-medium text-foreground">{m?.name || "—"}</td>
+                        {isAdmin && <td className="py-3 text-muted-foreground">{mp.sellerName}</td>}
                         <td className="py-3">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                             mp.status === "active" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"

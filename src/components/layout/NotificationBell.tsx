@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Trash2, BellOff, BellRing } from "lucide-react";
+import { Bell, Trash2, BellOff, BellRing, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
-import { playNotificationSound } from "@/lib/push";
+import { playNotificationSound, isNotificationMuted, setNotificationMuted } from "@/lib/push";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -26,8 +26,16 @@ export default function NotificationBell() {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+  const [muted, setMuted] = useState<boolean>(isNotificationMuted());
   const { supported, permission, subscribed, enable, disable } = usePushSubscription();
   const initialLoad = useRef(true);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setNotificationMuted(next);
+    setMuted(next);
+    toast.success(next ? "Notification sounds muted" : "Notification sounds enabled");
+  };
 
   const fetchNotifications = async () => {
     if (!user) return;
@@ -121,9 +129,20 @@ export default function NotificationBell() {
       <PopoverContent className="w-[calc(100vw-1rem)] max-w-96 p-0" align="end" sideOffset={8} collisionPadding={8}>
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-foreground text-sm">Notifications</h4>
-          {unreadCount > 0 && (
-            <button onClick={markAllRead} className="text-xs text-primary hover:underline">Mark all read</button>
-          )}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={toggleMute}
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              aria-label={muted ? "Unmute notification sounds" : "Mute notification sounds"}
+              title={muted ? "Unmute notification sounds" : "Mute notification sounds"}
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {muted ? "Muted" : "Sound"}
+            </button>
+            {unreadCount > 0 && (
+              <button onClick={markAllRead} className="text-xs text-primary hover:underline">Mark all read</button>
+            )}
+          </div>
         </div>
 
         {showEnablePrompt && (

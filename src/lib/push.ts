@@ -64,7 +64,18 @@ export function subscriptionToPayload(sub: PushSubscription) {
   };
 }
 
+export const NOTIF_MUTE_KEY = "notif_sound_muted";
+
+export function isNotificationMuted() {
+  try { return localStorage.getItem(NOTIF_MUTE_KEY) === "1"; } catch { return false; }
+}
+
+export function setNotificationMuted(muted: boolean) {
+  try { localStorage.setItem(NOTIF_MUTE_KEY, muted ? "1" : "0"); } catch {}
+}
+
 export function playNotificationSound() {
+  if (isNotificationMuted()) return;
   try {
     const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
     if (!Ctx) return;
