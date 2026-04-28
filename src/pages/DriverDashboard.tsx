@@ -13,6 +13,8 @@ import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
+import OrderRefundSummary from "@/components/orders/OrderRefundSummary";
+import { useOrderRefunds } from "@/hooks/useOrderRefunds";
 
 const statusLabels: Record<string, string> = {
   in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Buyer Confirmed", cancelled: "Cancelled",
@@ -32,6 +34,7 @@ const DriverDashboard = () => {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
   const [stats, setStats] = useState({ pending: 0, delivered: 0, totalCollected: 0, transportCommission: 0 });
+  const detailRefunds = useOrderRefunds(detailOrder?.id);
 
   const fetchOrders = async () => {
     if (!user) return;
@@ -254,14 +257,36 @@ const DriverDashboard = () => {
                 defaultExpanded
               />
 
+              <OrderRefundSummary refundInfo={detailRefunds} />
+
               <h4 className="font-semibold text-foreground">Items</h4>
               <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                {detailOrder.cart_snapshot.map((item: any, i: number) => (
-                  <div key={i} className="flex justify-between rounded-lg border p-3">
-                    <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                    <span className="font-medium">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
-                  </div>
-                ))}
+                {detailOrder.cart_snapshot.map((item: any, i: number) => {
+                  const refunded = detailRefunds.isRefundedItem(item);
+                  const refundAmt = detailRefunds.getRefundAmount(item);
+                  return (
+                    <div
+                      key={i}
+                      className={`flex justify-between rounded-lg border p-3 ${
+                        refunded ? "border-destructive/40 bg-destructive/5" : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className={refunded ? "text-destructive line-through" : "text-foreground"}>
+                          {item.product_name} × {item.quantity}
+                        </span>
+                        {refunded && (
+                          <div className="mt-1 inline-block rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
+                            Refunded -{refundAmt.toLocaleString()} RWF
+                          </div>
+                        )}
+                      </div>
+                      <span className={`font-medium ${refunded ? "text-muted-foreground line-through" : ""}`}>
+                        {((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
