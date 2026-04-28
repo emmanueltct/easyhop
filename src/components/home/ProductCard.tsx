@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote } from "lucide-react";
+import { Heart, ShoppingCart, Banknote, Store, Package } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
+import { useMarkets } from "@/hooks/useMarkets";
 import type { DbProduct } from "@/hooks/useProducts";
 
 interface ProductCardProps {
@@ -19,6 +20,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { getDiscountedPrice } = useDiscounts();
   const { applyCommission } = usePlatformFees();
+  const { markets } = useMarkets();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
@@ -30,6 +32,23 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const lowestPrice = applyCommission(rawPrice, selectedMarket);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
+
+  // Count distinct markets where product is available (active listings)
+  const availableMarketIds = Array.from(
+    new Set(product.marketPrices.filter((mp) => mp.status === "active").map((mp) => mp.marketId))
+  );
+  const marketCount = availableMarketIds.length;
+  const currentMarketName = markets.find((m) => m.id === selectedMarket)?.name;
+
+  // Count distinct unit options across all active listings of this product
+  const unitOptions = Array.from(
+    new Set(
+      product.marketPrices
+        .filter((mp) => mp.status === "active")
+        .flatMap((mp) => mp.variations.map((v) => `${v.quantity} ${v.unit}`))
+    )
+  );
+  const hasMultipleUnits = unitOptions.length > 1;
 
   // Check discount
   const discountInfo = pricing?.listingId
@@ -102,6 +121,37 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           </div>
 
           {/* Seller name hidden — only admins can see seller on product detail page */}
+
+          {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {currentMarketName && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-full truncate">
+                  <Store className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{currentMarketName}</span>
+                </span>
+              )}
+              {marketCount > 1 && (
+                <Link
+                  to={`/products/${product.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                  title="Available in multiple markets at different prices"
+                >
+                  <Store className="h-3 w-3" />
+                  Available in {marketCount} markets
+                </Link>
+              )}
+              {hasMultipleUnits && (
+                <Link
+                  to={`/products/${product.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-accent/40 px-2 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-accent/60 transition-colors"
+                  title="Other unit/pack options available"
+                >
+                  <Package className="h-3 w-3" />
+                  {unitOptions.length} unit options
+                </Link>
+              )}
+            </div>
+          )}
 
           <div className="mt-3 flex items-center justify-between">
             <div>
