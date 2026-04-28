@@ -12,7 +12,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2, ArrowUp } from "lucide-react";
+import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2, ArrowUp, History, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPrice } from "@/lib/formatters";
