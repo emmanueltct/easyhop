@@ -339,7 +339,8 @@ const AgentDashboard = () => {
           .select("user_id, full_name, phone, email")
           .in("user_id", extraIds);
         (extraProfiles || []).forEach((p: any) => {
-          sellers[p.user_id] = { full_name: p.full_name || "Seller", phone: p.phone || "", email: p.email || "" };
+          const fallbackName = (p.email ? String(p.email).split("@")[0] : "") || p.phone || "";
+          sellers[p.user_id] = { full_name: (p.full_name && p.full_name.trim()) || fallbackName || "Unnamed seller", phone: p.phone || "", email: p.email || "" };
         });
       }
     }
