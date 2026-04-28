@@ -761,16 +761,13 @@ const AgentDashboard = () => {
                     {statusLabels[o.status]}
                   </span>
                 </div>
-                {o.delivery_address && (
-                  <div className="flex items-start gap-2 mb-3 rounded-lg border bg-background p-3">
-                    <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Delivery Address</p>
-                      <p className="text-sm text-foreground">{o.delivery_address}</p>
-                      {o.delivery_distance_km > 0 && <p className="text-xs text-muted-foreground">{o.delivery_distance_km}km from market</p>}
-                    </div>
-                  </div>
-                )}
+                <DeliveryDetails
+                  address={o.delivery_address}
+                  description={(o as any).delivery_description}
+                  distanceKm={o.delivery_distance_km}
+                  className="mb-3"
+                />
+
                 <div className="space-y-2 mb-4">
                   {o.cart_snapshot.map((item: any, i: number) => (
                     <div key={i} className="flex justify-between text-sm">
