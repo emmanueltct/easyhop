@@ -160,35 +160,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <h3 className="mt-0.5 font-bold text-card-foreground line-clamp-2 leading-tight text-[15px] sm:text-base">
                 {product.name}
               </h3>
-
-              {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {currentMarketName && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-[140px] truncate">
-                      <Store className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{currentMarketName}</span>
-                    </span>
-                  )}
-                  {marketCount > 1 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                      title="Compare prices across markets"
-                    >
-                      <Store className="h-3 w-3" />
-                      In {marketCount} markets
-                    </span>
-                  )}
-                  {hasMultipleUnits && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400"
-                      title="Multiple sizes/packs available"
-                    >
-                      <Tag className="h-3 w-3" />
-                      More sizes
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
 
             <div className="flex items-end justify-between gap-2">
