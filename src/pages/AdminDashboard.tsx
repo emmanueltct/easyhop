@@ -32,21 +32,6 @@ const AdminDashboard = () => {
   const [tab, setTab] = useState<Tab>("users");
   const [stats, setStats] = useState({ users: 0, active: 0, carts: 0, sellers: 0, admins: 0, blacklisted: 0, logs: 0, orders: 0, markets: 0, products: 0 });
   const [allOrders, setAllOrders] = useState<any[]>([]);
-  const [generatingData, setGeneratingData] = useState(false);
-
-  const handleGenerateDummyData = async () => {
-    setGeneratingData(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-dummy-data");
-      if (error) throw error;
-      toast.success("Dummy data generated successfully!");
-      window.location.reload();
-    } catch (err: any) {
-      toast.error("Failed to generate dummy data: " + (err.message || "Unknown error"));
-    }
-    setGeneratingData(false);
-  };
-
   useEffect(() => {
     const fetchStats = async () => {
       const [{ data: profiles }, { data: roles }, { data: carts }, { data: logs }, { data: orders }, { data: mkts }, { data: prods }] = await Promise.all([
