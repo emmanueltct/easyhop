@@ -750,6 +750,68 @@ const AdminWalletManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Admin-initiated withdrawal */}
+      <Dialog open={initiateOpen} onOpenChange={setInitiateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Initiate withdrawal for a user</DialogTitle>
+            <DialogDescription>
+              Create a withdrawal request on behalf of a user. It will be tracked as initiated by admin.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>User</Label>
+              <Select
+                value={initiateForm.user_id}
+                onValueChange={(v) => setInitiateForm((f) => ({ ...f, user_id: v }))}
+              >
+                <SelectTrigger><SelectValue placeholder="Select a user with balance" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {wallets
+                    .filter((w) => w.balance > 0)
+                    .map((w) => (
+                      <SelectItem key={w.user_id} value={w.user_id}>
+                        {w.full_name} · {formatPrice(w.balance)}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Amount (RWF)</Label>
+              <Input
+                type="number"
+                value={initiateForm.amount}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, amount: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Payment destination</Label>
+              <Input
+                placeholder="Mobile money number / account"
+                value={initiateForm.destination}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, destination: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Notes (optional)</Label>
+              <Textarea
+                value={initiateForm.notes}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, notes: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setInitiateOpen(false)}>Cancel</Button>
+            <Button onClick={initiateWithdrawal} disabled={initiating}>
+              {initiating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {initiating ? "Submitting..." : "Create withdrawal"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
