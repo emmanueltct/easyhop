@@ -165,9 +165,9 @@ const ProductDetail = () => {
             {/* Seller selector — show when multiple sellers in same market */}
             {marketListings.length > 1 && (
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-foreground">Select Seller</h3>
+                <h3 className="mb-2 text-sm font-semibold text-foreground">{isAdmin ? "Select Seller" : "Select Option"}</h3>
                 <div className="flex flex-wrap gap-2">
-                  {marketListings.map((ml) => (
+                  {marketListings.map((ml, idx) => (
                     <button
                       key={ml.listingId}
                       onClick={() => handleSelectSeller(ml.listingId)}
@@ -178,7 +178,7 @@ const ProductDetail = () => {
                       }`}
                     >
                       <User className="h-3.5 w-3.5" />
-                      {ml.sellerName}
+                      {isAdmin ? ml.sellerName : `Option ${idx + 1}`}
                       {ml.status !== "active" && (
                         <span className="ml-1 text-[10px] text-destructive">({ml.status})</span>
                       )}
