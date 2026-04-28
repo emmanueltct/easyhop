@@ -20,6 +20,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { getDiscountedPrice } = useDiscounts();
   const { applyCommission } = usePlatformFees();
+  const { markets } = useMarkets();
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
@@ -31,6 +32,23 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const lowestPrice = applyCommission(rawPrice, selectedMarket);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
+
+  // Count distinct markets where product is available (active listings)
+  const availableMarketIds = Array.from(
+    new Set(product.marketPrices.filter((mp) => mp.status === "active").map((mp) => mp.marketId))
+  );
+  const marketCount = availableMarketIds.length;
+  const currentMarketName = markets.find((m) => m.id === selectedMarket)?.name;
+
+  // Count distinct unit options across all active listings of this product
+  const unitOptions = Array.from(
+    new Set(
+      product.marketPrices
+        .filter((mp) => mp.status === "active")
+        .flatMap((mp) => mp.variations.map((v) => `${v.quantity} ${v.unit}`))
+    )
+  );
+  const hasMultipleUnits = unitOptions.length > 1;
 
   // Check discount
   const discountInfo = pricing?.listingId
