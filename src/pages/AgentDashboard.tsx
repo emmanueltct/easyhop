@@ -1012,15 +1012,12 @@ const AgentDashboard = () => {
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
               </div>
-              {detailOrder.delivery_address && (
-                <div className="flex items-start gap-2 rounded-lg border p-3">
-                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Delivery to</p>
-                    <p className="text-sm text-foreground">{detailOrder.delivery_address}</p>
-                  </div>
-                </div>
-              )}
+              <DeliveryDetails
+                address={detailOrder.delivery_address}
+                description={(detailOrder as any).delivery_description}
+                distanceKm={detailOrder.delivery_distance_km}
+              />
+
               {(detailBuyer || detailDriver) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {detailBuyer && (
