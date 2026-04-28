@@ -16,30 +16,43 @@ export function usePushSubscription() {
   const [subscribed, setSubscribed] = useState(false);
   const [supported] = useState<boolean>(pushSupported());
   const syncedRef = useRef(false);
+  const inflightRef = useRef<Promise<any> | null>(null);
 
   const syncSubscription = useCallback(async (endpointPayload: ReturnType<typeof subscriptionToPayload>) => {
     if (!user) return { ok: false as const, reason: "no-user" as const };
 
-    // Delete any existing row(s) for this endpoint first (handles re-subscribe across users
-    // and avoids both 23505 duplicate-key and RLS update violations), then insert fresh.
-    await supabase.from("push_subscriptions").delete().eq("endpoint", endpointPayload.endpoint);
-
-    const { error } = await supabase.from("push_subscriptions").insert({
-      user_id: user.id,
-      endpoint: endpointPayload.endpoint,
-      p256dh: endpointPayload.p256dh,
-      auth: endpointPayload.auth,
-      user_agent: navigator.userAgent,
-      last_used_at: new Date().toISOString(),
-    });
-
-    if (error) {
-      console.error("push insert error", error);
-      return { ok: false as const, reason: "persist-failed" as const };
+    // Serialize concurrent calls (auto-sync on login + manual enable) to avoid
+    // 23505 duplicate-key races against push_subscriptions_endpoint_key.
+    if (inflightRef.current) {
+      try { await inflightRef.current; } catch {}
     }
 
-    setSubscribed(true);
-    return { ok: true as const };
+    const run = (async () => {
+      // Use a SECURITY DEFINER RPC that atomically reassigns the endpoint to the
+      // current user. This avoids the RLS gap where a row owned by another user
+      // (or a stale row) blocks the insert with a unique-constraint violation.
+      const { error } = await supabase.rpc("upsert_push_subscription", {
+        _endpoint: endpointPayload.endpoint,
+        _p256dh: endpointPayload.p256dh,
+        _auth: endpointPayload.auth,
+        _user_agent: navigator.userAgent,
+      });
+
+      if (error) {
+        console.error("push upsert error", error);
+        return { ok: false as const, reason: "persist-failed" as const };
+      }
+
+      setSubscribed(true);
+      return { ok: true as const };
+    })();
+
+    inflightRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (inflightRef.current === run) inflightRef.current = null;
+    }
   }, [user]);
 
   useEffect(() => {
