@@ -1466,6 +1466,15 @@ export type Database = {
         }
         Returns: string
       }
+      upsert_push_subscription: {
+        Args: {
+          _auth: string
+          _endpoint: string
+          _p256dh: string
+          _user_agent: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "seller" | "buyer" | "agent" | "driver"
