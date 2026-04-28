@@ -50,6 +50,19 @@ interface WithdrawalRow {
   initiator_name?: string;
 }
 
+interface LedgerRow {
+  id: string;
+  user_id: string;
+  entry_type: string;
+  amount: number;
+  balance_after: number;
+  description: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  locked: boolean;
+  created_at: string;
+}
+
 const AdminWalletManagement = () => {
   const { user } = useAuth();
   const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([]);
@@ -74,6 +87,33 @@ const AdminWalletManagement = () => {
   const [initiateOpen, setInitiateOpen] = useState(false);
   const [initiateForm, setInitiateForm] = useState({ user_id: "", amount: "", destination: "", notes: "" });
   const [initiating, setInitiating] = useState(false);
+
+  // Per-user ledger drilldown
+  const [ledgerUser, setLedgerUser] = useState<WalletRow | null>(null);
+  const [ledgerRows, setLedgerRows] = useState<LedgerRow[]>([]);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerType, setLedgerType] = useState<string>("all");
+
+  // Platform commission summary
+  const [platformBalance, setPlatformBalance] = useState(0);
+  const [platformCommission, setPlatformCommission] = useState(0);
+  const [platformPaidOut, setPlatformPaidOut] = useState(0);
+  const [platformOwnerId, setPlatformOwnerId] = useState<string | null>(null);
+
+  const openLedger = async (w: WalletRow) => {
+    setLedgerUser(w);
+    setLedgerType("all");
+    setLedgerLoading(true);
+    const { data } = await supabase
+      .from("wallet_ledger")
+      .select("*")
+      .eq("user_id", w.user_id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    setLedgerRows((data as LedgerRow[]) || []);
+    setLedgerLoading(false);
+  };
+
 
   const load = async () => {
     setLoading(true);
