@@ -611,6 +611,7 @@ export type Database = {
           commission_snapshot: Json
           created_at: string
           delivery_address: string | null
+          delivery_description: string | null
           delivery_distance_km: number | null
           delivery_lat: number | null
           delivery_lng: number | null
@@ -636,6 +637,7 @@ export type Database = {
           commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
+          delivery_description?: string | null
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
@@ -661,6 +663,7 @@ export type Database = {
           commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
+          delivery_description?: string | null
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
@@ -1450,32 +1453,19 @@ export type Database = {
         }
         Returns: boolean
       }
-      post_wallet_entry:
-        | {
-            Args: {
-              _amount: number
-              _created_by: string
-              _description: string
-              _entry_type: string
-              _reference_id: string
-              _reference_type: string
-              _user_id: string
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              _amount: number
-              _created_by: string
-              _description: string
-              _entry_type: string
-              _locked?: boolean
-              _reference_id: string
-              _reference_type: string
-              _user_id: string
-            }
-            Returns: string
-          }
+      post_wallet_entry: {
+        Args: {
+          _amount: number
+          _created_by: string
+          _description: string
+          _entry_type: string
+          _locked?: boolean
+          _reference_id: string
+          _reference_type: string
+          _user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "seller" | "buyer" | "agent" | "driver"
