@@ -41,7 +41,7 @@ const FeaturedProducts = () => {
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {products.slice(0, 12).map((product, i) => (
-              <div key={product.id} className="snap-start shrink-0 w-[160px]">
+              <div key={product.id} className="snap-start shrink-0 w-[88%]">
                 <ProductCard product={product} index={i} />
               </div>
             ))}
