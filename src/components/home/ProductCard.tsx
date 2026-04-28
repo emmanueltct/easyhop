@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote, Store, Package } from "lucide-react";
+import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
@@ -27,20 +27,17 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const lowestVariation = activeVariations.length > 0
     ? activeVariations.reduce((min, v) => v.price < min.price ? v : min, activeVariations[0])
     : null;
-  // Apply embedded commission to the displayed price
   const rawPrice = lowestVariation?.price || 0;
   const lowestPrice = applyCommission(rawPrice, selectedMarket);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
 
-  // Count distinct markets where product is available (active listings)
   const availableMarketIds = Array.from(
     new Set(product.marketPrices.filter((mp) => mp.status === "active").map((mp) => mp.marketId))
   );
   const marketCount = availableMarketIds.length;
   const currentMarketName = markets.find((m) => m.id === selectedMarket)?.name;
 
-  // Count distinct unit options across all active listings of this product
   const unitOptions = Array.from(
     new Set(
       product.marketPrices
@@ -50,7 +47,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   );
   const hasMultipleUnits = unitOptions.length > 1;
 
-  // Check discount
   const discountInfo = pricing?.listingId
     ? getDiscountedPrice(pricing.listingId, lowestPrice)
     : { finalPrice: lowestPrice, hasDiscount: false, discountPercent: 0, originalPrice: lowestPrice };
@@ -71,118 +67,150 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ duration: 0.4, delay: index * 0.08 }}
+      transition={{ duration: 0.35, delay: Math.min(index * 0.05, 0.3) }}
     >
-      <div className={`group overflow-hidden rounded-2xl border shadow-market transition-all hover:shadow-card-hover min-w-0 ${discountInfo.hasDiscount ? "bg-destructive/5 border-destructive/20" : "bg-card"}`}>
-        <Link to={`/products/${product.id}`} className="relative block aspect-[4/3] overflow-hidden bg-muted">
-          {product.image_url ? (
-            <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full items-center justify-center text-7xl">🛒</div>
-          )}
-          {pricing && !isAvailable && (
-            <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
-              <span className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
-                {pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
-              </span>
-            </div>
-          )}
-          {discountInfo.hasDiscount && (
-            <div className="absolute left-2 top-2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
-              -{discountInfo.discountPercent}%
-            </div>
-          )}
-          {product.allowAmountRequest && !discountInfo.hasDiscount && (
-            <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
-              <Banknote className="h-3 w-3" /> By Amount
-            </div>
-          )}
-          <button
-            onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
-            className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full transition-all ${
-              wishlisted
-                ? "bg-destructive/90 text-destructive-foreground"
-                : "bg-background/80 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"
-            }`}
-          >
-            <Heart className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`} />
-          </button>
-        </Link>
+      <Link
+        to={`/products/${product.id}`}
+        className={`group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
+          discountInfo.hasDiscount ? "border-destructive/30" : ""
+        }`}
+      >
+        {/* MOBILE: horizontal layout (image left, info right). DESKTOP (sm+): vertical card */}
+        <div className="flex sm:block">
+          {/* Image */}
+          <div className="relative w-32 shrink-0 sm:w-full aspect-square sm:aspect-[4/3] overflow-hidden bg-muted">
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={product.name}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                loading="lazy"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center text-5xl">🛒</div>
+            )}
 
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="text-xs font-medium text-primary">{product.category}</span>
-              <h3 className="mt-0.5 font-bold text-card-foreground">{product.name}</h3>
-            </div>
+            {pricing && !isAvailable && (
+              <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
+                <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
+                  {pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
+                </span>
+              </div>
+            )}
+
+            {discountInfo.hasDiscount && (
+              <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
+                <Sparkles className="h-3 w-3" /> {discountInfo.discountPercent}% OFF
+              </div>
+            )}
+            {product.allowAmountRequest && !discountInfo.hasDiscount && (
+              <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary/95 px-2 py-0.5 text-[10px] font-medium text-primary-foreground shadow">
+                <Banknote className="h-3 w-3" /> Pay by amount
+              </div>
+            )}
+
+            <button
+              onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
+              aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur transition-all ${
+                wishlisted
+                  ? "bg-destructive text-destructive-foreground shadow"
+                  : "bg-background/80 text-muted-foreground hover:text-destructive"
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`} />
+            </button>
           </div>
 
-          {/* Seller name hidden — only admins can see seller on product detail page */}
+          {/* Info */}
+          <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
+                {product.category}
+              </span>
+              <h3 className="mt-0.5 font-bold text-card-foreground line-clamp-2 leading-tight text-[15px] sm:text-base">
+                {product.name}
+              </h3>
 
-          {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {currentMarketName && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-full truncate">
-                  <Store className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{currentMarketName}</span>
-                </span>
-              )}
-              {marketCount > 1 && (
-                <Link
-                  to={`/products/${product.id}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/20 transition-colors"
-                  title="Available in multiple markets at different prices"
-                >
-                  <Store className="h-3 w-3" />
-                  Available in {marketCount} markets
-                </Link>
-              )}
-              {hasMultipleUnits && (
-                <Link
-                  to={`/products/${product.id}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-accent/40 px-2 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-accent/60 transition-colors"
-                  title="Other unit/pack options available"
-                >
-                  <Package className="h-3 w-3" />
-                  {unitOptions.length} unit options
-                </Link>
-              )}
-            </div>
-          )}
-
-          <div className="mt-3 flex items-center justify-between">
-            <div>
-              {lowestPrice > 0 ? (
-                <>
-                  {discountInfo.hasDiscount ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg font-extrabold text-foreground">{discountInfo.finalPrice.toLocaleString()} RWF</span>
-                      <span className="text-sm text-muted-foreground line-through">{discountInfo.originalPrice.toLocaleString()}</span>
-                    </div>
-                  ) : (
-                    <span className="text-lg font-extrabold text-foreground">{lowestPrice.toLocaleString()} RWF</span>
-                  )}
-                  {activeVariations.length > 0 && (
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      / {activeVariations[0].quantity} {activeVariations[0].unit}
+              {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {currentMarketName && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground max-w-[140px] truncate">
+                      <Store className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{currentMarketName}</span>
                     </span>
                   )}
-                </>
-              ) : (
-                <span className="text-sm text-muted-foreground">No pricing</span>
+                  {marketCount > 1 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                      title="Compare prices across markets"
+                    >
+                      <Store className="h-3 w-3" />
+                      In {marketCount} markets
+                    </span>
+                  )}
+                  {hasMultipleUnits && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400"
+                      title="Multiple sizes/packs available"
+                    >
+                      <Tag className="h-3 w-3" />
+                      More sizes
+                    </span>
+                  )}
+                </div>
               )}
             </div>
-            {isAvailable && lowestVariation && (
-              <Button size="sm" className="rounded-xl h-9 w-9 p-0" onClick={handleAddToCart}>
-                <ShoppingCart className="h-4 w-4" />
-              </Button>
-            )}
+
+            <div className="flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                {lowestPrice > 0 ? (
+                  <>
+                    {discountInfo.hasDiscount ? (
+                      <>
+                        <div className="text-base sm:text-lg font-extrabold text-foreground leading-none">
+                          {discountInfo.finalPrice.toLocaleString()}
+                          <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground line-through">
+                          {discountInfo.originalPrice.toLocaleString()} RWF
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-base sm:text-lg font-extrabold text-foreground leading-none">
+                        {lowestPrice.toLocaleString()}
+                        <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
+                      </div>
+                    )}
+                    {activeVariations.length > 0 && (
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        per {activeVariations[0].quantity} {activeVariations[0].unit}
+                        {marketCount > 1 && <span className="text-primary"> · from</span>}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No pricing yet</span>
+                )}
+              </div>
+
+              {isAvailable && lowestVariation && (
+                <Button
+                  size="sm"
+                  className="rounded-xl h-9 w-9 p-0 shrink-0 shadow"
+                  onClick={handleAddToCart}
+                  aria-label="Add to cart"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </Link>
     </motion.div>
   );
 };

@@ -12,7 +12,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2, ArrowUp } from "lucide-react";
+import { CheckCircle2, XCircle, DollarSign, Wallet, Download, Loader2, ArrowUp, History, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPrice } from "@/lib/formatters";
@@ -50,6 +50,19 @@ interface WithdrawalRow {
   initiator_name?: string;
 }
 
+interface LedgerRow {
+  id: string;
+  user_id: string;
+  entry_type: string;
+  amount: number;
+  balance_after: number;
+  description: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  locked: boolean;
+  created_at: string;
+}
+
 const AdminWalletManagement = () => {
   const { user } = useAuth();
   const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([]);
@@ -74,6 +87,33 @@ const AdminWalletManagement = () => {
   const [initiateOpen, setInitiateOpen] = useState(false);
   const [initiateForm, setInitiateForm] = useState({ user_id: "", amount: "", destination: "", notes: "" });
   const [initiating, setInitiating] = useState(false);
+
+  // Per-user ledger drilldown
+  const [ledgerUser, setLedgerUser] = useState<WalletRow | null>(null);
+  const [ledgerRows, setLedgerRows] = useState<LedgerRow[]>([]);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerType, setLedgerType] = useState<string>("all");
+
+  // Platform commission summary
+  const [platformBalance, setPlatformBalance] = useState(0);
+  const [platformCommission, setPlatformCommission] = useState(0);
+  const [platformPaidOut, setPlatformPaidOut] = useState(0);
+  const [platformOwnerId, setPlatformOwnerId] = useState<string | null>(null);
+
+  const openLedger = async (w: WalletRow) => {
+    setLedgerUser(w);
+    setLedgerType("all");
+    setLedgerLoading(true);
+    const { data } = await supabase
+      .from("wallet_ledger")
+      .select("*")
+      .eq("user_id", w.user_id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    setLedgerRows((data as LedgerRow[]) || []);
+    setLedgerLoading(false);
+  };
+
 
   const load = async () => {
     setLoading(true);
@@ -157,6 +197,30 @@ const AdminWalletManagement = () => {
     });
 
     setWallets(Array.from(summary.values()).sort((a, b) => b.balance - a.balance));
+
+    // Platform commission wallet — owner stored in platform_wallet_owner
+    const { data: ownerRow } = await supabase
+      .from("platform_wallet_owner")
+      .select("owner_user_id")
+      .eq("id", 1)
+      .maybeSingle();
+    const ownerId = (ownerRow as any)?.owner_user_id || null;
+    setPlatformOwnerId(ownerId);
+    if (ownerId) {
+      const platformSummary = summary.get(ownerId);
+      setPlatformBalance(platformSummary?.balance || 0);
+      // Sum all commission entries across the system (platform earnings)
+      const totalCommission = (ledger || [])
+        .filter((r: any) => r.entry_type === "commission")
+        .reduce((s: number, r: any) => s + r.amount, 0);
+      setPlatformCommission(totalCommission);
+      // Platform paid out via withdrawals
+      const platformPaid = (w || [])
+        .filter((x: any) => x.user_id === ownerId && x.status === "paid")
+        .reduce((s: number, x: any) => s + (x.payment_amount ?? x.amount), 0);
+      setPlatformPaidOut(platformPaid);
+    }
+
     setLoading(false);
   };
 
@@ -311,6 +375,46 @@ const AdminWalletManagement = () => {
 
   return (
     <div className="space-y-6">
+      {/* Platform commission wallet */}
+      <Card className="border-primary/30 bg-primary/5">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5 text-primary" /> Platform commission wallet
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <div className="text-xs text-muted-foreground">Total commission earned</div>
+              <div className="text-2xl font-bold">{formatPrice(platformCommission)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Total withdrawn</div>
+              <div className="text-2xl font-bold">{formatPrice(platformPaidOut)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Available balance</div>
+              <div className="text-2xl font-bold text-primary">{formatPrice(platformBalance)}</div>
+            </div>
+          </div>
+          {platformOwnerId && (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const w = wallets.find((x) => x.user_id === platformOwnerId);
+                  if (w) openLedger(w);
+                  else toast.error("No ledger entries for the platform wallet yet");
+                }}
+              >
+                <History className="mr-1 h-4 w-4" /> View platform ledger
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
@@ -363,11 +467,12 @@ const AdminWalletManagement = () => {
                   <th className="py-2 pr-4 text-right">Paid</th>
                   <th className="py-2 pr-4 text-right">Pending</th>
                   <th className="py-2 pr-4 text-right">Balance</th>
+                  <th className="py-2 pr-4 text-right">Ledger</th>
                 </tr>
               </thead>
               <tbody>
                 {wallets.map((w) => (
-                  <tr key={w.user_id} className="border-b last:border-0">
+                  <tr key={w.user_id} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="py-2 pr-4">
                       <div className="font-medium">{w.full_name}</div>
                       <div className="text-xs text-muted-foreground">{w.email}</div>
@@ -377,11 +482,16 @@ const AdminWalletManagement = () => {
                     <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.total_paid)}</td>
                     <td className="py-2 pr-4 text-right font-mono">{formatPrice(w.pending)}</td>
                     <td className="py-2 pr-4 text-right font-mono font-semibold">{formatPrice(w.balance)}</td>
+                    <td className="py-2 pr-4 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => openLedger(w)}>
+                        <History className="mr-1 h-4 w-4" /> View
+                      </Button>
+                    </td>
                   </tr>
                 ))}
                 {wallets.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-6 text-center text-muted-foreground">
                       No wallets yet
                     </td>
                   </tr>
@@ -547,6 +657,157 @@ const AdminWalletManagement = () => {
             <Button onClick={submitAction} disabled={submitting}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {submitting ? "Working..." : "Confirm"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Per-user ledger drilldown — full balance traceability */}
+      <Dialog open={!!ledgerUser} onOpenChange={(o) => !o && setLedgerUser(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" /> Wallet ledger — {ledgerUser?.full_name}
+            </DialogTitle>
+            <DialogDescription>
+              Full audit trail of every transaction. Current balance:{" "}
+              <span className="font-semibold text-foreground">{formatPrice(ledgerUser?.balance || 0)}</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-44">
+              <Label className="text-xs">Filter by type</Label>
+              <Select value={ledgerType} onValueChange={setLedgerType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All entries</SelectItem>
+                  <SelectItem value="earning">Earnings</SelectItem>
+                  <SelectItem value="commission">Commission</SelectItem>
+                  <SelectItem value="refund_credit">Refund credits</SelectItem>
+                  <SelectItem value="withdrawal_pending">Withdrawals (pending)</SelectItem>
+                  <SelectItem value="withdrawal_paid">Withdrawals (paid)</SelectItem>
+                  <SelectItem value="withdrawal_reversed">Withdrawals (reversed)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="overflow-y-auto flex-1 -mx-6 px-6">
+            {ledgerLoading ? (
+              <div className="py-8 text-center text-muted-foreground">Loading ledger...</div>
+            ) : ledgerRows.length === 0 ? (
+              <div className="py-8 text-center text-muted-foreground">No ledger entries</div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-background text-left text-xs uppercase text-muted-foreground border-b">
+                  <tr>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Type</th>
+                    <th className="py-2 pr-3">Description</th>
+                    <th className="py-2 pr-3 text-right">Amount</th>
+                    <th className="py-2 pr-3 text-right">Balance after</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledgerRows
+                    .filter((r) => ledgerType === "all" || r.entry_type === ledgerType)
+                    .map((r) => {
+                      const positive = r.amount >= 0;
+                      return (
+                        <tr key={r.id} className="border-b last:border-0">
+                          <td className="py-2 pr-3 text-xs whitespace-nowrap">
+                            {new Date(r.created_at).toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <Badge variant="outline" className="capitalize text-[10px]">
+                              {r.entry_type.replace(/_/g, " ")}
+                            </Badge>
+                            {r.locked && (
+                              <Badge variant="secondary" className="ml-1 text-[10px]">locked</Badge>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3 text-xs">{r.description}</td>
+                          <td
+                            className={`py-2 pr-3 text-right font-mono font-semibold ${
+                              positive ? "text-emerald-600" : "text-destructive"
+                            }`}
+                          >
+                            {positive ? "+" : ""}
+                            {formatPrice(r.amount)}
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono">{formatPrice(r.balance_after)}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setLedgerUser(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin-initiated withdrawal */}
+      <Dialog open={initiateOpen} onOpenChange={setInitiateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Initiate withdrawal for a user</DialogTitle>
+            <DialogDescription>
+              Create a withdrawal request on behalf of a user. It will be tracked as initiated by admin.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>User</Label>
+              <Select
+                value={initiateForm.user_id}
+                onValueChange={(v) => setInitiateForm((f) => ({ ...f, user_id: v }))}
+              >
+                <SelectTrigger><SelectValue placeholder="Select a user with balance" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {wallets
+                    .filter((w) => w.balance > 0)
+                    .map((w) => (
+                      <SelectItem key={w.user_id} value={w.user_id}>
+                        {w.full_name} · {formatPrice(w.balance)}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Amount (RWF)</Label>
+              <Input
+                type="number"
+                value={initiateForm.amount}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, amount: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Payment destination</Label>
+              <Input
+                placeholder="Mobile money number / account"
+                value={initiateForm.destination}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, destination: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Notes (optional)</Label>
+              <Textarea
+                value={initiateForm.notes}
+                onChange={(e) => setInitiateForm((f) => ({ ...f, notes: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setInitiateOpen(false)}>Cancel</Button>
+            <Button onClick={initiateWithdrawal} disabled={initiating}>
+              {initiating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {initiating ? "Submitting..." : "Create withdrawal"}
             </Button>
           </DialogFooter>
         </DialogContent>
