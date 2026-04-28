@@ -12,6 +12,7 @@ import {
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 const statusLabels: Record<string, string> = {
   in_delivery: "In Delivery", delivered: "Delivered", buyer_confirmed: "Buyer Confirmed", cancelled: "Cancelled",

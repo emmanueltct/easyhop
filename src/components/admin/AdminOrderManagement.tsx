@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { motion, AnimatePresence } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 interface OrderRow {
   id: string;

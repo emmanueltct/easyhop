@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import DeliveryDetails from "@/components/orders/DeliveryDetails";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
