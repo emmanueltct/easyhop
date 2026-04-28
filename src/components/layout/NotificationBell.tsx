@@ -26,8 +26,16 @@ export default function NotificationBell() {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+  const [muted, setMuted] = useState<boolean>(isNotificationMuted());
   const { supported, permission, subscribed, enable, disable } = usePushSubscription();
   const initialLoad = useRef(true);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setNotificationMuted(next);
+    setMuted(next);
+    toast.success(next ? "Notification sounds muted" : "Notification sounds enabled");
+  };
 
   const fetchNotifications = async () => {
     if (!user) return;
