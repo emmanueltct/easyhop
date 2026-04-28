@@ -711,7 +711,12 @@ const AgentDashboard = () => {
   };
 
   /** Group item statuses by seller for picking dialog */
-  const groupItemStatusesBySeller = (items: any[], sellers: Record<string, SellerProfile>, order: any) => {
+  const groupItemStatusesBySeller = (
+    items: any[],
+    sellers: Record<string, SellerProfile>,
+    order: any,
+    productSellerMap: Record<string, string> = {}
+  ) => {
     const cartItems = Array.isArray(order?.cart_snapshot) ? order.cart_snapshot : [];
     const snapItems = Array.isArray(order?.commission_snapshot?.items) ? order.commission_snapshot.items : [];
     const groups: Record<string, { seller: SellerProfile | null; items: any[] }> = {};
@@ -728,9 +733,12 @@ const AgentDashboard = () => {
         const snapItem =
           snapItems.find((si: any) => si.variation_id && si.variation_id === item.variation_id) ||
           snapItems.find((si: any) => si.product_name === item.product_name);
-        const resolvedId = cartItem?.seller_id || snapItem?.seller_id;
+        const fromListings = cartItem?.product_id ? productSellerMap[cartItem.product_id] : null;
+        const resolvedId = cartItem?.seller_id || snapItem?.seller_id || fromListings;
         if (resolvedId && sellers[resolvedId]) {
           seller = sellers[resolvedId];
+          sellerId = resolvedId;
+        } else if (resolvedId) {
           sellerId = resolvedId;
         }
       }
