@@ -104,9 +104,6 @@ const AdminDashboard = () => {
               <p className="text-sm text-muted-foreground">Manage users, markets, products, and orders</p>
             </div>
           </div>
-          <Button variant="outline" onClick={handleGenerateDummyData} disabled={generatingData} className="rounded-xl">
-            {generatingData ? "Generating..." : "🧪 Generate Dummy Data"}
-          </Button>
         </div>
 
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-8">
