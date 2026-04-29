@@ -133,8 +133,10 @@ const WalletPage = () => {
     refresh();
   };
 
-  // Available = balance excluding locked sub-balance and pending withdrawals
-  const available = Math.max(0, balance - lockedBalance - pendingWithdrawals);
+  // Available = current balance excluding locked sub-balance.
+  // Note: pending withdrawals are ALREADY deducted from `balance` via the
+  // `withdrawal_pending` ledger entry, so we must NOT subtract them again.
+  const available = Math.max(0, balance - lockedBalance);
   const isBuyer = role === "buyer" || !role;
   const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
