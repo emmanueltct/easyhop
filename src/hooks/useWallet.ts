@@ -88,8 +88,13 @@ export function useWallet(userId?: string) {
     };
   }, [targetId, refresh]);
 
+  // Total earnings = ONLY money gained from selling products (excludes refund credits)
   const totalEarnings = ledger
-    .filter((e) => (e.entry_type === "earning" || e.entry_type === "refund_credit") && !e.locked)
+    .filter((e) => e.entry_type === "earning" && !e.locked)
+    .reduce((s, e) => s + e.amount, 0);
+  // Approved (unlocked) refund credits — buyer's refunded money now available
+  const totalRefundCredits = ledger
+    .filter((e) => e.entry_type === "refund_credit" && !e.locked)
     .reduce((s, e) => s + e.amount, 0);
   const totalCommission = ledger
     .filter((e) => e.entry_type === "commission")
@@ -107,6 +112,7 @@ export function useWallet(userId?: string) {
   return {
     balance,
     totalEarnings,
+    totalRefundCredits,
     totalCommission,
     lockedBalance,
     totalPaidOut,

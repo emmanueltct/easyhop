@@ -18,6 +18,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/formatters";
+import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
 
 const statusBadge = (status: string) => {
   const map: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; icon: any }> = {
@@ -54,7 +55,7 @@ const entryLabel = (t: string) => {
 const WalletPage = () => {
   const { user, role } = useAuth();
   const navigate = useNavigate();
-  const { balance, totalEarnings, totalCommission, lockedBalance, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
+  const { balance, totalEarnings, totalRefundCredits, totalCommission, lockedBalance, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
     useWallet();
   const [cancelling, setCancelling] = useState<string | null>(null);
 
@@ -234,37 +235,61 @@ const WalletPage = () => {
               </p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">
-                {isBuyer ? "Refund credits" : "Total earnings"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
-            </CardContent>
-          </Card>
-          {isPlatformAdmin ? (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
-                  <Briefcase className="h-3.5 w-3.5" /> Platform commission
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
-              </CardContent>
-            </Card>
+          {isBuyer ? (
+            <>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Refund credits</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalRefundCredits)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">Approved refunds</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Total balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalEarnings + totalRefundCredits)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">Earnings + refunds</p>
+                </CardContent>
+              </Card>
+            </>
           ) : (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
-                <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Total earnings</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">From product sales</p>
+                </CardContent>
+              </Card>
+              {isPlatformAdmin ? (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Briefcase className="h-3.5 w-3.5" /> Platform commission
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
+                    <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </div>
 
@@ -272,7 +297,14 @@ const WalletPage = () => {
           <TabsList>
             <TabsTrigger value="ledger">Ledger</TabsTrigger>
             <TabsTrigger value="withdrawals">Withdrawals</TabsTrigger>
+            {isBuyer && <TabsTrigger value="purchases">My purchases</TabsTrigger>}
           </TabsList>
+
+          {isBuyer && (
+            <TabsContent value="purchases">
+              <BuyerPurchaseReport />
+            </TabsContent>
+          )}
 
           <TabsContent value="ledger">
             <Card>
