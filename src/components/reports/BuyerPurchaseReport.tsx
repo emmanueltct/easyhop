@@ -96,20 +96,42 @@ const BuyerPurchaseReport = () => {
       const out: Row[] = [];
       for (const o of orders || []) {
         const cart = Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [];
+        const orderStatuses = itemStatuses.filter((s: any) => s.order_id === o.id);
         const orderRefunds = (refundsRes.data || [])
           .filter((r: any) => r.order_id === o.id)
           .map((r: any) => ({
             ...r,
             refund_items: (refundItems || []).filter((ri: any) => ri.refund_id === r.id),
           }));
-        const lookup = createRefundLookup(orderRefunds, itemStatuses.filter((s: any) => s.order_id === o.id));
+        const lookup = createRefundLookup(orderRefunds, orderStatuses);
+
+        // Fallback map: product_name -> not_available status row (handles
+        // mismatched seller_id between cart_snapshot and order_item_statuses)
+        const naByName = new Map<string, any>();
+        orderStatuses
+          .filter((s: any) => s.status === "not_available")
+          .forEach((s: any) => {
+            const key = (s.product_name || "").toLowerCase();
+            if (key && !naByName.has(key)) naByName.set(key, s);
+          });
 
         for (const rawItem of cart) {
           const item: any = rawItem;
           const qty = Number(item?.quantity || 0);
           const unit = Number(item?.unit_price || item?.price || 0);
-          const refundAmt = lookup.getRefundAmount(item);
-          const isRefunded = lookup.isRefunded(item);
+          let refundAmt = lookup.getRefundAmount(item);
+          let isRefunded = lookup.isRefunded(item);
+
+          // Fallback: match not_available item by product name within this order
+          if (!isRefunded) {
+            const itemName = (item?.product_name || item?.name || "").toLowerCase();
+            const naMatch = itemName ? naByName.get(itemName) : null;
+            if (naMatch) {
+              refundAmt = Number(naMatch.refund_amount || qty * unit);
+              isRefunded = true;
+            }
+          }
+
           let status: Row["status"] = "pending";
           if (o.status === "cancelled") status = "cancelled";
           else if (isRefunded) status = "refunded";
