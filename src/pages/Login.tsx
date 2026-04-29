@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, Home } from "lucide-react";
+import { useMarkets } from "@/hooks/useMarkets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,8 @@ const Login = () => {
   const { signIn } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { markets } = useMarkets();
+  const marketPills = (markets.length > 0 ? markets.slice(0, 4).map((m) => m.name) : ["Loading markets…"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,8 +82,8 @@ const Login = () => {
           <p className="mt-4 max-w-sm text-lg text-primary-foreground/80">
             Connect with local Rwandan markets. Get the freshest produce delivered to your door.
           </p>
-          <div className="mt-8 flex items-center justify-center gap-4">
-            {["Kimironko", "Nyabugogo", "Kigali"].map((name) => (
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {marketPills.map((name) => (
               <span
                 key={name}
                 className="rounded-full bg-primary-foreground/15 px-4 py-1.5 text-sm font-medium backdrop-blur-sm"
@@ -100,13 +103,17 @@ const Login = () => {
           transition={{ duration: 0.5 }}
           className="w-full max-w-md"
         >
-          {/* Logo */}
-          <Link to="/" className="mb-2 inline-flex items-center gap-2.5 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
-              <Leaf className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
-          </Link>
+          <div className="mb-2 flex items-center justify-between">
+            <Link to="/" className="inline-flex items-center gap-2.5 group">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
+                <Leaf className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
+            </Link>
+            <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <Link to="/"><Home className="h-4 w-4" /> Home</Link>
+            </Button>
+          </div>
 
           <h1 className="mt-6 text-3xl font-bold text-foreground">Welcome back</h1>
           <p className="mt-1 text-muted-foreground">Sign in to continue to your account</p>

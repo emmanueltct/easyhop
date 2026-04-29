@@ -68,8 +68,9 @@ const WalletPage = () => {
     if (!user) return;
     const amt = parseInt(amount, 10);
     if (!amt || amt <= 0) return toast.error("Enter a valid amount");
-    if (amt > balance - pendingWithdrawals) {
-      return toast.error(`Insufficient available balance (max ${formatPrice(balance - pendingWithdrawals)})`);
+    const availableNow = Math.max(0, balance - lockedBalance - pendingWithdrawals);
+    if (amt > availableNow) {
+      return toast.error(`Insufficient available balance (max ${formatPrice(availableNow)})`);
     }
     if (!destination.trim()) return toast.error("Enter the payment destination (phone or account)");
     setSubmitting(true);
