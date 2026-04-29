@@ -69,7 +69,7 @@ const WalletPage = () => {
     if (!user) return;
     const amt = parseInt(amount, 10);
     if (!amt || amt <= 0) return toast.error("Enter a valid amount");
-    const availableNow = Math.max(0, balance - lockedBalance);
+    const availableNow = Math.max(0, balance);
     if (amt > availableNow) {
       return toast.error(`Insufficient available balance (max ${formatPrice(availableNow)})`);
     }
