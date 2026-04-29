@@ -82,8 +82,8 @@ const Login = () => {
           <p className="mt-4 max-w-sm text-lg text-primary-foreground/80">
             Connect with local Rwandan markets. Get the freshest produce delivered to your door.
           </p>
-          <div className="mt-8 flex items-center justify-center gap-4">
-            {["Kimironko", "Nyabugogo", "Kigali"].map((name) => (
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {marketPills.map((name) => (
               <span
                 key={name}
                 className="rounded-full bg-primary-foreground/15 px-4 py-1.5 text-sm font-medium backdrop-blur-sm"
