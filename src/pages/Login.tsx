@@ -103,13 +103,17 @@ const Login = () => {
           transition={{ duration: 0.5 }}
           className="w-full max-w-md"
         >
-          {/* Logo */}
-          <Link to="/" className="mb-2 inline-flex items-center gap-2.5 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
-              <Leaf className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
-          </Link>
+          <div className="mb-2 flex items-center justify-between">
+            <Link to="/" className="inline-flex items-center gap-2.5 group">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
+                <Leaf className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
+            </Link>
+            <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <Link to="/"><Home className="h-4 w-4" /> Home</Link>
+            </Button>
+          </div>
 
           <h1 className="mt-6 text-3xl font-bold text-foreground">Welcome back</h1>
           <p className="mt-1 text-muted-foreground">Sign in to continue to your account</p>
