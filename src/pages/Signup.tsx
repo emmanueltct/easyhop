@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, User, ShoppingBasket, Truck, Store, Phone } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, User, ShoppingBasket, Truck, Store, Phone, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -130,6 +130,15 @@ const Signup = () => {
           transition={{ duration: 0.5 }}
           className="w-full max-w-md"
         >
+          {/* Top bar with Home button */}
+          <div className="mb-4 flex justify-end">
+            <Button asChild variant="ghost" size="sm" className="gap-2 rounded-xl">
+              <Link to="/">
+                <Home className="h-4 w-4" /> Home
+              </Link>
+            </Button>
+          </div>
+
           {/* Logo */}
           <Link to="/" className="mb-2 inline-flex items-center gap-2.5 group">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
