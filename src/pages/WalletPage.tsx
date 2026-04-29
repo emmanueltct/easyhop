@@ -69,7 +69,7 @@ const WalletPage = () => {
     if (!user) return;
     const amt = parseInt(amount, 10);
     if (!amt || amt <= 0) return toast.error("Enter a valid amount");
-    const availableNow = Math.max(0, balance - lockedBalance - pendingWithdrawals);
+    const availableNow = Math.max(0, balance - lockedBalance);
     if (amt > availableNow) {
       return toast.error(`Insufficient available balance (max ${formatPrice(availableNow)})`);
     }
@@ -133,8 +133,10 @@ const WalletPage = () => {
     refresh();
   };
 
-  // Available = balance excluding locked sub-balance and pending withdrawals
-  const available = Math.max(0, balance - lockedBalance - pendingWithdrawals);
+  // Available = current balance excluding locked sub-balance.
+  // Note: pending withdrawals are ALREADY deducted from `balance` via the
+  // `withdrawal_pending` ledger entry, so we must NOT subtract them again.
+  const available = Math.max(0, balance - lockedBalance);
   const isBuyer = role === "buyer" || !role;
   const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
@@ -297,14 +299,12 @@ const WalletPage = () => {
           <TabsList>
             <TabsTrigger value="ledger">Ledger</TabsTrigger>
             <TabsTrigger value="withdrawals">Withdrawals</TabsTrigger>
-            {isBuyer && <TabsTrigger value="purchases">My purchases</TabsTrigger>}
+            <TabsTrigger value="purchases">My purchases</TabsTrigger>
           </TabsList>
 
-          {isBuyer && (
-            <TabsContent value="purchases">
-              <BuyerPurchaseReport />
-            </TabsContent>
-          )}
+          <TabsContent value="purchases">
+            <BuyerPurchaseReport />
+          </TabsContent>
 
           <TabsContent value="ledger">
             <Card>
