@@ -112,6 +112,7 @@ export function useWallet(userId?: string) {
   return {
     balance,
     totalEarnings,
+    totalRefundCredits,
     totalCommission,
     lockedBalance,
     totalPaidOut,
