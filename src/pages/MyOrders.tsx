@@ -318,6 +318,12 @@ const MyOrders = () => {
             </div>
           </div>
         )}
+          </TabsContent>
+
+          <TabsContent value="report">
+            <BuyerPurchaseReport />
+          </TabsContent>
+        </Tabs>
       </main>
       <Footer />
 
