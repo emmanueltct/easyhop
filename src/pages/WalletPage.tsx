@@ -18,7 +18,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/formatters";
-import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
+
 
 const statusBadge = (status: string) => {
   const map: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; icon: any }> = {
