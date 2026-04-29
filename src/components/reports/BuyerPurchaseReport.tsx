@@ -98,9 +98,10 @@ const BuyerPurchaseReport = () => {
           }));
         const lookup = createRefundLookup(orderRefunds, itemStatuses.filter((s: any) => s.order_id === o.id));
 
-        for (const item of cart) {
-          const qty = Number(item.quantity || 0);
-          const unit = Number(item.price || 0);
+        for (const rawItem of cart) {
+          const item: any = rawItem;
+          const qty = Number(item?.quantity || 0);
+          const unit = Number(item?.price || 0);
           const refundAmt = lookup.getRefundAmount(item);
           const isRefunded = lookup.isRefunded(item);
           let status: Row["status"] = "pending";
@@ -114,7 +115,7 @@ const BuyerPurchaseReport = () => {
             market_id: o.market_id,
             market_name: marketMap[o.market_id] || "—",
             driver_name: o.driver_id ? driverMap[o.driver_id] || "—" : "—",
-            product_name: item.name || item.product_name || "Product",
+            product_name: item?.name || item?.product_name || "Product",
             quantity: qty,
             unit_price: unit,
             amount_paid: status === "refunded" ? Math.max(0, qty * unit - refundAmt) : qty * unit,
