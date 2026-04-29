@@ -299,14 +299,12 @@ const WalletPage = () => {
           <TabsList>
             <TabsTrigger value="ledger">Ledger</TabsTrigger>
             <TabsTrigger value="withdrawals">Withdrawals</TabsTrigger>
-            {isBuyer && <TabsTrigger value="purchases">My purchases</TabsTrigger>}
+            <TabsTrigger value="purchases">My purchases</TabsTrigger>
           </TabsList>
 
-          {isBuyer && (
-            <TabsContent value="purchases">
-              <BuyerPurchaseReport />
-            </TabsContent>
-          )}
+          <TabsContent value="purchases">
+            <BuyerPurchaseReport />
+          </TabsContent>
 
           <TabsContent value="ledger">
             <Card>
