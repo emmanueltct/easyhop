@@ -133,10 +133,10 @@ const WalletPage = () => {
     refresh();
   };
 
-  // Available = current balance excluding locked sub-balance.
-  // Note: pending withdrawals are ALREADY deducted from `balance` via the
-  // `withdrawal_pending` ledger entry, so we must NOT subtract them again.
-  const available = Math.max(0, balance - lockedBalance);
+  // Available balance = sum of all UNLOCKED ledger entries (earnings + approved
+  // refund credits − withdrawals already paid/held). When a refund is approved,
+  // its locked entry becomes unlocked and automatically increases this number.
+  const available = Math.max(0, balance);
   const isBuyer = role === "buyer" || !role;
   const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
