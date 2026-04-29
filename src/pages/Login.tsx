@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, Home } from "lucide-react";
+import { useMarkets } from "@/hooks/useMarkets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
