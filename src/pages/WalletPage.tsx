@@ -234,37 +234,61 @@ const WalletPage = () => {
               </p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">
-                {isBuyer ? "Refund credits" : "Total earnings"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
-            </CardContent>
-          </Card>
-          {isPlatformAdmin ? (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
-                  <Briefcase className="h-3.5 w-3.5" /> Platform commission
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
-              </CardContent>
-            </Card>
+          {isBuyer ? (
+            <>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Refund credits</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalRefundCredits)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">Approved refunds</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Total balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalEarnings + totalRefundCredits)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">Earnings + refunds</p>
+                </CardContent>
+              </Card>
+            </>
           ) : (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
-                <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-muted-foreground">Total earnings</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">From product sales</p>
+                </CardContent>
+              </Card>
+              {isPlatformAdmin ? (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Briefcase className="h-3.5 w-3.5" /> Platform commission
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
+                    <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </div>
 
