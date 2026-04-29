@@ -19,6 +19,8 @@ const Login = () => {
   const { signIn } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { markets } = useMarkets();
+  const marketPills = (markets.length > 0 ? markets.slice(0, 4).map((m) => m.name) : ["Loading markets…"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
