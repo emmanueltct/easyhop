@@ -174,6 +174,17 @@ const MyOrders = () => {
           </div>
         </div>
 
+        <Tabs defaultValue="orders" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="orders" className="gap-2">
+              <ShoppingBag className="h-4 w-4" /> Orders
+            </TabsTrigger>
+            <TabsTrigger value="report" className="gap-2">
+              <FileSpreadsheet className="h-4 w-4" /> Purchases report
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="orders" className="space-y-4">
         {/* Mobile card list */}
         <div className="space-y-3 md:hidden">
           {paginated.length === 0 && (
