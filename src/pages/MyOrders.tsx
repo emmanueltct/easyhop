@@ -4,18 +4,20 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store, Loader2 } from "lucide-react";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store, Loader2, FileSpreadsheet } from "lucide-react";
 import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
 import OrderRefundSummary from "@/components/orders/OrderRefundSummary";
 import { useOrderRefunds } from "@/hooks/useOrderRefunds";
+import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
@@ -172,6 +174,17 @@ const MyOrders = () => {
           </div>
         </div>
 
+        <Tabs defaultValue="orders" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="orders" className="gap-2">
+              <ShoppingBag className="h-4 w-4" /> Orders
+            </TabsTrigger>
+            <TabsTrigger value="report" className="gap-2">
+              <FileSpreadsheet className="h-4 w-4" /> Purchases report
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="orders" className="space-y-4">
         {/* Mobile card list */}
         <div className="space-y-3 md:hidden">
           {paginated.length === 0 && (
@@ -305,6 +318,12 @@ const MyOrders = () => {
             </div>
           </div>
         )}
+          </TabsContent>
+
+          <TabsContent value="report">
+            <BuyerPurchaseReport />
+          </TabsContent>
+        </Tabs>
       </main>
       <Footer />
 

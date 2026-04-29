@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Download, Loader2, FileSpreadsheet } from "lucide-react";
+import { Download, Loader2, FileSpreadsheet, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPrice, formatDateTime } from "@/lib/formatters";
 import { createRefundLookup } from "@/lib/refund-utils";
 import * as XLSX from "xlsx";
@@ -21,11 +21,15 @@ type Row = {
   driver_name: string;
   product_name: string;
   quantity: number;
+  unit: string;
+  unit_quantity: number;
   unit_price: number;
   amount_paid: number;
   status: "picked" | "refunded" | "pending" | "cancelled";
   refund_amount: number;
 };
+
+const PAGE_SIZE = 15;
 
 const BuyerPurchaseReport = () => {
   const { user } = useAuth();
@@ -36,6 +40,8 @@ const BuyerPurchaseReport = () => {
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!user) return;
@@ -56,7 +62,7 @@ const BuyerPurchaseReport = () => {
           ? supabase.from("markets").select("id, name").in("id", marketIds as any)
           : Promise.resolve({ data: [] as any[] }),
         driverIds.length
-          ? supabase.from("drivers").select("id, user_id").in("id", driverIds as any)
+          ? supabase.from("drivers").select("id, user_id, name").in("id", driverIds as any)
           : Promise.resolve({ data: [] as any[] }),
         orderIds.length
           ? supabase.from("order_item_statuses").select("*").in("order_id", orderIds)
@@ -82,7 +88,7 @@ const BuyerPurchaseReport = () => {
       const driverMap: Record<string, string> = {};
       (driversRes.data || []).forEach((d: any) => {
         const profile = (driverProfiles || []).find((p: any) => p.user_id === d.user_id);
-        driverMap[d.id] = profile?.full_name || "Driver";
+        driverMap[d.id] = profile?.full_name || d.name || "Driver";
       });
 
       const itemStatuses = itemStatusesRes.data || [];
@@ -101,7 +107,7 @@ const BuyerPurchaseReport = () => {
         for (const rawItem of cart) {
           const item: any = rawItem;
           const qty = Number(item?.quantity || 0);
-          const unit = Number(item?.price || 0);
+          const unit = Number(item?.unit_price || item?.price || 0);
           const refundAmt = lookup.getRefundAmount(item);
           const isRefunded = lookup.isRefunded(item);
           let status: Row["status"] = "pending";
@@ -117,6 +123,8 @@ const BuyerPurchaseReport = () => {
             driver_name: o.driver_id ? driverMap[o.driver_id] || "—" : "—",
             product_name: item?.name || item?.product_name || "Product",
             quantity: qty,
+            unit: item?.unit || "",
+            unit_quantity: Number(item?.unit_quantity || 1),
             unit_price: unit,
             amount_paid: status === "refunded" ? Math.max(0, qty * unit - refundAmt) : qty * unit,
             status,
@@ -142,15 +150,25 @@ const BuyerPurchaseReport = () => {
   }, [rows]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (marketFilter !== "all" && r.market_id !== marketFilter) return false;
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (driverFilter !== "all" && r.driver_name !== driverFilter) return false;
       if (from && new Date(r.date) < new Date(from)) return false;
       if (to && new Date(r.date) > new Date(to + "T23:59:59")) return false;
+      if (q) {
+        const hay = `${r.product_name} ${r.market_name} ${r.driver_name} ${r.order_id.slice(0, 8)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [rows, marketFilter, statusFilter, driverFilter, from, to]);
+  }, [rows, marketFilter, statusFilter, driverFilter, from, to, search]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [marketFilter, statusFilter, driverFilter, from, to, search]);
 
   const totals = useMemo(() => {
     const totalPaid = filtered.reduce((s, r) => s + r.amount_paid, 0);
@@ -159,26 +177,38 @@ const BuyerPurchaseReport = () => {
     return { totalPaid, totalRefunded, totalQty, count: filtered.length };
   }, [filtered]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageRows = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
+
   const exportExcel = () => {
     if (!filtered.length) return toast.error("No data to export");
-    const data = filtered.map((r) => ({
+    const data: any[] = filtered.map((r) => ({
       Date: formatDateTime(r.date),
       "Order ID": r.order_id.slice(0, 8),
       Market: r.market_name,
       Driver: r.driver_name,
       Product: r.product_name,
       Quantity: r.quantity,
+      Unit: r.unit ? `${r.unit_quantity} ${r.unit}` : "",
       "Unit Price (RWF)": r.unit_price,
       "Amount Paid (RWF)": r.amount_paid,
       Status: r.status,
       "Refunded (RWF)": r.refund_amount,
     }));
     data.push({
-      Date: "", "Order ID": "", Market: "", Driver: "", Product: "TOTAL",
+      Date: "",
+      "Order ID": "",
+      Market: "",
+      Driver: "",
+      Product: "TOTAL",
       Quantity: totals.totalQty,
-      "Unit Price (RWF)": "" as any,
+      Unit: "",
+      "Unit Price (RWF)": "",
       "Amount Paid (RWF)": totals.totalPaid,
-      Status: "" as any,
+      Status: "",
       "Refunded (RWF)": totals.totalRefunded,
     });
     const ws = XLSX.utils.json_to_sheet(data);
@@ -196,7 +226,11 @@ const BuyerPurchaseReport = () => {
       pending: "bg-amber-100 text-amber-800",
       cancelled: "bg-muted text-muted-foreground",
     };
-    return <Badge className={`${map[s]} capitalize`} variant="outline">{s}</Badge>;
+    return (
+      <Badge className={`${map[s]} capitalize`} variant="outline">
+        {s}
+      </Badge>
+    );
   };
 
   return (
@@ -211,21 +245,40 @@ const BuyerPurchaseReport = () => {
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by product, market, driver, or order ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <div>
             <Label className="text-xs">Market</Label>
             <Select value={marketFilter} onValueChange={setMarketFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All markets</SelectItem>
-                {markets.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+                {markets.map(([id, name]) => (
+                  <SelectItem key={id} value={id}>
+                    {name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
           <div>
             <Label className="text-xs">Status</Label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All</SelectItem>
                 <SelectItem value="picked">Picked</SelectItem>
@@ -238,10 +291,16 @@ const BuyerPurchaseReport = () => {
           <div>
             <Label className="text-xs">Driver</Label>
             <Select value={driverFilter} onValueChange={setDriverFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All drivers</SelectItem>
-                {drivers.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                {drivers.map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {d}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -281,40 +340,76 @@ const BuyerPurchaseReport = () => {
         ) : filtered.length === 0 ? (
           <div className="text-center text-muted-foreground py-10">No purchases match your filters.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground border-b">
-                <tr>
-                  <th className="py-2 pr-4">Date</th>
-                  <th className="py-2 pr-4">Market</th>
-                  <th className="py-2 pr-4">Driver</th>
-                  <th className="py-2 pr-4">Product</th>
-                  <th className="py-2 pr-4 text-right">Qty</th>
-                  <th className="py-2 pr-4 text-right">Paid</th>
-                  <th className="py-2 pr-4 text-right">Refunded</th>
-                  <th className="py-2 pr-4">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r, i) => (
-                  <tr key={i} className="border-b last:border-0">
-                    <td className="py-2 pr-4 whitespace-nowrap">{formatDateTime(r.date)}</td>
-                    <td className="py-2 pr-4">{r.market_name}</td>
-                    <td className="py-2 pr-4">{r.driver_name}</td>
-                    <td className={`py-2 pr-4 ${r.status === "refunded" ? "line-through text-muted-foreground" : ""}`}>
-                      {r.product_name}
-                    </td>
-                    <td className="py-2 pr-4 text-right font-mono">{r.quantity}</td>
-                    <td className="py-2 pr-4 text-right font-mono">{formatPrice(r.amount_paid)}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-destructive">
-                      {r.refund_amount > 0 ? formatPrice(r.refund_amount) : "—"}
-                    </td>
-                    <td className="py-2 pr-4">{statusBadge(r.status)}</td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                  <tr>
+                    <th className="py-2 pr-4">Date</th>
+                    <th className="py-2 pr-4">Order</th>
+                    <th className="py-2 pr-4">Market</th>
+                    <th className="py-2 pr-4">Driver</th>
+                    <th className="py-2 pr-4">Product</th>
+                    <th className="py-2 pr-4 text-right">Qty</th>
+                    <th className="py-2 pr-4">Unit</th>
+                    <th className="py-2 pr-4 text-right">Unit price</th>
+                    <th className="py-2 pr-4 text-right">Paid</th>
+                    <th className="py-2 pr-4 text-right">Refunded</th>
+                    <th className="py-2 pr-4">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pageRows.map((r, i) => (
+                    <tr key={i} className="border-b last:border-0">
+                      <td className="py-2 pr-4 whitespace-nowrap">{formatDateTime(r.date)}</td>
+                      <td className="py-2 pr-4 font-mono text-xs">#{r.order_id.slice(0, 8)}</td>
+                      <td className="py-2 pr-4">{r.market_name}</td>
+                      <td className="py-2 pr-4">{r.driver_name}</td>
+                      <td className={`py-2 pr-4 ${r.status === "refunded" ? "line-through text-muted-foreground" : ""}`}>
+                        {r.product_name}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono">{r.quantity}</td>
+                      <td className="py-2 pr-4 text-xs text-muted-foreground">
+                        {r.unit ? `${r.unit_quantity} ${r.unit}` : "—"}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono">{formatPrice(r.unit_price)}</td>
+                      <td className="py-2 pr-4 text-right font-mono font-semibold">{formatPrice(r.amount_paid)}</td>
+                      <td className="py-2 pr-4 text-right font-mono text-destructive">
+                        {r.refund_amount > 0 ? formatPrice(r.refund_amount) : "—"}
+                      </td>
+                      <td className="py-2 pr-4">{statusBadge(r.status)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-2">
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {totalPages} · {filtered.length} items
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

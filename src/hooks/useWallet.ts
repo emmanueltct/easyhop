@@ -59,7 +59,14 @@ export function useWallet(userId?: string) {
     const ledgerData = (l as LedgerEntry[]) || [];
     setLedger(ledgerData);
     setWithdrawals((w as WithdrawalRequest[]) || []);
-    setBalance(ledgerData.length > 0 ? ledgerData[0].balance_after : 0);
+    // Authoritative balance = sum of all UNLOCKED ledger entries.
+    // (earnings + approved refund_credits + withdrawal holds/reversals/paid markers)
+    // This automatically reflects: refunds becoming available once approved
+    // and withdrawals reducing the balance.
+    const computed = ledgerData
+      .filter((e) => !e.locked)
+      .reduce((s, e) => s + (e.amount || 0), 0);
+    setBalance(computed);
     setLoading(false);
   }, [targetId]);
 

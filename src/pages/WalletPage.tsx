@@ -18,7 +18,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/formatters";
-import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
+
 
 const statusBadge = (status: string) => {
   const map: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; icon: any }> = {
@@ -69,7 +69,7 @@ const WalletPage = () => {
     if (!user) return;
     const amt = parseInt(amount, 10);
     if (!amt || amt <= 0) return toast.error("Enter a valid amount");
-    const availableNow = Math.max(0, balance - lockedBalance);
+    const availableNow = Math.max(0, balance);
     if (amt > availableNow) {
       return toast.error(`Insufficient available balance (max ${formatPrice(availableNow)})`);
     }
@@ -133,10 +133,10 @@ const WalletPage = () => {
     refresh();
   };
 
-  // Available = current balance excluding locked sub-balance.
-  // Note: pending withdrawals are ALREADY deducted from `balance` via the
-  // `withdrawal_pending` ledger entry, so we must NOT subtract them again.
-  const available = Math.max(0, balance - lockedBalance);
+  // Available balance = sum of all UNLOCKED ledger entries (earnings + approved
+  // refund credits − withdrawals already paid/held). When a refund is approved,
+  // its locked entry becomes unlocked and automatically increases this number.
+  const available = Math.max(0, balance);
   const isBuyer = role === "buyer" || !role;
   const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
@@ -299,12 +299,8 @@ const WalletPage = () => {
           <TabsList>
             <TabsTrigger value="ledger">Ledger</TabsTrigger>
             <TabsTrigger value="withdrawals">Withdrawals</TabsTrigger>
-            <TabsTrigger value="purchases">My purchases</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="purchases">
-            <BuyerPurchaseReport />
-          </TabsContent>
 
           <TabsContent value="ledger">
             <Card>
