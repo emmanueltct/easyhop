@@ -1382,14 +1382,23 @@ export type Database = {
           buyer_user_id: string | null
           commission: number
           created_at: string
+          delivery_description: string | null
+          delivery_location: string | null
           district_id: string
           id: string
           notes: string | null
+          payer_name: string | null
+          payer_phone: string | null
+          payer_same: boolean
+          receiver_name: string | null
+          receiver_phone: string | null
+          receiver_same: boolean
           refund_amount: number
           sector_id: string
           status: string
           subtotal: number
           total_paid: number
+          tracking_code: string | null
           transport: number
           updated_at: string
           vendor_id: string
@@ -1401,14 +1410,23 @@ export type Database = {
           buyer_user_id?: string | null
           commission?: number
           created_at?: string
+          delivery_description?: string | null
+          delivery_location?: string | null
           district_id: string
           id?: string
           notes?: string | null
+          payer_name?: string | null
+          payer_phone?: string | null
+          payer_same?: boolean
+          receiver_name?: string | null
+          receiver_phone?: string | null
+          receiver_same?: boolean
           refund_amount?: number
           sector_id: string
           status?: string
           subtotal?: number
           total_paid?: number
+          tracking_code?: string | null
           transport?: number
           updated_at?: string
           vendor_id: string
@@ -1420,14 +1438,23 @@ export type Database = {
           buyer_user_id?: string | null
           commission?: number
           created_at?: string
+          delivery_description?: string | null
+          delivery_location?: string | null
           district_id?: string
           id?: string
           notes?: string | null
+          payer_name?: string | null
+          payer_phone?: string | null
+          payer_same?: boolean
+          receiver_name?: string | null
+          receiver_phone?: string | null
+          receiver_same?: boolean
           refund_amount?: number
           sector_id?: string
           status?: string
           subtotal?: number
           total_paid?: number
+          tracking_code?: string | null
           transport?: number
           updated_at?: string
           vendor_id?: string
@@ -1643,36 +1670,45 @@ export type Database = {
       }
       village_vendors: {
         Row: {
+          auth_created_at: string | null
           blocked: boolean
           business_area_id: string
           business_name: string | null
           commission_percent: number
           created_at: string
+          email: string | null
           id: string
+          must_change_password: boolean
           name: string
           phone: string
           updated_at: string
           user_id: string | null
         }
         Insert: {
+          auth_created_at?: string | null
           blocked?: boolean
           business_area_id: string
           business_name?: string | null
           commission_percent?: number
           created_at?: string
+          email?: string | null
           id?: string
+          must_change_password?: boolean
           name: string
           phone: string
           updated_at?: string
           user_id?: string | null
         }
         Update: {
+          auth_created_at?: string | null
           blocked?: boolean
           business_area_id?: string
           business_name?: string | null
           commission_percent?: number
           created_at?: string
+          email?: string | null
           id?: string
+          must_change_password?: boolean
           name?: string
           phone?: string
           updated_at?: string
@@ -1898,6 +1934,44 @@ export type Database = {
           _user_agent: string
         }
         Returns: string
+      }
+      village_generate_tracking_code: { Args: never; Returns: string }
+      village_lookup_orders: {
+        Args: { _code: string; _phone: string }
+        Returns: {
+          business_area_id: string
+          buyer_name: string
+          buyer_phone: string
+          buyer_user_id: string | null
+          commission: number
+          created_at: string
+          delivery_description: string | null
+          delivery_location: string | null
+          district_id: string
+          id: string
+          notes: string | null
+          payer_name: string | null
+          payer_phone: string | null
+          payer_same: boolean
+          receiver_name: string | null
+          receiver_phone: string | null
+          receiver_same: boolean
+          refund_amount: number
+          sector_id: string
+          status: string
+          subtotal: number
+          total_paid: number
+          tracking_code: string | null
+          transport: number
+          updated_at: string
+          vendor_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "village_orders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       village_mark_item_unavailable: {
         Args: { _comment: string; _item_id: string; _refund: number }
