@@ -5,6 +5,7 @@ import VillageLocations from "./VillageLocations";
 import VillageVendorsAdmin from "./VillageVendorsAdmin";
 import VillageProductsAdmin from "./VillageProductsAdmin";
 import VillageVendorProducts from "./VillageVendorProducts";
+import VillageUnitsAdmin from "./VillageUnitsAdmin";
 import VillageOrders from "./VillageOrders";
 import VillageReports from "./VillageReports";
 
@@ -19,6 +20,7 @@ const VillageAdminPanel = () => {
           <TabsTrigger value="vendors">Vendors</TabsTrigger>
           <TabsTrigger value="vendor_products">Vendor Products</TabsTrigger>
           <TabsTrigger value="products">Catalog</TabsTrigger>
+          <TabsTrigger value="units">Units</TabsTrigger>
           <TabsTrigger value="locations">Locations</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
@@ -28,6 +30,7 @@ const VillageAdminPanel = () => {
           <TabsContent value="vendors"><VillageVendorsAdmin /></TabsContent>
           <TabsContent value="vendor_products"><VillageVendorProducts /></TabsContent>
           <TabsContent value="products"><VillageProductsAdmin /></TabsContent>
+          <TabsContent value="units"><VillageUnitsAdmin /></TabsContent>
           <TabsContent value="locations"><VillageLocations /></TabsContent>
           <TabsContent value="settings"><VillageSettings /></TabsContent>
         </div>

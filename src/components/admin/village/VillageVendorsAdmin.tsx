@@ -5,39 +5,80 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Plus, Ban, CheckCircle } from "lucide-react";
+import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X } from "lucide-react";
 import { toast } from "sonner";
 
+interface Vendor {
+  id: string; name: string; business_name: string | null; phone: string;
+  business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null;
+  village_business_areas?: { name: string; village_sectors?: { name: string; village_districts?: { name: string } } };
+}
+interface Area {
+  id: string; name: string;
+  sector_id: string;
+  village_sectors?: { name: string; district_id: string; village_districts?: { name: string } };
+}
+
 const VillageVendorsAdmin = () => {
-  const [areas, setAreas] = useState<any[]>([]);
-  const [vendors, setVendors] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5 });
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [form, setForm] = useState({
+    name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5, user_id: "",
+  });
+  const [editId, setEditId] = useState<string | null>(null);
+  const [edit, setEdit] = useState<any>({});
 
   const load = async () => {
-    const { data: a } = await supabase.from("village_business_areas").select("*, village_sectors(name, village_districts(name))").order("name");
-    setAreas(a || []);
-    const { data: v } = await supabase.from("village_vendors").select("*, village_business_areas(name)").order("created_at", { ascending: false });
-    setVendors(v || []);
+    const [a, v] = await Promise.all([
+      supabase.from("village_business_areas").select("*, village_sectors(name, district_id, village_districts(name))").order("name"),
+      supabase.from("village_vendors").select("*, village_business_areas(name, village_sectors(name, village_districts(name)))").order("created_at", { ascending: false }),
+    ]);
+    setAreas((a.data as Area[]) || []);
+    setVendors((v.data as Vendor[]) || []);
   };
   useEffect(() => { load(); }, []);
 
   const add = async () => {
     if (!form.name || !form.phone || !form.business_area_id) return toast.error("Fill required fields");
-    const { error } = await supabase.from("village_vendors").insert(form);
+    const payload: any = {
+      name: form.name, business_name: form.business_name || null, phone: form.phone,
+      business_area_id: form.business_area_id, commission_percent: form.commission_percent,
+    };
+    if (form.user_id.trim()) payload.user_id = form.user_id.trim();
+    const { error } = await supabase.from("village_vendors").insert(payload);
     if (error) return toast.error(error.message);
-    setForm({ name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5 });
+    setForm({ name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5, user_id: "" });
     load();
   };
 
-  const toggleBlock = async (v: any) => {
+  const startEdit = (v: Vendor) => {
+    setEditId(v.id);
+    setEdit({
+      name: v.name, business_name: v.business_name || "", phone: v.phone,
+      business_area_id: v.business_area_id, commission_percent: v.commission_percent,
+      user_id: v.user_id || "",
+    });
+  };
+  const saveEdit = async () => {
+    if (!editId) return;
+    const payload = { ...edit, user_id: edit.user_id?.trim() || null, business_name: edit.business_name || null };
+    const { error } = await supabase.from("village_vendors").update(payload).eq("id", editId);
+    if (error) return toast.error(error.message);
+    setEditId(null); load();
+  };
+
+  const toggleBlock = async (v: Vendor) => {
     await supabase.from("village_vendors").update({ blocked: !v.blocked }).eq("id", v.id);
     load();
   };
   const del = async (id: string) => {
-    if (!confirm("Delete vendor?")) return;
+    if (!confirm("Delete vendor? Their offerings will be removed.")) return;
     await supabase.from("village_vendors").delete().eq("id", id);
     load();
   };
+
+  const areaLabel = (a: Area) =>
+    `${a.village_sectors?.village_districts?.name || "?"} / ${a.village_sectors?.name || "?"} / ${a.name}`;
 
   return (
     <div className="space-y-4">
@@ -49,34 +90,56 @@ const VillageVendorsAdmin = () => {
           <Input placeholder="Phone *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <Input type="number" placeholder="Commission %" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: Number(e.target.value) })} />
           <Select value={form.business_area_id} onValueChange={(v) => setForm({ ...form, business_area_id: v })}>
-            <SelectTrigger><SelectValue placeholder="Business area *" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="Business center *" /></SelectTrigger>
             <SelectContent>
-              {areas.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.village_sectors?.village_districts?.name} / {a.village_sectors?.name} / {a.name}
-                </SelectItem>
-              ))}
+              {areas.map((a) => <SelectItem key={a.id} value={a.id}>{areaLabel(a)}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button onClick={add}><Plus className="h-4 w-4 mr-2" /> Add Vendor</Button>
+          <Input placeholder="User account ID (optional, for self-management)" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} />
         </div>
+        <Button onClick={add} className="mt-3"><Plus className="h-4 w-4 mr-2" /> Add Vendor</Button>
+        <p className="text-xs text-muted-foreground mt-2">Tip: vendors sign in with their phone and a default password = last 6 digits of their phone (set up via the auth flow). Linking a user account ID lets the vendor self-manage their offerings.</p>
       </Card>
 
       <Card className="p-4">
         <h3 className="font-semibold mb-3">Vendors ({vendors.length})</h3>
         <div className="space-y-2">
           {vendors.map((v) => (
-            <div key={v.id} className="flex items-center justify-between p-3 border rounded">
-              <div>
-                <div className="font-medium">{v.business_name || v.name} {v.blocked && <Badge variant="destructive" className="ml-2">Blocked</Badge>}</div>
-                <div className="text-sm text-muted-foreground">{v.phone} • {v.village_business_areas?.name} • {v.commission_percent}% commission</div>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => toggleBlock(v)}>
-                  {v.blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => del(v.id)}><Trash2 className="h-4 w-4" /></Button>
-              </div>
+            <div key={v.id} className="border rounded p-3">
+              {editId === v.id ? (
+                <div className="grid md:grid-cols-2 gap-2">
+                  <Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Name" />
+                  <Input value={edit.business_name} onChange={(e) => setEdit({ ...edit, business_name: e.target.value })} placeholder="Business name" />
+                  <Input value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder="Phone" />
+                  <Input type="number" value={edit.commission_percent} onChange={(e) => setEdit({ ...edit, commission_percent: Number(e.target.value) })} placeholder="Commission %" />
+                  <Select value={edit.business_area_id} onValueChange={(val) => setEdit({ ...edit, business_area_id: val })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{areas.map((a) => <SelectItem key={a.id} value={a.id}>{areaLabel(a)}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Input value={edit.user_id} onChange={(e) => setEdit({ ...edit, user_id: e.target.value })} placeholder="User account ID" />
+                  <div className="flex gap-2 md:col-span-2">
+                    <Button size="sm" onClick={saveEdit}><Check className="h-4 w-4 mr-1" />Save</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setEditId(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-medium">{v.business_name || v.name} {v.blocked && <Badge variant="destructive" className="ml-2">Blocked</Badge>}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {v.phone} • {v.village_business_areas?.village_sectors?.village_districts?.name} / {v.village_business_areas?.village_sectors?.name} / {v.village_business_areas?.name} • {v.commission_percent}% commission
+                      {v.user_id && <> • <span className="text-xs">linked</span></>}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => startEdit(v)}><Pencil className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="sm" onClick={() => toggleBlock(v)}>
+                      {v.blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => del(v.id)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
