@@ -4,7 +4,8 @@
  * Pure functions — easy to test, easy to snapshot into village_orders.pricing_snapshot.
  */
 
-export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage";
+export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage" | "free_above" | "self_pickup_only";
+export type DeliveryChoice = "delivery" | "self_pickup";
 export type CommissionMode = "global_percentage" | "fixed" | "tiered";
 export type CommissionPayer = "buyer" | "vendor";
 
@@ -47,6 +48,8 @@ export interface VendorPricingConfig {
 export interface PricingContext {
   subtotal: number;
   distance_km?: number | null;
+  /** Buyer's choice — defaults to "delivery". When "self_pickup", transport is forced to 0. */
+  delivery_choice?: DeliveryChoice;
 }
 
 export interface PricingResult {
@@ -68,8 +71,19 @@ export function computeTransport(cfg: VendorPricingConfig, ctx: PricingContext):
   const notes: string[] = [];
   let amount = 0;
 
-  // Free-above-threshold short-circuit (any mode except negotiable)
-  if (cfg.transport_mode !== "negotiable" && cfg.transport_free_above != null && ctx.subtotal >= cfg.transport_free_above) {
+  // Buyer chose self-pickup → always free, regardless of vendor mode
+  if (ctx.delivery_choice === "self_pickup") {
+    notes.push("Self-pickup — no transport charged");
+    return { amount: 0, notes };
+  }
+
+  // Free-above-threshold short-circuit (any mode except negotiable / pickup-only)
+  if (
+    cfg.transport_mode !== "negotiable" &&
+    cfg.transport_mode !== "self_pickup_only" &&
+    cfg.transport_free_above != null &&
+    ctx.subtotal >= cfg.transport_free_above
+  ) {
     notes.push(`Free delivery (subtotal ≥ ${cfg.transport_free_above})`);
     return { amount: 0, notes };
   }
@@ -78,6 +92,17 @@ export function computeTransport(cfg: VendorPricingConfig, ctx: PricingContext):
     case "negotiable":
       notes.push("Transport is negotiable — agreed with vendor");
       amount = 0;
+      break;
+    case "self_pickup_only":
+      notes.push("Vendor offers self-pickup only");
+      amount = 0;
+      break;
+    case "free_above":
+      // Below threshold pay fixed amount; above threshold = free (handled above)
+      amount = Math.max(0, Number(cfg.transport_fixed_amount) || 0);
+      if (cfg.transport_free_above != null) {
+        notes.push(`Free above ${cfg.transport_free_above} RWF`);
+      }
       break;
     case "fixed":
       amount = Math.max(0, Number(cfg.transport_fixed_amount) || 0);
@@ -165,10 +190,12 @@ export function vendorPricingFromRow(v: any): VendorPricingConfig {
 
 /** Human-readable label for a transport mode. */
 export const TRANSPORT_MODE_LABELS: Record<TransportMode, string> = {
-  negotiable: "Negotiable",
+  negotiable: "Negotiable (agreed with vendor)",
   fixed: "Fixed amount",
-  distance_range: "Fixed by distance range",
-  percentage: "Percentage of order value",
+  distance_range: "Fixed amount by distance range",
+  percentage: "Percentage by order value range",
+  free_above: "Free delivery above threshold (else fixed)",
+  self_pickup_only: "Self-pickup only (no delivery)",
 };
 
 export const COMMISSION_MODE_LABELS: Record<CommissionMode, string> = {
