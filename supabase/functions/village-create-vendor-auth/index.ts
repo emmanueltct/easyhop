@@ -1,0 +1,98 @@
+// Admin-only edge function to provision an auth user for a village vendor.
+// Uses the service role key to create the auth user, then links it to the
+// village_vendors row. Default password = last 6 digits of the phone number.
+// Vendor is forced to change password on first login.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+    // Verify caller is an admin using their JWT
+    const authHeader = req.headers.get("Authorization") || "";
+    const userClient = createClient(SUPABASE_URL, ANON, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: userErr } = await userClient.auth.getUser();
+    if (userErr || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { data: roleData } = await userClient.rpc("has_role", { _user_id: user.id, _role: "admin" });
+    if (!roleData) {
+      return new Response(JSON.stringify({ error: "Forbidden — admins only" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { vendor_id } = await req.json();
+    if (!vendor_id) {
+      return new Response(JSON.stringify({ error: "vendor_id required" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const { data: vendor, error: vErr } = await admin
+      .from("village_vendors").select("*").eq("id", vendor_id).maybeSingle();
+    if (vErr || !vendor) throw new Error(vErr?.message || "Vendor not found");
+
+    if (vendor.user_id) {
+      return new Response(JSON.stringify({ error: "Vendor already has an account" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Normalize phone for use as identifier
+    const digits = String(vendor.phone || "").replace(/\D/g, "");
+    if (digits.length < 6) throw new Error("Phone number too short");
+    const last6 = digits.slice(-6);
+    const email = `vendor-${digits}@village.local`;
+
+    // Create the auth user (auto-confirm so they can log in immediately)
+    const { data: created, error: cErr } = await admin.auth.admin.createUser({
+      email,
+      password: last6,
+      email_confirm: true,
+      user_metadata: { full_name: vendor.business_name || vendor.name, role: "village_vendor" },
+    });
+    if (cErr) throw new Error(cErr.message);
+    const newUserId = created.user!.id;
+
+    // Link to vendor and reset must_change_password flag
+    const { error: uErr } = await admin
+      .from("village_vendors")
+      .update({
+        user_id: newUserId,
+        email,
+        must_change_password: true,
+        auth_created_at: new Date().toISOString(),
+      })
+      .eq("id", vendor_id);
+    if (uErr) throw new Error(uErr.message);
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        email,
+        default_password: last6,
+        message: `Vendor can sign in with ${email} / ${last6} and will be asked to change password.`,
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
