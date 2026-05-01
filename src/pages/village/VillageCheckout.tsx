@@ -237,7 +237,7 @@ const VillageCheckout = () => {
           <div className="border-t mt-2 pt-2 space-y-1 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{subtotal} RWF</span></div>
             <div className="flex justify-between"><span>Transport</span><span>{transport} RWF</span></div>
-            <div className="flex justify-between"><span>Commission ({vendor?.commission_percent}%)</span><span>{commission} RWF</span></div>
+            <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
             <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
           </div>
         </Card>
