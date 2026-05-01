@@ -156,7 +156,12 @@ const VillageVendorsAdmin = () => {
                       {v.user_id && <> • <span className="text-xs">linked</span></>}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
+                    {!v.user_id && (
+                      <Button variant="default" size="sm" onClick={() => createLogin(v)} title="Create login account">
+                        <KeyRound className="h-4 w-4 mr-1" /> Create login
+                      </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => startEdit(v)}><Pencil className="h-4 w-4" /></Button>
                     <Button variant="outline" size="sm" onClick={() => toggleBlock(v)}>
                       {v.blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
