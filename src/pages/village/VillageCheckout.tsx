@@ -38,6 +38,7 @@ const VillageCheckout = () => {
   const [buyerPhone, setBuyerPhone] = useState("");
 
   // Delivery
+  const [deliveryChoice, setDeliveryChoice] = useState<"delivery" | "self_pickup">("delivery");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [deliveryDescription, setDeliveryDescription] = useState("");
 
@@ -85,12 +86,22 @@ const VillageCheckout = () => {
 
   const subtotal = useMemo(() => cart.items.reduce((s, it) => s + it.quantity * it.unit_price, 0), [cart.items]);
   const pricingCfg = useMemo(() => vendorPricingFromRow(vendor || {}), [vendor]);
+
+  // Force self-pickup if vendor offers no delivery
+  useEffect(() => {
+    if (pricingCfg.transport_mode === "self_pickup_only" && deliveryChoice !== "self_pickup") {
+      setDeliveryChoice("self_pickup");
+    }
+  }, [pricingCfg.transport_mode]);
+
   const pricing = useMemo(
-    () => computePricing(pricingCfg, { subtotal, distance_km: area?.distance_km ?? null }),
-    [pricingCfg, subtotal, area]
+    () => computePricing(pricingCfg, { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice }),
+    [pricingCfg, subtotal, area, deliveryChoice]
   );
-  // Fallback to legacy area transport if vendor uses negotiable + no other config
-  const transport = pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0);
+  // Fallback to legacy area transport only when delivery + negotiable + no engine result
+  const transport = deliveryChoice === "self_pickup"
+    ? 0
+    : (pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0));
   const commission = pricing.commission;
   const grandTotal = subtotal + transport + (pricingCfg.commission_payer === "buyer" ? commission : 0);
 
