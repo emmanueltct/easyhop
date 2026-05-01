@@ -45,7 +45,7 @@ import VillageVendorChangePassword from "./pages/village/VillageVendorChangePass
 import VillageVendorDashboard from "./pages/village/VillageVendorDashboard";
 import VillageVendorOrders from "./pages/village/VillageVendorOrders";
 import VillageVendorProductsPage from "./pages/village/VillageVendorProducts";
-import VillageVendorSettings from "./pages/village/VillageVendorSettings";
+// VillageVendorSettings removed — admin manages pricing now
 import VillageVendorReports from "./pages/village/VillageVendorReports";
 
 const queryClient = new QueryClient();
@@ -102,7 +102,7 @@ const App = () => (
             <Route path="/village/vendor" element={<ProtectedRoute><VillageVendorDashboard /></ProtectedRoute>} />
             <Route path="/village/vendor/orders" element={<ProtectedRoute><VillageVendorOrders /></ProtectedRoute>} />
             <Route path="/village/vendor/products" element={<ProtectedRoute><VillageVendorProductsPage /></ProtectedRoute>} />
-            <Route path="/village/vendor/settings" element={<ProtectedRoute><VillageVendorSettings /></ProtectedRoute>} />
+            {/* Vendor settings route removed — admins manage pricing */}
             <Route path="/village/vendor/reports" element={<ProtectedRoute><VillageVendorReports /></ProtectedRoute>} />
             <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
 
