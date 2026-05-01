@@ -10,13 +10,16 @@ import { ChevronDown, ChevronRight, MessageCircle, AlertTriangle } from "lucide-
 import { toast } from "sonner";
 import { VillageVendorGuard } from "@/hooks/useCurrentVillageVendor";
 
-const STATUSES = ["pending", "processing", "delivered", "cancelled"] as const;
+const STATUSES = ["pending", "approved", "preparing", "ready", "delivered", "rejected", "cancelled"] as const;
 type Status = (typeof STATUSES)[number];
 
 const STATUS_VARIANTS: Record<string, string> = {
   pending: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  processing: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  approved: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  preparing: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  ready: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
   delivered: "bg-green-500/15 text-green-700 dark:text-green-300",
+  rejected: "bg-red-500/15 text-red-700 dark:text-red-300",
   cancelled: "bg-red-500/15 text-red-700 dark:text-red-300",
 };
 
