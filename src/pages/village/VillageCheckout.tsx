@@ -170,7 +170,7 @@ const VillageCheckout = () => {
         district_id: district.id,
         subtotal, transport, commission,
         total_paid: Number(paid),
-        delivery_location: deliveryLocation.trim(),
+        delivery_location: deliveryChoice === "self_pickup" ? "Self-pickup at vendor" : deliveryLocation.trim(),
         delivery_description: deliveryDescription.trim() || null,
         payer_same: payerSame === "same",
         payer_name: payerSame === "different" ? payerName.trim() : null,
@@ -181,7 +181,7 @@ const VillageCheckout = () => {
         commission_payer: pricingCfg.commission_payer,
         pricing_snapshot: {
           config: pricingCfg as any,
-          context: { subtotal, distance_km: area?.distance_km ?? null },
+          context: { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice },
           result: pricing as any,
         } as any,
       }).select().single();
@@ -247,7 +247,10 @@ const VillageCheckout = () => {
         ))}
         <div className="border-t mt-2 pt-2 space-y-1 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><span>{subtotal} RWF</span></div>
-          <div className="flex justify-between"><span>Transport</span><span>{transport} RWF</span></div>
+          <div className="flex justify-between">
+            <span>Transport{deliveryChoice === "self_pickup" ? " (Self-pickup)" : ""}</span>
+            <span>{transport} RWF</span>
+          </div>
           <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
           <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
         </div>
@@ -260,9 +263,42 @@ const VillageCheckout = () => {
       </Card>
 
       <Card className="p-4 mb-4 space-y-3">
-        <h3 className="font-semibold">Delivery</h3>
-        <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
-        <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+        <h3 className="font-semibold">Fulfilment</h3>
+        <RadioGroup
+          value={deliveryChoice}
+          onValueChange={(v: any) => setDeliveryChoice(v)}
+          className="grid sm:grid-cols-2 gap-2"
+        >
+          <label
+            htmlFor="ful-delivery"
+            className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer ${deliveryChoice === "delivery" ? "border-primary bg-primary/5" : "border-border"} ${pricingCfg.transport_mode === "self_pickup_only" ? "opacity-50 pointer-events-none" : ""}`}
+          >
+            <RadioGroupItem value="delivery" id="ful-delivery" disabled={pricingCfg.transport_mode === "self_pickup_only"} />
+            <div className="text-sm">
+              <div className="font-medium">Delivery (default)</div>
+              <div className="text-muted-foreground">Vendor arranges delivery — transport applies</div>
+            </div>
+          </label>
+          <label
+            htmlFor="ful-pickup"
+            className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer ${deliveryChoice === "self_pickup" ? "border-primary bg-primary/5" : "border-border"}`}
+          >
+            <RadioGroupItem value="self_pickup" id="ful-pickup" />
+            <div className="text-sm">
+              <div className="font-medium">Self-pickup</div>
+              <div className="text-muted-foreground">I'll collect from vendor — transport is 0 RWF</div>
+            </div>
+          </label>
+        </RadioGroup>
+
+        {deliveryChoice === "delivery" ? (
+          <>
+            <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
+            <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+          </>
+        ) : (
+          <Textarea placeholder="Pickup notes (optional — when you'll come, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+        )}
       </Card>
 
       <Card className="p-4 mb-4 space-y-3">
