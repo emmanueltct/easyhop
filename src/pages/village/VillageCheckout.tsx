@@ -14,6 +14,7 @@ import { useVillageCart } from "@/contexts/VillageCartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVillageSettings } from "@/hooks/useVillageSettings";
 import { toast } from "sonner";
+import { computePricing, vendorPricingFromRow } from "@/lib/village-pricing";
 
 const normalizePhone = (raw: string) => {
   let phone = (raw || "").replace(/\D/g, "");
