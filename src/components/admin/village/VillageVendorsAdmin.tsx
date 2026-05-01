@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X } from "lucide-react";
+import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X, KeyRound, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 interface Vendor {
