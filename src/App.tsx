@@ -39,6 +39,10 @@ import VillageVendors from "./pages/village/VillageVendors";
 import VillageVendorShop from "./pages/village/VillageVendorShop";
 import VillageCheckout from "./pages/village/VillageCheckout";
 import VillageMyOrders from "./pages/village/VillageMyOrders";
+import VillageTrack from "./pages/village/VillageTrack";
+import VillageVendorLogin from "./pages/village/VillageVendorLogin";
+import VillageVendorChangePassword from "./pages/village/VillageVendorChangePassword";
+import VillageVendorDashboard from "./pages/village/VillageVendorDashboard";
 
 const queryClient = new QueryClient();
 
