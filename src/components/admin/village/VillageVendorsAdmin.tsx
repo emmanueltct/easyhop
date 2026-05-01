@@ -77,6 +77,31 @@ const VillageVendorsAdmin = () => {
     load();
   };
 
+  const createLogin = async (v: Vendor) => {
+    if (v.user_id) {
+      toast.info("Vendor already has an account");
+      return;
+    }
+    const last6 = String(v.phone || "").replace(/\D/g, "").slice(-6);
+    if (!confirm(`Create a login account for ${v.name}?\n\nDefault password will be: ${last6}\nThe vendor will be asked to change it on first sign-in.`)) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("village-create-vendor-auth", {
+        body: { vendor_id: v.id },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      toast.success(`Account created. Password: ${(data as any)?.default_password}`);
+      try {
+        await navigator.clipboard.writeText(`Phone: ${v.phone}\nPassword: ${(data as any)?.default_password}`);
+        toast.info("Login details copied to clipboard");
+      } catch {}
+      load();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to create login");
+    }
+  };
+
+
   const areaLabel = (a: Area) =>
     `${a.village_sectors?.village_districts?.name || "?"} / ${a.village_sectors?.name || "?"} / ${a.name}`;
 
