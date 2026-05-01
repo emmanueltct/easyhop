@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { FileSpreadsheet, FileText } from "lucide-react";
+import {
+  exportVillageOrdersExcel, exportVillageOrdersPDF,
+  exportVillageItemsExcel, exportVillageItemsPDF,
+  VillageOrderRow, VillageItemRow,
+} from "@/lib/village-export";
+
+type Props = {
+  /** Filter mode: vendor sees orders to their shop; buyer sees their own orders */
+  scope: { vendorId?: string; buyerUserId?: string; buyerPhone?: string };
+  title?: string;
+};
+
+const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Props) => {
+  const [orders, setOrders] = useState<any[]>([]);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      let q = supabase
+        .from("village_orders")
+        .select(`*, village_vendors(name, business_name, phone),
+                 village_business_areas(name), village_sectors(name), village_districts(name),
+                 village_order_items(*)`)
+        .order("created_at", { ascending: false });
+
+      if (scope.vendorId) q = q.eq("vendor_id", scope.vendorId);
+      if (scope.buyerUserId) q = q.eq("buyer_user_id", scope.buyerUserId);
+      else if (scope.buyerPhone) {
+        const digits = scope.buyerPhone.replace(/\D/g, "");
+        q = q.filter("buyer_phone", "ilike", `%${digits.slice(-9)}%`);
+      }
+
+      const { data } = await q;
+      setOrders(data || []);
+    })();
+  }, [scope.vendorId, scope.buyerUserId, scope.buyerPhone]);
+
+  const filtered = useMemo(() => orders.filter((o) => {
+    if (from && new Date(o.created_at) < new Date(from)) return false;
+    if (to && new Date(o.created_at) > new Date(to + "T23:59:59")) return false;
+    if (search) {
+      const hay = `${o.buyer_name} ${o.buyer_phone} ${o.tracking_code} ${o.village_vendors?.business_name || ""} ${(o.village_order_items || []).map((i: any) => i.product_name).join(" ")}`.toLowerCase();
+      if (!hay.includes(search.toLowerCase())) return false;
+    }
+    return true;
+  }), [orders, from, to, search]);
+
+  const orderRows: VillageOrderRow[] = filtered.map((o) => ({
+    date: new Date(o.created_at).toLocaleString(),
+    buyer: o.buyer_name,
+    buyer_phone: o.buyer_phone,
+    vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
+    vendor_phone: o.village_vendors?.phone || "",
+    district: o.village_districts?.name || "",
+    sector: o.village_sectors?.name || "",
+    business_area: o.village_business_areas?.name || "",
+    subtotal: o.subtotal, transport: o.transport, commission: o.commission,
+    total_paid: o.total_paid, refund: o.refund_amount,
+    final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
+    status: o.status,
+  }));
+
+  const itemRows: VillageItemRow[] = filtered.flatMap((o) =>
+    (o.village_order_items || []).map((it: any) => ({
+      date: new Date(o.created_at).toLocaleString(),
+      product: it.product_name,
+      quantity: Number(it.quantity),
+      unit: it.unit,
+      unit_price: it.unit_price,
+      line_total: it.total,
+      vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
+      vendor_phone: o.village_vendors?.phone || "",
+      buyer: o.buyer_name,
+      buyer_phone: o.buyer_phone,
+      district: o.village_districts?.name || "",
+      sector: o.village_sectors?.name || "",
+      business_area: o.village_business_areas?.name || "",
+      subtotal: o.subtotal, transport: o.transport, commission: o.commission,
+      grand_total: o.total_paid, refund: it.refund_amount || 0,
+      final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
+      status: it.unavailable ? "unavailable" : o.status,
+    }))
+  );
+
+  const totals = orderRows.reduce((a, r) => ({
+    paid: a.paid + r.total_paid,
+    refund: a.refund + r.refund,
+    commission: a.commission + r.commission,
+    final: a.final + r.final_paid,
+  }), { paid: 0, refund: 0, commission: 0, final: 0 });
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <h3 className="font-semibold mb-3">{title}</h3>
+        <div className="grid md:grid-cols-3 gap-2">
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input placeholder="Search product, buyer, tracking…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </Card>
+
+      <div className="grid md:grid-cols-4 gap-3">
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Total Paid</div><div className="text-lg font-bold">{totals.paid.toLocaleString()} RWF</div></Card>
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Commission</div><div className="text-lg font-bold">{totals.commission.toLocaleString()} RWF</div></Card>
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Refunds</div><div className="text-lg font-bold text-destructive">{totals.refund.toLocaleString()} RWF</div></Card>
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Final</div><div className="text-lg font-bold text-primary">{totals.final.toLocaleString()} RWF</div></Card>
+      </div>
+
+      <Tabs defaultValue="transactions">
+        <TabsList>
+          <TabsTrigger value="transactions">Transactions <Badge variant="secondary" className="ml-2">{itemRows.length}</Badge></TabsTrigger>
+          <TabsTrigger value="orders">Orders <Badge variant="secondary" className="ml-2">{orderRows.length}</Badge></TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="transactions">
+          <Card className="p-4">
+            <div className="flex justify-end gap-2 mb-3">
+              <Button variant="outline" size="sm" onClick={() => exportVillageItemsExcel(itemRows)}><FileSpreadsheet className="h-4 w-4 mr-2" /> Excel</Button>
+              <Button variant="outline" size="sm" onClick={() => exportVillageItemsPDF(itemRows)}><FileText className="h-4 w-4 mr-2" /> PDF</Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="p-2">Date</th>
+                    <th className="p-2">Product</th>
+                    <th className="p-2 text-right">Qty</th>
+                    <th className="p-2">Unit</th>
+                    <th className="p-2 text-right">Price</th>
+                    <th className="p-2 text-right">Line</th>
+                    {!scope.vendorId && <th className="p-2">Vendor</th>}
+                    {!scope.buyerUserId && !scope.buyerPhone && <th className="p-2">Buyer</th>}
+                    <th className="p-2 text-right">Refund</th>
+                    <th className="p-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {itemRows.map((r, i) => (
+                    <tr key={i} className={`border-b ${r.refund > 0 ? "bg-destructive/5" : ""}`}>
+                      <td className="p-2 whitespace-nowrap">{r.date}</td>
+                      <td className="p-2">{r.product}</td>
+                      <td className="p-2 text-right">{r.quantity}</td>
+                      <td className="p-2">{r.unit}</td>
+                      <td className="p-2 text-right">{r.unit_price}</td>
+                      <td className="p-2 text-right">{r.line_total}</td>
+                      {!scope.vendorId && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
+                      {!scope.buyerUserId && !scope.buyerPhone && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
+                      <td className="p-2"><Badge variant={r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
+                    </tr>
+                  ))}
+                  {itemRows.length === 0 && <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No transactions yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="orders">
+          <Card className="p-4">
+            <div className="flex justify-end gap-2 mb-3">
+              <Button variant="outline" size="sm" onClick={() => exportVillageOrdersExcel(orderRows)}><FileSpreadsheet className="h-4 w-4 mr-2" /> Excel</Button>
+              <Button variant="outline" size="sm" onClick={() => exportVillageOrdersPDF(orderRows)}><FileText className="h-4 w-4 mr-2" /> PDF</Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="p-2">Date</th>
+                    {!scope.buyerUserId && !scope.buyerPhone && <th className="p-2">Buyer</th>}
+                    {!scope.vendorId && <th className="p-2">Vendor</th>}
+                    <th className="p-2 text-right">Sub</th>
+                    <th className="p-2 text-right">Trans</th>
+                    <th className="p-2 text-right">Comm</th>
+                    <th className="p-2 text-right">Paid</th>
+                    <th className="p-2 text-right">Refund</th>
+                    <th className="p-2 text-right">Final</th>
+                    <th className="p-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orderRows.map((r, i) => (
+                    <tr key={i} className={`border-b ${r.refund > 0 ? "bg-destructive/5" : ""}`}>
+                      <td className="p-2 whitespace-nowrap">{r.date}</td>
+                      {!scope.buyerUserId && !scope.buyerPhone && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      {!scope.vendorId && <td className="p-2">{r.vendor}</td>}
+                      <td className="p-2 text-right">{r.subtotal}</td>
+                      <td className="p-2 text-right">{r.transport}</td>
+                      <td className="p-2 text-right">{r.commission}</td>
+                      <td className="p-2 text-right font-medium">{r.total_paid}</td>
+                      <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
+                      <td className="p-2 text-right font-semibold">{r.final_paid}</td>
+                      <td className="p-2"><Badge variant="secondary">{r.status}</Badge></td>
+                    </tr>
+                  ))}
+                  {orderRows.length === 0 && <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No orders yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+export default VillageTransactionsReport;
