@@ -100,6 +100,10 @@ const App = () => (
             <Route path="/village/vendor/login" element={<VillageVendorLogin />} />
             <Route path="/village/vendor/change-password" element={<ProtectedRoute><VillageVendorChangePassword /></ProtectedRoute>} />
             <Route path="/village/vendor" element={<ProtectedRoute><VillageVendorDashboard /></ProtectedRoute>} />
+            <Route path="/village/vendor/orders" element={<ProtectedRoute><VillageVendorOrders /></ProtectedRoute>} />
+            <Route path="/village/vendor/products" element={<ProtectedRoute><VillageVendorProductsPage /></ProtectedRoute>} />
+            <Route path="/village/vendor/settings" element={<ProtectedRoute><VillageVendorSettings /></ProtectedRoute>} />
+            <Route path="/village/vendor/reports" element={<ProtectedRoute><VillageVendorReports /></ProtectedRoute>} />
             <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
 
 
