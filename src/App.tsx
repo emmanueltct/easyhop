@@ -33,6 +33,12 @@ import NotFound from "./pages/NotFound";
 import FcmInit from "./components/layout/FcmInit";
 import RequirePhone from "./components/auth/RequirePhone";
 import MobileNav from "./components/layout/MobileNav";
+import { VillageCartProvider } from "@/contexts/VillageCartContext";
+import VillageHome from "./pages/village/VillageHome";
+import VillageVendors from "./pages/village/VillageVendors";
+import VillageVendorShop from "./pages/village/VillageVendorShop";
+import VillageCheckout from "./pages/village/VillageCheckout";
+import VillageMyOrders from "./pages/village/VillageMyOrders";
 
 const queryClient = new QueryClient();
 
