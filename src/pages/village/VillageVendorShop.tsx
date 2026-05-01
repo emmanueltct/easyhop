@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Plus, Trash2, ShoppingBag } from "lucide-react";
+import { Plus, Trash2, ShoppingBag } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { toast } from "sonner";
+import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 
 const VillageVendorShop = () => {
   const { id } = useParams();
@@ -45,12 +44,8 @@ const VillageVendorShop = () => {
   const isOtherVendor = cart.vendor_id && cart.vendor_id !== id;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container py-8 max-w-3xl pb-32">
-        <Button asChild variant="outline" size="sm" className="mb-4">
-          <Link to="/village"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Link>
-        </Button>
+    <VillageBuyerLayout back={{ to: "/village", label: "Back to area" }}>
+      <div className="pb-32">
         {vendor && (
           <div className="mb-6">
             <h1 className="text-2xl font-bold">{vendor.business_name || vendor.name}</h1>
@@ -99,7 +94,7 @@ const VillageVendorShop = () => {
             </div>
           </Card>
         )}
-      </main>
+      </div>
 
       {cart.items.length > 0 && cart.vendor_id === id && (
         <div className="fixed bottom-0 left-0 right-0 bg-background border-t p-4 z-40">
@@ -110,8 +105,7 @@ const VillageVendorShop = () => {
           </div>
         </div>
       )}
-      <Footer />
-    </div>
+    </VillageBuyerLayout>
   );
 };
 
