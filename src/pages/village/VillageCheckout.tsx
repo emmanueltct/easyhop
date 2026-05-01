@@ -107,11 +107,18 @@ const VillageCheckout = () => {
       const { error: e2 } = await supabase.from("village_order_items").insert(items);
       if (e2) throw e2;
 
-      const phone = vendor.phone.replace(/\D/g, "");
+      let phone = (vendor.phone || "").replace(/\D/g, "");
+      if (phone.startsWith("00")) phone = phone.slice(2);
+      if (phone.startsWith("0")) phone = "250" + phone.slice(1);
+      if (phone.length === 9) phone = "250" + phone;
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildMessage())}`;
-      window.open(url, "_blank");
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        toast.error("Unable to open WhatsApp. Please check your browser settings or try again.");
+      } else {
+        toast.success("Order sent to vendor via WhatsApp");
+      }
       cart.clear();
-      toast.success("Order sent to vendor via WhatsApp");
       navigate("/village/my-orders");
     } catch (e: any) {
       toast.error(e.message || "Failed to submit order");
