@@ -205,93 +205,85 @@ const VillageCheckout = () => {
 
   if (cart.items.length === 0) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container py-20 text-center">
-          <p>Your cart is empty.</p>
-          <Button asChild className="mt-4"><Link to="/village">Start shopping</Link></Button>
-        </main>
-        <Footer />
-      </div>
+      <VillageBuyerLayout title="Confirm Order">
+        <p className="text-center text-muted-foreground py-12">Your cart is empty.</p>
+        <div className="text-center">
+          <Button asChild><Link to="/village">Start shopping</Link></Button>
+        </div>
+      </VillageBuyerLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container py-8 max-w-2xl">
-        <Button asChild variant="outline" size="sm" className="mb-4">
-          <Link to={`/village/vendors/${cart.vendor_id}`}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Link>
-        </Button>
-        <h1 className="text-2xl font-bold mb-6">Confirm Order</h1>
-
-        <Card className="p-4 mb-4">
-          <h3 className="font-semibold mb-2">Items</h3>
-          {cart.items.map((it, i) => (
-            <div key={i} className="flex justify-between text-sm py-1">
-              <span>{i + 1}. {it.product_name} ({it.quantity}{it.unit})</span>
-              <span>{it.quantity * it.unit_price} RWF</span>
-            </div>
-          ))}
-          <div className="border-t mt-2 pt-2 space-y-1 text-sm">
-            <div className="flex justify-between"><span>Subtotal</span><span>{subtotal} RWF</span></div>
-            <div className="flex justify-between"><span>Transport</span><span>{transport} RWF</span></div>
-            <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
-            <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
+    <VillageBuyerLayout
+      title="Confirm Order"
+      back={{ to: `/village/vendors/${cart.vendor_id}`, label: "Back to vendor" }}
+    >
+      <Card className="p-4 mb-4">
+        <h3 className="font-semibold mb-2">Items</h3>
+        {cart.items.map((it, i) => (
+          <div key={i} className="flex justify-between text-sm py-1">
+            <span>{i + 1}. {it.product_name} ({it.quantity}{it.unit})</span>
+            <span>{it.quantity * it.unit_price} RWF</span>
           </div>
-        </Card>
+        ))}
+        <div className="border-t mt-2 pt-2 space-y-1 text-sm">
+          <div className="flex justify-between"><span>Subtotal</span><span>{subtotal} RWF</span></div>
+          <div className="flex justify-between"><span>Transport</span><span>{transport} RWF</span></div>
+          <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
+          <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
+        </div>
+      </Card>
 
-        <Card className="p-4 mb-4 space-y-3">
-          <h3 className="font-semibold">Your details</h3>
-          <Input placeholder="Full name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} maxLength={100} />
-          <Input placeholder="Phone number" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} maxLength={20} />
-        </Card>
+      <Card className="p-4 mb-4 space-y-3">
+        <h3 className="font-semibold">Your details</h3>
+        <Input placeholder="Full name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} maxLength={100} />
+        <Input placeholder="Phone number" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} maxLength={20} />
+      </Card>
 
-        <Card className="p-4 mb-4 space-y-3">
-          <h3 className="font-semibold">Delivery</h3>
-          <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
-          <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
-        </Card>
+      <Card className="p-4 mb-4 space-y-3">
+        <h3 className="font-semibold">Delivery</h3>
+        <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
+        <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+      </Card>
 
-        <Card className="p-4 mb-4 space-y-3">
-          <h3 className="font-semibold">Payment</h3>
-          <RadioGroup value={payerSame} onValueChange={(v: any) => setPayerSame(v)}>
-            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="pay-same" /><Label htmlFor="pay-same">Paid with same number</Label></div>
-            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="pay-diff" /><Label htmlFor="pay-diff">Paid with different number</Label></div>
-          </RadioGroup>
-          {payerSame === "different" && (
-            <div className="space-y-2 pt-2">
-              <Input placeholder="Payer name" value={payerName} onChange={(e) => setPayerName(e.target.value)} maxLength={100} />
-              <Input placeholder="Payer phone" value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} maxLength={20} />
-            </div>
-          )}
-        </Card>
+      <Card className="p-4 mb-4 space-y-3">
+        <h3 className="font-semibold">Payment</h3>
+        <RadioGroup value={payerSame} onValueChange={(v: any) => setPayerSame(v)}>
+          <div className="flex items-center gap-2"><RadioGroupItem value="same" id="pay-same" /><Label htmlFor="pay-same">Paid with same number</Label></div>
+          <div className="flex items-center gap-2"><RadioGroupItem value="different" id="pay-diff" /><Label htmlFor="pay-diff">Paid with different number</Label></div>
+        </RadioGroup>
+        {payerSame === "different" && (
+          <div className="space-y-2 pt-2">
+            <Input placeholder="Payer name" value={payerName} onChange={(e) => setPayerName(e.target.value)} maxLength={100} />
+            <Input placeholder="Payer phone" value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} maxLength={20} />
+          </div>
+        )}
+      </Card>
 
-        <Card className="p-4 mb-4 space-y-3">
-          <h3 className="font-semibold">Delivery contact person</h3>
-          <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
-            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
-            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
-          </RadioGroup>
-          {receiverSame === "different" && (
-            <div className="space-y-2 pt-2">
-              <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
-              <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
-            </div>
-          )}
-        </Card>
+      <Card className="p-4 mb-4 space-y-3">
+        <h3 className="font-semibold">Delivery contact person</h3>
+        <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
+          <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
+          <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
+        </RadioGroup>
+        {receiverSame === "different" && (
+          <div className="space-y-2 pt-2">
+            <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
+            <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
+          </div>
+        )}
+      </Card>
 
-        <Card className="p-4 mb-4">
-          <Label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</Label>
-          <Input type="number" placeholder={String(grandTotal)} value={paid} onChange={(e) => setPaid(e.target.value === "" ? "" : Number(e.target.value))} className="mt-2" />
-        </Card>
+      <Card className="p-4 mb-4">
+        <Label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</Label>
+        <Input type="number" placeholder={String(grandTotal)} value={paid} onChange={(e) => setPaid(e.target.value === "" ? "" : Number(e.target.value))} className="mt-2" />
+      </Card>
 
-        <Button className="w-full" size="lg" onClick={submit} disabled={submitting}>
-          <Send className="mr-2 h-4 w-4" /> Send Order via WhatsApp
-        </Button>
-      </main>
-      <Footer />
-    </div>
+      <Button className="w-full" size="lg" onClick={submit} disabled={submitting}>
+        <Send className="mr-2 h-4 w-4" /> Send Order via WhatsApp
+      </Button>
+    </VillageBuyerLayout>
   );
 };
 
