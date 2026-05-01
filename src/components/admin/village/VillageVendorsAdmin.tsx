@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 interface Vendor {
   id: string; name: string; business_name: string | null; phone: string;
-  business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null;
+  business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null; must_change_password?: boolean;
   village_business_areas?: { name: string; village_sectors?: { name: string; village_districts?: { name: string } } };
 }
 interface Area {
