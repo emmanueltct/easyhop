@@ -1264,6 +1264,368 @@ export type Database = {
         }
         Relationships: []
       }
+      village_business_areas: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          sector_id: string
+          transport_cost: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          sector_id: string
+          transport_cost?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          sector_id?: string
+          transport_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_business_areas_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "village_sectors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_districts: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      village_order_items: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          order_id: string
+          product_id: string | null
+          product_name: string
+          quantity: number
+          refund_amount: number
+          total: number
+          unavailable: boolean
+          unit: string
+          unit_price: number
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          product_id?: string | null
+          product_name: string
+          quantity?: number
+          refund_amount?: number
+          total: number
+          unavailable?: boolean
+          unit: string
+          unit_price: number
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          refund_amount?: number
+          total?: number
+          unavailable?: boolean
+          unit?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "village_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "village_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_orders: {
+        Row: {
+          business_area_id: string
+          buyer_name: string
+          buyer_phone: string
+          buyer_user_id: string | null
+          commission: number
+          created_at: string
+          district_id: string
+          id: string
+          notes: string | null
+          refund_amount: number
+          sector_id: string
+          status: string
+          subtotal: number
+          total_paid: number
+          transport: number
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          business_area_id: string
+          buyer_name: string
+          buyer_phone: string
+          buyer_user_id?: string | null
+          commission?: number
+          created_at?: string
+          district_id: string
+          id?: string
+          notes?: string | null
+          refund_amount?: number
+          sector_id: string
+          status?: string
+          subtotal?: number
+          total_paid?: number
+          transport?: number
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          business_area_id?: string
+          buyer_name?: string
+          buyer_phone?: string
+          buyer_user_id?: string | null
+          commission?: number
+          created_at?: string
+          district_id?: string
+          id?: string
+          notes?: string | null
+          refund_amount?: number
+          sector_id?: string
+          status?: string
+          subtotal?: number
+          total_paid?: number
+          transport?: number
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_orders_business_area_id_fkey"
+            columns: ["business_area_id"]
+            isOneToOne: false
+            referencedRelation: "village_business_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_orders_district_id_fkey"
+            columns: ["district_id"]
+            isOneToOne: false
+            referencedRelation: "village_districts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_orders_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "village_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "village_vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_products: {
+        Row: {
+          created_at: string
+          default_unit: string
+          id: string
+          image_url: string | null
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          default_unit?: string
+          id?: string
+          image_url?: string | null
+          name: string
+        }
+        Update: {
+          created_at?: string
+          default_unit?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+        }
+        Relationships: []
+      }
+      village_sectors: {
+        Row: {
+          created_at: string
+          district_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          district_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          district_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_sectors_district_id_fkey"
+            columns: ["district_id"]
+            isOneToOne: false
+            referencedRelation: "village_districts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_settings: {
+        Row: {
+          feature_enabled: boolean
+          id: number
+          updated_at: string
+          whatsapp_template: string
+        }
+        Insert: {
+          feature_enabled?: boolean
+          id?: number
+          updated_at?: string
+          whatsapp_template?: string
+        }
+        Update: {
+          feature_enabled?: boolean
+          id?: number
+          updated_at?: string
+          whatsapp_template?: string
+        }
+        Relationships: []
+      }
+      village_vendor_products: {
+        Row: {
+          available: boolean
+          created_at: string
+          id: string
+          price: number
+          product_id: string
+          unit: string
+          vendor_id: string
+        }
+        Insert: {
+          available?: boolean
+          created_at?: string
+          id?: string
+          price: number
+          product_id: string
+          unit: string
+          vendor_id: string
+        }
+        Update: {
+          available?: boolean
+          created_at?: string
+          id?: string
+          price?: number
+          product_id?: string
+          unit?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_vendor_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "village_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_vendor_products_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "village_vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_vendors: {
+        Row: {
+          blocked: boolean
+          business_area_id: string
+          business_name: string | null
+          commission_percent: number
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          updated_at: string
+        }
+        Insert: {
+          blocked?: boolean
+          business_area_id: string
+          business_name?: string | null
+          commission_percent?: number
+          created_at?: string
+          id?: string
+          name: string
+          phone: string
+          updated_at?: string
+        }
+        Update: {
+          blocked?: boolean
+          business_area_id?: string
+          business_name?: string | null
+          commission_percent?: number
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_vendors_business_area_id_fkey"
+            columns: ["business_area_id"]
+            isOneToOne: false
+            referencedRelation: "village_business_areas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wallet_ledger: {
         Row: {
           amount: number
@@ -1474,6 +1836,10 @@ export type Database = {
           _user_agent: string
         }
         Returns: string
+      }
+      village_mark_item_unavailable: {
+        Args: { _comment: string; _item_id: string; _refund: number }
+        Returns: undefined
       }
     }
     Enums: {
