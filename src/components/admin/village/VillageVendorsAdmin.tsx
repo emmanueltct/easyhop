@@ -5,12 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X } from "lucide-react";
+import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X, KeyRound, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 interface Vendor {
   id: string; name: string; business_name: string | null; phone: string;
-  business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null;
+  business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null; must_change_password?: boolean;
   village_business_areas?: { name: string; village_sectors?: { name: string; village_districts?: { name: string } } };
 }
 interface Area {
@@ -77,6 +77,31 @@ const VillageVendorsAdmin = () => {
     load();
   };
 
+  const createLogin = async (v: Vendor) => {
+    if (v.user_id) {
+      toast.info("Vendor already has an account");
+      return;
+    }
+    const last6 = String(v.phone || "").replace(/\D/g, "").slice(-6);
+    if (!confirm(`Create a login account for ${v.name}?\n\nDefault password will be: ${last6}\nThe vendor will be asked to change it on first sign-in.`)) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("village-create-vendor-auth", {
+        body: { vendor_id: v.id },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      toast.success(`Account created. Password: ${(data as any)?.default_password}`);
+      try {
+        await navigator.clipboard.writeText(`Phone: ${v.phone}\nPassword: ${(data as any)?.default_password}`);
+        toast.info("Login details copied to clipboard");
+      } catch {}
+      load();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to create login");
+    }
+  };
+
+
   const areaLabel = (a: Area) =>
     `${a.village_sectors?.village_districts?.name || "?"} / ${a.village_sectors?.name || "?"} / ${a.name}`;
 
@@ -131,7 +156,12 @@ const VillageVendorsAdmin = () => {
                       {v.user_id && <> • <span className="text-xs">linked</span></>}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
+                    {!v.user_id && (
+                      <Button variant="default" size="sm" onClick={() => createLogin(v)} title="Create login account">
+                        <KeyRound className="h-4 w-4 mr-1" /> Create login
+                      </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => startEdit(v)}><Pencil className="h-4 w-4" /></Button>
                     <Button variant="outline" size="sm" onClick={() => toggleBlock(v)}>
                       {v.blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}

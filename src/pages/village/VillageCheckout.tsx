@@ -6,11 +6,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ArrowLeft, Send } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVillageSettings } from "@/hooks/useVillageSettings";
 import { toast } from "sonner";
+
+const normalizePhone = (raw: string) => {
+  let phone = (raw || "").replace(/\D/g, "");
+  if (phone.startsWith("00")) phone = phone.slice(2);
+  if (phone.startsWith("0")) phone = "250" + phone.slice(1);
+  if (phone.length === 9) phone = "250" + phone;
+  return phone;
+};
 
 const VillageCheckout = () => {
   const navigate = useNavigate();
@@ -21,8 +32,25 @@ const VillageCheckout = () => {
   const [area, setArea] = useState<any>(null);
   const [sector, setSector] = useState<any>(null);
   const [district, setDistrict] = useState<any>(null);
+
+  // Buyer
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
+
+  // Delivery
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [deliveryDescription, setDeliveryDescription] = useState("");
+
+  // Payment
+  const [payerSame, setPayerSame] = useState<"same" | "different">("same");
+  const [payerName, setPayerName] = useState("");
+  const [payerPhone, setPayerPhone] = useState("");
+
+  // Receiver
+  const [receiverSame, setReceiverSame] = useState<"same" | "different">("same");
+  const [receiverName, setReceiverName] = useState("");
+  const [receiverPhone, setReceiverPhone] = useState("");
+
   const [paid, setPaid] = useState<number | "">("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,32 +92,46 @@ const VillageCheckout = () => {
     const itemsText = cart.items
       .map((it, i) => `${i + 1}. ${it.product_name} ${it.quantity}${it.unit} × ${it.unit_price} = ${it.quantity * it.unit_price}`)
       .join("\n");
-    const tpl = settings.whatsapp_template || "";
-    return tpl
-      .replace("{buyer_name}", buyerName)
-      .replace("{buyer_phone}", buyerPhone)
-      .replace("{items}", itemsText)
-      .replace("{subtotal}", String(subtotal))
-      .replace("{transport}", String(transport))
-      .replace("{commission}", String(commission))
-      .replace("{total_paid}", String(grandTotal));
+
+    const finalPayerName = payerSame === "same" ? buyerName : payerName;
+    const finalPayerPhone = payerSame === "same" ? buyerPhone : payerPhone;
+    const finalReceiverName = receiverSame === "same" ? buyerName : receiverName;
+    const finalReceiverPhone = receiverSame === "same" ? buyerPhone : receiverPhone;
+
+    return [
+      `🛒 NEW ORDER`,
+      ``,
+      `Buyer: ${buyerName} (${buyerPhone})`,
+      `Paid by: ${finalPayerName} (${finalPayerPhone})`,
+      `Deliver to: ${finalReceiverName} (${finalReceiverPhone})`,
+      `Location: ${deliveryLocation}`,
+      deliveryDescription ? `Notes: ${deliveryDescription}` : null,
+      ``,
+      `Items:`,
+      itemsText,
+      ``,
+      `Subtotal: ${subtotal} RWF`,
+      `Transport: ${transport} RWF`,
+      `Commission: ${commission} RWF`,
+      `Total paid: ${grandTotal} RWF`,
+    ].filter(Boolean).join("\n");
   };
 
-  const normalizePhone = (raw: string) => {
-    let phone = (raw || "").replace(/\D/g, "");
-    if (phone.startsWith("00")) phone = phone.slice(2);
-    if (phone.startsWith("0")) phone = "250" + phone.slice(1);
-    if (phone.length === 9) phone = "250" + phone;
-    return phone;
+  const validate = () => {
+    if (!buyerName.trim() || !buyerPhone.trim()) return "Enter your name and phone";
+    if (!deliveryLocation.trim()) return "Enter delivery location";
+    if (payerSame === "different" && (!payerName.trim() || !payerPhone.trim())) return "Enter payer name and phone";
+    if (receiverSame === "different" && (!receiverName.trim() || !receiverPhone.trim())) return "Enter receiver name and phone";
+    if (Number(paid) !== grandTotal) return `Paid amount must be exactly ${grandTotal} RWF`;
+    return null;
   };
 
   const submit = async () => {
-    if (!buyerName.trim() || !buyerPhone.trim()) return toast.error("Enter your name and phone");
-    if (Number(paid) !== grandTotal) return toast.error(`Paid amount must be exactly ${grandTotal} RWF`);
+    const err = validate();
+    if (err) return toast.error(err);
     if (!vendor) return;
 
-    // Open the WhatsApp tab synchronously to preserve the user gesture
-    // (browsers block window.open after awaits). We update the URL after the order is saved.
+    // Open WhatsApp tab synchronously to preserve user gesture
     const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
 
     setSubmitting(true);
@@ -104,6 +146,14 @@ const VillageCheckout = () => {
         district_id: district.id,
         subtotal, transport, commission,
         total_paid: Number(paid),
+        delivery_location: deliveryLocation.trim(),
+        delivery_description: deliveryDescription.trim() || null,
+        payer_same: payerSame === "same",
+        payer_name: payerSame === "different" ? payerName.trim() : null,
+        payer_phone: payerSame === "different" ? payerPhone.trim() : null,
+        receiver_same: receiverSame === "same",
+        receiver_name: receiverSame === "different" ? receiverName.trim() : null,
+        receiver_phone: receiverSame === "different" ? receiverPhone.trim() : null,
       }).select().single();
       if (error) throw error;
 
@@ -119,18 +169,20 @@ const VillageCheckout = () => {
       const { error: e2 } = await supabase.from("village_order_items").insert(items);
       if (e2) throw e2;
 
+      const trackUrl = `${window.location.origin}/village/track?phone=${encodeURIComponent(buyerPhone)}&code=${order.tracking_code}`;
+      const fullMessage = `${buildMessage()}\n\nTracking code: ${order.tracking_code}\nTrack here: ${trackUrl}`;
+
       const phone = normalizePhone(vendor.phone || "");
-      const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildMessage())}`;
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(fullMessage)}`;
       if (waWindow) {
         waWindow.location.href = url;
-        toast.success("Order sent to vendor via WhatsApp");
+        toast.success(`Order sent. Tracking code: ${order.tracking_code}`);
       } else {
-        // Popup was blocked — fallback by navigating current tab
         toast.error("Unable to open WhatsApp. Please check your browser settings or try again.");
         window.location.href = url;
       }
       cart.clear();
-      navigate("/village/my-orders");
+      navigate(`/village/track?phone=${encodeURIComponent(buyerPhone)}&code=${order.tracking_code}`);
     } catch (e: any) {
       if (waWindow) waWindow.close();
       toast.error(e.message || "Failed to submit order");
@@ -181,10 +233,45 @@ const VillageCheckout = () => {
           <h3 className="font-semibold">Your details</h3>
           <Input placeholder="Full name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} maxLength={100} />
           <Input placeholder="Phone number" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} maxLength={20} />
-          <div>
-            <label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</label>
-            <Input type="number" placeholder={String(grandTotal)} value={paid} onChange={(e) => setPaid(e.target.value === "" ? "" : Number(e.target.value))} />
-          </div>
+        </Card>
+
+        <Card className="p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Delivery</h3>
+          <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
+          <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+        </Card>
+
+        <Card className="p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Payment</h3>
+          <RadioGroup value={payerSame} onValueChange={(v: any) => setPayerSame(v)}>
+            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="pay-same" /><Label htmlFor="pay-same">Paid with same number</Label></div>
+            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="pay-diff" /><Label htmlFor="pay-diff">Paid with different number</Label></div>
+          </RadioGroup>
+          {payerSame === "different" && (
+            <div className="space-y-2 pt-2">
+              <Input placeholder="Payer name" value={payerName} onChange={(e) => setPayerName(e.target.value)} maxLength={100} />
+              <Input placeholder="Payer phone" value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} maxLength={20} />
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Delivery contact person</h3>
+          <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
+            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
+            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
+          </RadioGroup>
+          {receiverSame === "different" && (
+            <div className="space-y-2 pt-2">
+              <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
+              <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4 mb-4">
+          <Label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</Label>
+          <Input type="number" placeholder={String(grandTotal)} value={paid} onChange={(e) => setPaid(e.target.value === "" ? "" : Number(e.target.value))} className="mt-2" />
         </Card>
 
         <Button className="w-full" size="lg" onClick={submit} disabled={submitting}>

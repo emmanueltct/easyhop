@@ -39,6 +39,10 @@ import VillageVendors from "./pages/village/VillageVendors";
 import VillageVendorShop from "./pages/village/VillageVendorShop";
 import VillageCheckout from "./pages/village/VillageCheckout";
 import VillageMyOrders from "./pages/village/VillageMyOrders";
+import VillageTrack from "./pages/village/VillageTrack";
+import VillageVendorLogin from "./pages/village/VillageVendorLogin";
+import VillageVendorChangePassword from "./pages/village/VillageVendorChangePassword";
+import VillageVendorDashboard from "./pages/village/VillageVendorDashboard";
 
 const queryClient = new QueryClient();
 
@@ -88,7 +92,12 @@ const App = () => (
             <Route path="/village/vendors" element={<VillageVendors />} />
             <Route path="/village/vendors/:id" element={<VillageVendorShop />} />
             <Route path="/village/checkout" element={<VillageCheckout />} />
+            <Route path="/village/track" element={<VillageTrack />} />
+            <Route path="/village/vendor/login" element={<VillageVendorLogin />} />
+            <Route path="/village/vendor/change-password" element={<ProtectedRoute><VillageVendorChangePassword /></ProtectedRoute>} />
+            <Route path="/village/vendor" element={<ProtectedRoute><VillageVendorDashboard /></ProtectedRoute>} />
             <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
+
 
             <Route path="*" element={<NotFound />} />
           </Routes>
