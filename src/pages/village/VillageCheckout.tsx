@@ -38,6 +38,7 @@ const VillageCheckout = () => {
   const [buyerPhone, setBuyerPhone] = useState("");
 
   // Delivery
+  const [deliveryChoice, setDeliveryChoice] = useState<"delivery" | "self_pickup">("delivery");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [deliveryDescription, setDeliveryDescription] = useState("");
 
@@ -85,12 +86,22 @@ const VillageCheckout = () => {
 
   const subtotal = useMemo(() => cart.items.reduce((s, it) => s + it.quantity * it.unit_price, 0), [cart.items]);
   const pricingCfg = useMemo(() => vendorPricingFromRow(vendor || {}), [vendor]);
+
+  // Force self-pickup if vendor offers no delivery
+  useEffect(() => {
+    if (pricingCfg.transport_mode === "self_pickup_only" && deliveryChoice !== "self_pickup") {
+      setDeliveryChoice("self_pickup");
+    }
+  }, [pricingCfg.transport_mode]);
+
   const pricing = useMemo(
-    () => computePricing(pricingCfg, { subtotal, distance_km: area?.distance_km ?? null }),
-    [pricingCfg, subtotal, area]
+    () => computePricing(pricingCfg, { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice }),
+    [pricingCfg, subtotal, area, deliveryChoice]
   );
-  // Fallback to legacy area transport if vendor uses negotiable + no other config
-  const transport = pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0);
+  // Fallback to legacy area transport only when delivery + negotiable + no engine result
+  const transport = deliveryChoice === "self_pickup"
+    ? 0
+    : (pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0));
   const commission = pricing.commission;
   const grandTotal = subtotal + transport + (pricingCfg.commission_payer === "buyer" ? commission : 0);
 
@@ -104,20 +115,27 @@ const VillageCheckout = () => {
     const finalReceiverName = receiverSame === "same" ? buyerName : receiverName;
     const finalReceiverPhone = receiverSame === "same" ? buyerPhone : receiverPhone;
 
+    const transportLine = deliveryChoice === "self_pickup"
+      ? `Transport: Self-pickup (0 RWF)`
+      : `Transport: ${transport} RWF`;
+    const locationLine = deliveryChoice === "self_pickup"
+      ? `Pickup at vendor`
+      : `Location: ${deliveryLocation}`;
+
     return [
       `🛒 NEW ORDER`,
       ``,
       `Buyer: ${buyerName} (${buyerPhone})`,
       `Paid by: ${finalPayerName} (${finalPayerPhone})`,
-      `Deliver to: ${finalReceiverName} (${finalReceiverPhone})`,
-      `Location: ${deliveryLocation}`,
+      deliveryChoice === "self_pickup" ? `Fulfilment: SELF-PICKUP` : `Deliver to: ${finalReceiverName} (${finalReceiverPhone})`,
+      locationLine,
       deliveryDescription ? `Notes: ${deliveryDescription}` : null,
       ``,
       `Items:`,
       itemsText,
       ``,
       `Subtotal: ${subtotal} RWF`,
-      `Transport: ${transport} RWF`,
+      transportLine,
       `Commission: ${commission} RWF`,
       `Total paid: ${grandTotal} RWF`,
     ].filter(Boolean).join("\n");
@@ -125,9 +143,9 @@ const VillageCheckout = () => {
 
   const validate = () => {
     if (!buyerName.trim() || !buyerPhone.trim()) return "Enter your name and phone";
-    if (!deliveryLocation.trim()) return "Enter delivery location";
+    if (deliveryChoice === "delivery" && !deliveryLocation.trim()) return "Enter delivery location";
     if (payerSame === "different" && (!payerName.trim() || !payerPhone.trim())) return "Enter payer name and phone";
-    if (receiverSame === "different" && (!receiverName.trim() || !receiverPhone.trim())) return "Enter receiver name and phone";
+    if (deliveryChoice === "delivery" && receiverSame === "different" && (!receiverName.trim() || !receiverPhone.trim())) return "Enter receiver name and phone";
     if (Number(paid) !== grandTotal) return `Paid amount must be exactly ${grandTotal} RWF`;
     return null;
   };
@@ -152,7 +170,7 @@ const VillageCheckout = () => {
         district_id: district.id,
         subtotal, transport, commission,
         total_paid: Number(paid),
-        delivery_location: deliveryLocation.trim(),
+        delivery_location: deliveryChoice === "self_pickup" ? "Self-pickup at vendor" : deliveryLocation.trim(),
         delivery_description: deliveryDescription.trim() || null,
         payer_same: payerSame === "same",
         payer_name: payerSame === "different" ? payerName.trim() : null,
@@ -163,7 +181,7 @@ const VillageCheckout = () => {
         commission_payer: pricingCfg.commission_payer,
         pricing_snapshot: {
           config: pricingCfg as any,
-          context: { subtotal, distance_km: area?.distance_km ?? null },
+          context: { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice },
           result: pricing as any,
         } as any,
       }).select().single();
@@ -229,7 +247,10 @@ const VillageCheckout = () => {
         ))}
         <div className="border-t mt-2 pt-2 space-y-1 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><span>{subtotal} RWF</span></div>
-          <div className="flex justify-between"><span>Transport</span><span>{transport} RWF</span></div>
+          <div className="flex justify-between">
+            <span>Transport{deliveryChoice === "self_pickup" ? " (Self-pickup)" : ""}</span>
+            <span>{transport} RWF</span>
+          </div>
           <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
           <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
         </div>
@@ -242,9 +263,42 @@ const VillageCheckout = () => {
       </Card>
 
       <Card className="p-4 mb-4 space-y-3">
-        <h3 className="font-semibold">Delivery</h3>
-        <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
-        <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+        <h3 className="font-semibold">Fulfilment</h3>
+        <RadioGroup
+          value={deliveryChoice}
+          onValueChange={(v: any) => setDeliveryChoice(v)}
+          className="grid sm:grid-cols-2 gap-2"
+        >
+          <label
+            htmlFor="ful-delivery"
+            className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer ${deliveryChoice === "delivery" ? "border-primary bg-primary/5" : "border-border"} ${pricingCfg.transport_mode === "self_pickup_only" ? "opacity-50 pointer-events-none" : ""}`}
+          >
+            <RadioGroupItem value="delivery" id="ful-delivery" disabled={pricingCfg.transport_mode === "self_pickup_only"} />
+            <div className="text-sm">
+              <div className="font-medium">Delivery (default)</div>
+              <div className="text-muted-foreground">Vendor arranges delivery — transport applies</div>
+            </div>
+          </label>
+          <label
+            htmlFor="ful-pickup"
+            className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer ${deliveryChoice === "self_pickup" ? "border-primary bg-primary/5" : "border-border"}`}
+          >
+            <RadioGroupItem value="self_pickup" id="ful-pickup" />
+            <div className="text-sm">
+              <div className="font-medium">Self-pickup</div>
+              <div className="text-muted-foreground">I'll collect from vendor — transport is 0 RWF</div>
+            </div>
+          </label>
+        </RadioGroup>
+
+        {deliveryChoice === "delivery" ? (
+          <>
+            <Input placeholder="Delivery location *" value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} maxLength={200} />
+            <Textarea placeholder="Delivery description (optional — landmarks, gate color, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+          </>
+        ) : (
+          <Textarea placeholder="Pickup notes (optional — when you'll come, etc.)" value={deliveryDescription} onChange={(e) => setDeliveryDescription(e.target.value)} maxLength={500} />
+        )}
       </Card>
 
       <Card className="p-4 mb-4 space-y-3">
@@ -261,19 +315,21 @@ const VillageCheckout = () => {
         )}
       </Card>
 
-      <Card className="p-4 mb-4 space-y-3">
-        <h3 className="font-semibold">Delivery contact person</h3>
-        <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
-          <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
-          <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
-        </RadioGroup>
-        {receiverSame === "different" && (
-          <div className="space-y-2 pt-2">
-            <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
-            <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
-          </div>
-        )}
-      </Card>
+      {deliveryChoice === "delivery" && (
+        <Card className="p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Delivery contact person</h3>
+          <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
+            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
+            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
+          </RadioGroup>
+          {receiverSame === "different" && (
+            <div className="space-y-2 pt-2">
+              <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
+              <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card className="p-4 mb-4">
         <Label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</Label>
