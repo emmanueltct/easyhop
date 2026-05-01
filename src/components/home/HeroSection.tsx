@@ -3,6 +3,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import heroImage from "@/assets/hero-market.jpg";
+import VillageShopCTA from "./VillageShopCTA";
 
 const HeroSection = () => (
   <section className="relative overflow-hidden">
@@ -57,6 +58,7 @@ const HeroSection = () => (
           <Button asChild variant="outline" size="lg" className="rounded-xl border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10 text-base px-8">
             <Link to="/products">View Products</Link>
           </Button>
+          <VillageShopCTA />
         </motion.div>
       </div>
     </div>

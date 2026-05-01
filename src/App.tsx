@@ -44,6 +44,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
+          <VillageCartProvider>
           <CartDrawer />
           <EngagementPrompt />
           <FcmInit />
@@ -76,9 +77,17 @@ const App = () => (
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
+            {/* Village Shopping module */}
+            <Route path="/village" element={<VillageHome />} />
+            <Route path="/village/vendors" element={<VillageVendors />} />
+            <Route path="/village/vendors/:id" element={<VillageVendorShop />} />
+            <Route path="/village/checkout" element={<VillageCheckout />} />
+            <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
+
             <Route path="*" element={<NotFound />} />
           </Routes>
           <MobileNav />
+          </VillageCartProvider>
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>
