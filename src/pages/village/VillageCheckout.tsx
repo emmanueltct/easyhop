@@ -75,10 +75,22 @@ const VillageCheckout = () => {
       .replace("{total_paid}", String(grandTotal));
   };
 
+  const normalizePhone = (raw: string) => {
+    let phone = (raw || "").replace(/\D/g, "");
+    if (phone.startsWith("00")) phone = phone.slice(2);
+    if (phone.startsWith("0")) phone = "250" + phone.slice(1);
+    if (phone.length === 9) phone = "250" + phone;
+    return phone;
+  };
+
   const submit = async () => {
     if (!buyerName.trim() || !buyerPhone.trim()) return toast.error("Enter your name and phone");
     if (Number(paid) !== grandTotal) return toast.error(`Paid amount must be exactly ${grandTotal} RWF`);
     if (!vendor) return;
+
+    // Open the WhatsApp tab synchronously to preserve the user gesture
+    // (browsers block window.open after awaits). We update the URL after the order is saved.
+    const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
 
     setSubmitting(true);
     try {
@@ -107,20 +119,20 @@ const VillageCheckout = () => {
       const { error: e2 } = await supabase.from("village_order_items").insert(items);
       if (e2) throw e2;
 
-      let phone = (vendor.phone || "").replace(/\D/g, "");
-      if (phone.startsWith("00")) phone = phone.slice(2);
-      if (phone.startsWith("0")) phone = "250" + phone.slice(1);
-      if (phone.length === 9) phone = "250" + phone;
+      const phone = normalizePhone(vendor.phone || "");
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildMessage())}`;
-      const win = window.open(url, "_blank", "noopener,noreferrer");
-      if (!win) {
-        toast.error("Unable to open WhatsApp. Please check your browser settings or try again.");
-      } else {
+      if (waWindow) {
+        waWindow.location.href = url;
         toast.success("Order sent to vendor via WhatsApp");
+      } else {
+        // Popup was blocked — fallback by navigating current tab
+        toast.error("Unable to open WhatsApp. Please check your browser settings or try again.");
+        window.location.href = url;
       }
       cart.clear();
       navigate("/village/my-orders");
     } catch (e: any) {
+      if (waWindow) waWindow.close();
       toast.error(e.message || "Failed to submit order");
     } finally {
       setSubmitting(false);
