@@ -315,19 +315,21 @@ const VillageCheckout = () => {
         )}
       </Card>
 
-      <Card className="p-4 mb-4 space-y-3">
-        <h3 className="font-semibold">Delivery contact person</h3>
-        <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
-          <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
-          <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
-        </RadioGroup>
-        {receiverSame === "different" && (
-          <div className="space-y-2 pt-2">
-            <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
-            <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
-          </div>
-        )}
-      </Card>
+      {deliveryChoice === "delivery" && (
+        <Card className="p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Delivery contact person</h3>
+          <RadioGroup value={receiverSame} onValueChange={(v: any) => setReceiverSame(v)}>
+            <div className="flex items-center gap-2"><RadioGroupItem value="same" id="rcv-same" /><Label htmlFor="rcv-same">Same as buyer</Label></div>
+            <div className="flex items-center gap-2"><RadioGroupItem value="different" id="rcv-diff" /><Label htmlFor="rcv-diff">Different person</Label></div>
+          </RadioGroup>
+          {receiverSame === "different" && (
+            <div className="space-y-2 pt-2">
+              <Input placeholder="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} maxLength={100} />
+              <Input placeholder="Receiver phone" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} maxLength={20} />
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card className="p-4 mb-4">
         <Label className="text-sm font-medium">Total amount paid (must equal {grandTotal} RWF)</Label>
