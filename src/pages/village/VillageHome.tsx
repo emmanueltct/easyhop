@@ -83,6 +83,10 @@ const VillageHome = () => {
             Find Vendors <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </Card>
+        <div className="mt-4 flex flex-wrap gap-2 justify-center text-sm">
+          <Button variant="outline" size="sm" onClick={() => navigate("/village/track")}>Track an order</Button>
+          <Button variant="outline" size="sm" onClick={() => navigate("/village/vendor/login")}>Vendor sign in</Button>
+        </div>
       </main>
       <Footer />
     </div>
