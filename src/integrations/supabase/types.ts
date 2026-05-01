@@ -1463,8 +1463,38 @@ export type Database = {
           },
         ]
       }
+      village_product_units: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          unit_code: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          unit_code: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_product_units_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "village_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       village_products: {
         Row: {
+          allow_amount_based: boolean
           created_at: string
           default_unit: string
           id: string
@@ -1472,6 +1502,7 @@ export type Database = {
           name: string
         }
         Insert: {
+          allow_amount_based?: boolean
           created_at?: string
           default_unit?: string
           id?: string
@@ -1479,6 +1510,7 @@ export type Database = {
           name: string
         }
         Update: {
+          allow_amount_based?: boolean
           created_at?: string
           default_unit?: string
           id?: string
@@ -1537,12 +1569,35 @@ export type Database = {
         }
         Relationships: []
       }
+      village_units: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          label: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          label: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          label?: string
+        }
+        Relationships: []
+      }
       village_vendor_products: {
         Row: {
           available: boolean
           created_at: string
+          discount_amount: number
           id: string
           price: number
+          pricing_mode: string
           product_id: string
           unit: string
           vendor_id: string
@@ -1550,8 +1605,10 @@ export type Database = {
         Insert: {
           available?: boolean
           created_at?: string
+          discount_amount?: number
           id?: string
           price: number
+          pricing_mode?: string
           product_id: string
           unit: string
           vendor_id: string
@@ -1559,8 +1616,10 @@ export type Database = {
         Update: {
           available?: boolean
           created_at?: string
+          discount_amount?: number
           id?: string
           price?: number
+          pricing_mode?: string
           product_id?: string
           unit?: string
           vendor_id?: string
@@ -1593,6 +1652,7 @@ export type Database = {
           name: string
           phone: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           blocked?: boolean
@@ -1604,6 +1664,7 @@ export type Database = {
           name: string
           phone: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           blocked?: boolean
@@ -1615,6 +1676,7 @@ export type Database = {
           name?: string
           phone?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {
