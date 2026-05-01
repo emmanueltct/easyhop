@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,12 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVillageSettings } from "@/hooks/useVillageSettings";
 import { toast } from "sonner";
 import { computePricing, vendorPricingFromRow } from "@/lib/village-pricing";
+import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 
 const normalizePhone = (raw: string) => {
   let phone = (raw || "").replace(/\D/g, "");
