@@ -85,9 +85,15 @@ const VillageCheckout = () => {
   }, [user]);
 
   const subtotal = useMemo(() => cart.items.reduce((s, it) => s + it.quantity * it.unit_price, 0), [cart.items]);
-  const transport = area?.transport_cost || 0;
-  const commission = useMemo(() => Math.round((subtotal * (Number(vendor?.commission_percent) || 0)) / 100), [subtotal, vendor]);
-  const grandTotal = subtotal + transport + commission;
+  const pricingCfg = useMemo(() => vendorPricingFromRow(vendor || {}), [vendor]);
+  const pricing = useMemo(
+    () => computePricing(pricingCfg, { subtotal, distance_km: area?.distance_km ?? null }),
+    [pricingCfg, subtotal, area]
+  );
+  // Fallback to legacy area transport if vendor uses negotiable + no other config
+  const transport = pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0);
+  const commission = pricing.commission;
+  const grandTotal = subtotal + transport + (pricingCfg.commission_payer === "buyer" ? commission : 0);
 
   const buildMessage = () => {
     const itemsText = cart.items
