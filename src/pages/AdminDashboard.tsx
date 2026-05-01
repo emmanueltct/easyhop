@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,8 +24,9 @@ import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
 import AdminNotificationsManagement from "@/components/admin/AdminNotificationsManagement";
 import AdminWalletManagement from "@/components/admin/AdminWalletManagement";
+import VillageAdminPanel from "@/components/admin/village/VillageAdminPanel";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "logs" | "commission_reports" | "notifications" | "wallets";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "logs" | "commission_reports" | "notifications" | "wallets" | "village";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -87,6 +88,7 @@ const AdminDashboard = () => {
     { key: "dynamic_sections", label: "Sections", icon: LayoutGrid },
     { key: "notifications", label: "Notifications", icon: Bell },
     { key: "wallets", label: "Wallets", icon: Wallet },
+    { key: "village", label: "Village Shop", icon: Home },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
 
@@ -153,6 +155,7 @@ const AdminDashboard = () => {
         {tab === "notifications" && <AdminNotificationsManagement />}
         {tab === "wallets" && <AdminWalletManagement />}
         {tab === "logs" && <AdminActivityLogs />}
+        {tab === "village" && <VillageAdminPanel />}
       </main>
       <Footer />
     </div>

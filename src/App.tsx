@@ -33,6 +33,12 @@ import NotFound from "./pages/NotFound";
 import FcmInit from "./components/layout/FcmInit";
 import RequirePhone from "./components/auth/RequirePhone";
 import MobileNav from "./components/layout/MobileNav";
+import { VillageCartProvider } from "@/contexts/VillageCartContext";
+import VillageHome from "./pages/village/VillageHome";
+import VillageVendors from "./pages/village/VillageVendors";
+import VillageVendorShop from "./pages/village/VillageVendorShop";
+import VillageCheckout from "./pages/village/VillageCheckout";
+import VillageMyOrders from "./pages/village/VillageMyOrders";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +50,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
+          <VillageCartProvider>
           <CartDrawer />
           <EngagementPrompt />
           <FcmInit />
@@ -76,9 +83,17 @@ const App = () => (
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
+            {/* Village Shopping module */}
+            <Route path="/village" element={<VillageHome />} />
+            <Route path="/village/vendors" element={<VillageVendors />} />
+            <Route path="/village/vendors/:id" element={<VillageVendorShop />} />
+            <Route path="/village/checkout" element={<VillageCheckout />} />
+            <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
+
             <Route path="*" element={<NotFound />} />
           </Routes>
           <MobileNav />
+          </VillageCartProvider>
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>
