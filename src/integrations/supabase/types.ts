@@ -1674,6 +1674,39 @@ export type Database = {
         }
         Relationships: []
       }
+      village_tracking_links: {
+        Row: {
+          buyer_phone: string
+          created_at: string
+          id: string
+          ip: string | null
+          last_opened_at: string | null
+          open_count: number
+          token: string
+          user_agent: string | null
+        }
+        Insert: {
+          buyer_phone: string
+          created_at?: string
+          id?: string
+          ip?: string | null
+          last_opened_at?: string | null
+          open_count?: number
+          token: string
+          user_agent?: string | null
+        }
+        Update: {
+          buyer_phone?: string
+          created_at?: string
+          id?: string
+          ip?: string | null
+          last_opened_at?: string | null
+          open_count?: number
+          token?: string
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       village_units: {
         Row: {
           code: string
@@ -2042,6 +2075,13 @@ export type Database = {
         Returns: string
       }
       village_generate_tracking_code: { Args: never; Returns: string }
+      village_lookup_by_token: {
+        Args: { _token: string }
+        Returns: {
+          buyer_phone: string
+          orders: Json
+        }[]
+      }
       village_lookup_orders: {
         Args: { _code: string; _phone: string }
         Returns: {
@@ -2088,7 +2128,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "seller" | "buyer" | "agent" | "driver"
+      app_role: "admin" | "seller" | "buyer" | "agent" | "driver" | "vendor"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2216,7 +2256,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "seller", "buyer", "agent", "driver"],
+      app_role: ["admin", "seller", "buyer", "agent", "driver", "vendor"],
     },
   },
 } as const

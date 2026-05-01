@@ -60,9 +60,11 @@ const Inner = ({ vendorId, mustChange }: { vendorId: string; mustChange: boolean
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link to="/village/vendor/orders">View orders</Link></Button>
           <Button asChild variant="outline"><Link to="/village/vendor/products">Manage products</Link></Button>
-          <Button asChild variant="outline"><Link to="/village/vendor/settings">Pricing & transport</Link></Button>
           <Button asChild variant="outline"><Link to="/village/vendor/reports">Reports</Link></Button>
         </div>
+        <p className="text-xs text-muted-foreground mt-3">
+          Pricing &amp; transport rules are managed by the admin. Contact support to update them.
+        </p>
       </Card>
     </div>
   );

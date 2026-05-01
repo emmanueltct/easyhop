@@ -43,6 +43,8 @@ const RequirePhone = () => {
     if (!user || hasPhone === null || hasPhone) return;
     const path = location.pathname;
     if (ALLOWED_NO_PHONE.has(path) || path.startsWith("/page/")) return;
+    // Village vendor pages are self-contained — phone is set by admin via vendor record
+    if (path.startsWith("/village/vendor")) return;
     toast.error("Please add your phone number to continue.", {
       description: "It's required so couriers and sellers can reach you.",
       duration: 5000,

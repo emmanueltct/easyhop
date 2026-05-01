@@ -9,6 +9,7 @@ import VillageProposalsAdmin from "./VillageProposalsAdmin";
 import VillageUnitsAdmin from "./VillageUnitsAdmin";
 import VillageOrders from "./VillageOrders";
 import VillageReports from "./VillageReports";
+import VillageTrackingLinksAdmin from "./VillageTrackingLinksAdmin";
 
 const VillageAdminPanel = () => {
   const [tab, setTab] = useState("orders");
@@ -18,6 +19,7 @@ const VillageAdminPanel = () => {
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="orders">Orders</TabsTrigger>
           <TabsTrigger value="reports">Reports</TabsTrigger>
+          <TabsTrigger value="tracking_links">Tracking Links</TabsTrigger>
           <TabsTrigger value="vendors">Vendors</TabsTrigger>
           <TabsTrigger value="vendor_products">Vendor Products</TabsTrigger>
           <TabsTrigger value="proposals">Proposals</TabsTrigger>
@@ -29,6 +31,7 @@ const VillageAdminPanel = () => {
         <div className="mt-4">
           <TabsContent value="orders"><VillageOrders /></TabsContent>
           <TabsContent value="reports"><VillageReports /></TabsContent>
+          <TabsContent value="tracking_links"><VillageTrackingLinksAdmin /></TabsContent>
           <TabsContent value="vendors"><VillageVendorsAdmin /></TabsContent>
           <TabsContent value="vendor_products"><VillageVendorProducts /></TabsContent>
           <TabsContent value="proposals"><VillageProposalsAdmin /></TabsContent>

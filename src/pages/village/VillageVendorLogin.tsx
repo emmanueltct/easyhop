@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Store } from "lucide-react";
+import { Store } from "lucide-react";
 import { toast } from "sonner";
+import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 
 const normalizeDigits = (raw: string) => (raw || "").replace(/\D/g, "");
 
@@ -29,7 +28,6 @@ const VillageVendorLogin = () => {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
 
-      // Check whether vendor must change password
       const { data: vendor } = await supabase
         .from("village_vendors")
         .select("must_change_password")
@@ -49,12 +47,8 @@ const VillageVendorLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container py-8 max-w-md">
-        <Button asChild variant="outline" size="sm" className="mb-4">
-          <Link to="/village"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Link>
-        </Button>
+    <VillageBuyerLayout back={{ to: "/village", label: "Home" }}>
+      <div className="max-w-md mx-auto">
         <Card className="p-6">
           <div className="flex items-center gap-2 mb-4">
             <Store className="h-5 w-5" />
@@ -66,7 +60,7 @@ const VillageVendorLogin = () => {
           <form onSubmit={submit} className="space-y-3">
             <div>
               <Label htmlFor="phone">Phone number</Label>
-              <Input id="phone" placeholder="07xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} />
+              <Input id="phone" placeholder="07xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} inputMode="tel" />
             </div>
             <div>
               <Label htmlFor="pw">Password</Label>
@@ -77,9 +71,8 @@ const VillageVendorLogin = () => {
             </Button>
           </form>
         </Card>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </VillageBuyerLayout>
   );
 };
 
