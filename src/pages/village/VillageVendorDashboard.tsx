@@ -1,63 +1,79 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/contexts/AuthContext";
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Package, Settings } from "lucide-react";
+import { ShoppingBag, TrendingUp, Wallet, AlertCircle } from "lucide-react";
+import { VillageVendorGuard } from "@/hooks/useCurrentVillageVendor";
 
 const VillageVendorDashboard = () => {
-  const { user, signOut } = useAuth();
-  const [vendor, setVendor] = useState<any>(null);
+  return (
+    <VillageVendorGuard title="Vendor Dashboard">
+      {(vendor) => <Inner vendorId={vendor.id} mustChange={vendor.must_change_password} />}
+    </VillageVendorGuard>
+  );
+};
+
+const Inner = ({ vendorId, mustChange }: { vendorId: string; mustChange: boolean }) => {
+  const [stats, setStats] = useState({ orders: 0, sales: 0, commission: 0, pending: 0 });
 
   useEffect(() => {
-    if (!user) return;
-    supabase.from("village_vendors").select("*").eq("user_id", user.id).maybeSingle()
-      .then(({ data }) => setVendor(data));
-  }, [user]);
+    (async () => {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const { data } = await supabase
+        .from("village_orders")
+        .select("subtotal, commission, status, commission_payer")
+        .eq("vendor_id", vendorId)
+        .gte("created_at", today.toISOString());
+      const orders = data || [];
+      const sales = orders.reduce((s, o: any) => s + (o.subtotal || 0), 0);
+      const commission = orders.reduce((s, o: any) => s + (o.commission || 0), 0);
+      const pending = orders.filter((o: any) => o.status === "pending" || o.status === "processing").length;
+      setStats({ orders: orders.length, sales, commission, pending });
+    })();
+  }, [vendorId]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container py-8 max-w-3xl">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold">Vendor Dashboard</h1>
-            {vendor && <p className="text-sm text-muted-foreground">{vendor.business_name || vendor.name} · {vendor.phone}</p>}
+    <div className="space-y-4">
+      {mustChange && (
+        <Card className="p-4 border-amber-500 bg-amber-50 dark:bg-amber-950/20">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
+            <div className="flex-1">
+              <p className="font-medium">Please change your password</p>
+              <p className="text-sm text-muted-foreground">You're using the default password. Change it now to secure your account.</p>
+            </div>
+            <Button asChild size="sm"><Link to="/village/vendor/change-password">Change</Link></Button>
           </div>
-          <Button variant="outline" size="sm" onClick={signOut}>
-            <LogOut className="mr-2 h-4 w-4" /> Sign out
-          </Button>
-        </div>
+        </Card>
+      )}
 
-        {!vendor && (
-          <Card className="p-4 mb-4">
-            <p className="text-sm text-destructive">
-              No vendor profile is linked to this account. Please contact the admin.
-            </p>
-          </Card>
-        )}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard icon={ShoppingBag} label="Orders today" value={stats.orders} />
+        <StatCard icon={TrendingUp} label="Sales today" value={`${stats.sales.toLocaleString()} RWF`} />
+        <StatCard icon={Wallet} label="Commission today" value={`${stats.commission.toLocaleString()} RWF`} />
+        <StatCard icon={AlertCircle} label="Pending orders" value={stats.pending} />
+      </div>
 
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Card className="p-4">
-            <Package className="h-5 w-5 mb-2 text-primary" />
-            <h3 className="font-semibold">My orders</h3>
-            <p className="text-sm text-muted-foreground mb-3">Coming in next phase: full order management with status updates and daily reports.</p>
-            <Button variant="outline" size="sm" asChild><Link to="/village">Browse village</Link></Button>
-          </Card>
-          <Card className="p-4">
-            <Settings className="h-5 w-5 mb-2 text-primary" />
-            <h3 className="font-semibold">My products</h3>
-            <p className="text-sm text-muted-foreground mb-3">Coming in next phase: pick products you sell and configure prices.</p>
-            <Button variant="outline" size="sm" asChild><Link to="/village/vendor/change-password">Change password</Link></Button>
-          </Card>
+      <Card className="p-4">
+        <h3 className="font-semibold mb-2">Quick links</h3>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link to="/village/vendor/orders">View orders</Link></Button>
+          <Button asChild variant="outline"><Link to="/village/vendor/products">Manage products</Link></Button>
+          <Button asChild variant="outline"><Link to="/village/vendor/settings">Pricing & transport</Link></Button>
+          <Button asChild variant="outline"><Link to="/village/vendor/reports">Reports</Link></Button>
         </div>
-      </main>
-      <Footer />
+      </Card>
     </div>
   );
 };
+
+const StatCard = ({ icon: Icon, label, value }: any) => (
+  <Card className="p-4">
+    <Icon className="h-5 w-5 text-primary mb-2" />
+    <p className="text-xs text-muted-foreground">{label}</p>
+    <p className="text-lg font-bold">{value}</p>
+  </Card>
+);
 
 export default VillageVendorDashboard;

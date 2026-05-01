@@ -1,0 +1,178 @@
+/**
+ * Village Shopping pricing engine.
+ * Computes transport + commission given a vendor's pricing config and an order context.
+ * Pure functions — easy to test, easy to snapshot into village_orders.pricing_snapshot.
+ */
+
+export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage";
+export type CommissionMode = "global_percentage" | "fixed" | "tiered";
+export type CommissionPayer = "buyer" | "vendor";
+
+/** Distance range rule: 0–10km = 1000, 10–20km = 2000 ... */
+export interface DistanceRangeRule {
+  min_km: number;        // inclusive
+  max_km: number | null; // exclusive; null = unlimited
+  amount: number;        // RWF
+}
+
+/** Percentage rule: percent of subtotal, optionally tiered by subtotal range */
+export interface PercentageRule {
+  min_amount: number;        // inclusive
+  max_amount: number | null; // exclusive; null = unlimited
+  percent: number;           // 0–100
+}
+
+/** Commission tier rule: percent OR fixed per subtotal range */
+export interface CommissionTierRule {
+  min_amount: number;
+  max_amount: number | null;
+  percent?: number;  // if set, percent of subtotal in this tier
+  fixed?: number;    // otherwise fixed RWF
+}
+
+export interface VendorPricingConfig {
+  // Transport
+  transport_mode: TransportMode;
+  transport_fixed_amount: number;
+  transport_free_above: number | null;
+  transport_rules: DistanceRangeRule[] | PercentageRule[];
+  // Commission
+  commission_mode: CommissionMode;
+  commission_payer: CommissionPayer;
+  commission_percent: number; // used for global_percentage
+  commission_fixed_amount: number;
+  commission_rules: CommissionTierRule[];
+}
+
+export interface PricingContext {
+  subtotal: number;
+  distance_km?: number | null;
+}
+
+export interface PricingResult {
+  transport: number;
+  commission: number;
+  commission_payer: CommissionPayer;
+  /** Amount the buyer pays on top of subtotal (transport + commission if buyer pays). */
+  buyer_addon: number;
+  /** Total the buyer must pay. */
+  grand_total: number;
+  /** Net the vendor keeps (subtotal − commission if vendor pays). */
+  vendor_net: number;
+  notes: string[];
+}
+
+/* ----------------------- Transport ----------------------- */
+
+export function computeTransport(cfg: VendorPricingConfig, ctx: PricingContext): { amount: number; notes: string[] } {
+  const notes: string[] = [];
+  let amount = 0;
+
+  // Free-above-threshold short-circuit (any mode except negotiable)
+  if (cfg.transport_mode !== "negotiable" && cfg.transport_free_above != null && ctx.subtotal >= cfg.transport_free_above) {
+    notes.push(`Free delivery (subtotal ≥ ${cfg.transport_free_above})`);
+    return { amount: 0, notes };
+  }
+
+  switch (cfg.transport_mode) {
+    case "negotiable":
+      notes.push("Transport is negotiable — agreed with vendor");
+      amount = 0;
+      break;
+    case "fixed":
+      amount = Math.max(0, Number(cfg.transport_fixed_amount) || 0);
+      break;
+    case "distance_range": {
+      const km = Number(ctx.distance_km ?? 0);
+      const rules = (cfg.transport_rules || []) as DistanceRangeRule[];
+      const match = rules.find((r) => km >= r.min_km && (r.max_km == null || km < r.max_km));
+      if (match) amount = Math.max(0, Math.round(match.amount));
+      else notes.push("No distance rule matched — defaulting to 0");
+      break;
+    }
+    case "percentage": {
+      const rules = (cfg.transport_rules || []) as PercentageRule[];
+      const match = rules.find((r) => ctx.subtotal >= r.min_amount && (r.max_amount == null || ctx.subtotal < r.max_amount));
+      if (match) amount = Math.round((ctx.subtotal * (Number(match.percent) || 0)) / 100);
+      else notes.push("No percentage rule matched — defaulting to 0");
+      break;
+    }
+  }
+  return { amount, notes };
+}
+
+/* ----------------------- Commission ----------------------- */
+
+export function computeCommission(cfg: VendorPricingConfig, ctx: PricingContext): { amount: number; notes: string[] } {
+  const notes: string[] = [];
+  let amount = 0;
+
+  switch (cfg.commission_mode) {
+    case "global_percentage":
+      amount = Math.round((ctx.subtotal * (Number(cfg.commission_percent) || 0)) / 100);
+      break;
+    case "fixed":
+      amount = Math.max(0, Number(cfg.commission_fixed_amount) || 0);
+      break;
+    case "tiered": {
+      const rules = (cfg.commission_rules || []) as CommissionTierRule[];
+      const match = rules.find((r) => ctx.subtotal >= r.min_amount && (r.max_amount == null || ctx.subtotal < r.max_amount));
+      if (match) {
+        if (match.percent != null) amount = Math.round((ctx.subtotal * (Number(match.percent) || 0)) / 100);
+        else amount = Math.max(0, Math.round(Number(match.fixed) || 0));
+      } else {
+        notes.push("No commission tier matched — defaulting to 0");
+      }
+      break;
+    }
+  }
+  return { amount, notes };
+}
+
+/* ----------------------- Total ----------------------- */
+
+export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): PricingResult {
+  const t = computeTransport(cfg, ctx);
+  const c = computeCommission(cfg, ctx);
+  const buyer_addon = t.amount + (cfg.commission_payer === "buyer" ? c.amount : 0);
+  const grand_total = ctx.subtotal + buyer_addon;
+  const vendor_net = ctx.subtotal - (cfg.commission_payer === "vendor" ? c.amount : 0);
+  return {
+    transport: t.amount,
+    commission: c.amount,
+    commission_payer: cfg.commission_payer,
+    buyer_addon,
+    grand_total,
+    vendor_net,
+    notes: [...t.notes, ...c.notes],
+  };
+}
+
+/** Build a config object from a raw vendor row (handles legacy fields). */
+export function vendorPricingFromRow(v: any): VendorPricingConfig {
+  return {
+    transport_mode: (v?.transport_mode as TransportMode) || "negotiable",
+    transport_fixed_amount: Number(v?.transport_fixed_amount) || 0,
+    transport_free_above: v?.transport_free_above ?? null,
+    transport_rules: Array.isArray(v?.transport_rules) ? v.transport_rules : [],
+    commission_mode: (v?.commission_mode as CommissionMode) || "global_percentage",
+    commission_payer: (v?.commission_payer as CommissionPayer) || "buyer",
+    commission_percent: Number(v?.commission_percent) || 0,
+    commission_fixed_amount: Number(v?.commission_fixed_amount) || 0,
+    commission_rules: Array.isArray(v?.commission_rules) ? v.commission_rules : [],
+  };
+}
+
+/** Human-readable label for a transport mode. */
+export const TRANSPORT_MODE_LABELS: Record<TransportMode, string> = {
+  negotiable: "Negotiable",
+  fixed: "Fixed amount",
+  distance_range: "Fixed by distance range",
+  percentage: "Percentage of order value",
+};
+
+export const COMMISSION_MODE_LABELS: Record<CommissionMode, string> = {
+  global_percentage: "Global percentage",
+  fixed: "Fixed amount",
+  tiered: "Tiered by order value",
+};

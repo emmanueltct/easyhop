@@ -43,6 +43,10 @@ import VillageTrack from "./pages/village/VillageTrack";
 import VillageVendorLogin from "./pages/village/VillageVendorLogin";
 import VillageVendorChangePassword from "./pages/village/VillageVendorChangePassword";
 import VillageVendorDashboard from "./pages/village/VillageVendorDashboard";
+import VillageVendorOrders from "./pages/village/VillageVendorOrders";
+import VillageVendorProductsPage from "./pages/village/VillageVendorProducts";
+import VillageVendorSettings from "./pages/village/VillageVendorSettings";
+import VillageVendorReports from "./pages/village/VillageVendorReports";
 
 const queryClient = new QueryClient();
 
@@ -96,6 +100,10 @@ const App = () => (
             <Route path="/village/vendor/login" element={<VillageVendorLogin />} />
             <Route path="/village/vendor/change-password" element={<ProtectedRoute><VillageVendorChangePassword /></ProtectedRoute>} />
             <Route path="/village/vendor" element={<ProtectedRoute><VillageVendorDashboard /></ProtectedRoute>} />
+            <Route path="/village/vendor/orders" element={<ProtectedRoute><VillageVendorOrders /></ProtectedRoute>} />
+            <Route path="/village/vendor/products" element={<ProtectedRoute><VillageVendorProductsPage /></ProtectedRoute>} />
+            <Route path="/village/vendor/settings" element={<ProtectedRoute><VillageVendorSettings /></ProtectedRoute>} />
+            <Route path="/village/vendor/reports" element={<ProtectedRoute><VillageVendorReports /></ProtectedRoute>} />
             <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
 
 

@@ -1381,8 +1381,10 @@ export type Database = {
           buyer_phone: string
           buyer_user_id: string | null
           commission: number
+          commission_payer: string
           created_at: string
           delivery_description: string | null
+          delivery_distance_km: number | null
           delivery_location: string | null
           district_id: string
           id: string
@@ -1390,6 +1392,7 @@ export type Database = {
           payer_name: string | null
           payer_phone: string | null
           payer_same: boolean
+          pricing_snapshot: Json
           receiver_name: string | null
           receiver_phone: string | null
           receiver_same: boolean
@@ -1409,8 +1412,10 @@ export type Database = {
           buyer_phone: string
           buyer_user_id?: string | null
           commission?: number
+          commission_payer?: string
           created_at?: string
           delivery_description?: string | null
+          delivery_distance_km?: number | null
           delivery_location?: string | null
           district_id: string
           id?: string
@@ -1418,6 +1423,7 @@ export type Database = {
           payer_name?: string | null
           payer_phone?: string | null
           payer_same?: boolean
+          pricing_snapshot?: Json
           receiver_name?: string | null
           receiver_phone?: string | null
           receiver_same?: boolean
@@ -1437,8 +1443,10 @@ export type Database = {
           buyer_phone?: string
           buyer_user_id?: string | null
           commission?: number
+          commission_payer?: string
           created_at?: string
           delivery_description?: string | null
+          delivery_distance_km?: number | null
           delivery_location?: string | null
           district_id?: string
           id?: string
@@ -1446,6 +1454,7 @@ export type Database = {
           payer_name?: string | null
           payer_phone?: string | null
           payer_same?: boolean
+          pricing_snapshot?: Json
           receiver_name?: string | null
           receiver_phone?: string | null
           receiver_same?: boolean
@@ -1483,6 +1492,75 @@ export type Database = {
           },
           {
             foreignKeyName: "village_orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "village_vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      village_product_proposals: {
+        Row: {
+          allow_amount_based: boolean
+          created_at: string
+          created_product_id: string | null
+          default_unit: string
+          id: string
+          image_url: string | null
+          name: string
+          notes: string | null
+          proposed_by: string | null
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          allow_amount_based?: boolean
+          created_at?: string
+          created_product_id?: string | null
+          default_unit?: string
+          id?: string
+          image_url?: string | null
+          name: string
+          notes?: string | null
+          proposed_by?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          allow_amount_based?: boolean
+          created_at?: string
+          created_product_id?: string | null
+          default_unit?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          notes?: string | null
+          proposed_by?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_product_proposals_created_product_id_fkey"
+            columns: ["created_product_id"]
+            isOneToOne: false
+            referencedRelation: "village_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_product_proposals_vendor_id_fkey"
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "village_vendors"
@@ -1674,13 +1752,21 @@ export type Database = {
           blocked: boolean
           business_area_id: string
           business_name: string | null
+          commission_fixed_amount: number
+          commission_mode: string
+          commission_payer: string
           commission_percent: number
+          commission_rules: Json
           created_at: string
           email: string | null
           id: string
           must_change_password: boolean
           name: string
           phone: string
+          transport_fixed_amount: number
+          transport_free_above: number | null
+          transport_mode: string
+          transport_rules: Json
           updated_at: string
           user_id: string | null
         }
@@ -1689,13 +1775,21 @@ export type Database = {
           blocked?: boolean
           business_area_id: string
           business_name?: string | null
+          commission_fixed_amount?: number
+          commission_mode?: string
+          commission_payer?: string
           commission_percent?: number
+          commission_rules?: Json
           created_at?: string
           email?: string | null
           id?: string
           must_change_password?: boolean
           name: string
           phone: string
+          transport_fixed_amount?: number
+          transport_free_above?: number | null
+          transport_mode?: string
+          transport_rules?: Json
           updated_at?: string
           user_id?: string | null
         }
@@ -1704,13 +1798,21 @@ export type Database = {
           blocked?: boolean
           business_area_id?: string
           business_name?: string | null
+          commission_fixed_amount?: number
+          commission_mode?: string
+          commission_payer?: string
           commission_percent?: number
+          commission_rules?: Json
           created_at?: string
           email?: string | null
           id?: string
           must_change_password?: boolean
           name?: string
           phone?: string
+          transport_fixed_amount?: number
+          transport_free_above?: number | null
+          transport_mode?: string
+          transport_rules?: Json
           updated_at?: string
           user_id?: string | null
         }
@@ -1935,6 +2037,10 @@ export type Database = {
         }
         Returns: string
       }
+      village_approve_proposal: {
+        Args: { _proposal_id: string }
+        Returns: string
+      }
       village_generate_tracking_code: { Args: never; Returns: string }
       village_lookup_orders: {
         Args: { _code: string; _phone: string }
@@ -1944,8 +2050,10 @@ export type Database = {
           buyer_phone: string
           buyer_user_id: string | null
           commission: number
+          commission_payer: string
           created_at: string
           delivery_description: string | null
+          delivery_distance_km: number | null
           delivery_location: string | null
           district_id: string
           id: string
@@ -1953,6 +2061,7 @@ export type Database = {
           payer_name: string | null
           payer_phone: string | null
           payer_same: boolean
+          pricing_snapshot: Json
           receiver_name: string | null
           receiver_phone: string | null
           receiver_same: boolean
