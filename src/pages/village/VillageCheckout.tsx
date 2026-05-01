@@ -115,20 +115,27 @@ const VillageCheckout = () => {
     const finalReceiverName = receiverSame === "same" ? buyerName : receiverName;
     const finalReceiverPhone = receiverSame === "same" ? buyerPhone : receiverPhone;
 
+    const transportLine = deliveryChoice === "self_pickup"
+      ? `Transport: Self-pickup (0 RWF)`
+      : `Transport: ${transport} RWF`;
+    const locationLine = deliveryChoice === "self_pickup"
+      ? `Pickup at vendor`
+      : `Location: ${deliveryLocation}`;
+
     return [
       `🛒 NEW ORDER`,
       ``,
       `Buyer: ${buyerName} (${buyerPhone})`,
       `Paid by: ${finalPayerName} (${finalPayerPhone})`,
-      `Deliver to: ${finalReceiverName} (${finalReceiverPhone})`,
-      `Location: ${deliveryLocation}`,
+      deliveryChoice === "self_pickup" ? `Fulfilment: SELF-PICKUP` : `Deliver to: ${finalReceiverName} (${finalReceiverPhone})`,
+      locationLine,
       deliveryDescription ? `Notes: ${deliveryDescription}` : null,
       ``,
       `Items:`,
       itemsText,
       ``,
       `Subtotal: ${subtotal} RWF`,
-      `Transport: ${transport} RWF`,
+      transportLine,
       `Commission: ${commission} RWF`,
       `Total paid: ${grandTotal} RWF`,
     ].filter(Boolean).join("\n");
@@ -136,9 +143,9 @@ const VillageCheckout = () => {
 
   const validate = () => {
     if (!buyerName.trim() || !buyerPhone.trim()) return "Enter your name and phone";
-    if (!deliveryLocation.trim()) return "Enter delivery location";
+    if (deliveryChoice === "delivery" && !deliveryLocation.trim()) return "Enter delivery location";
     if (payerSame === "different" && (!payerName.trim() || !payerPhone.trim())) return "Enter payer name and phone";
-    if (receiverSame === "different" && (!receiverName.trim() || !receiverPhone.trim())) return "Enter receiver name and phone";
+    if (deliveryChoice === "delivery" && receiverSame === "different" && (!receiverName.trim() || !receiverPhone.trim())) return "Enter receiver name and phone";
     if (Number(paid) !== grandTotal) return `Paid amount must be exactly ${grandTotal} RWF`;
     return null;
   };
