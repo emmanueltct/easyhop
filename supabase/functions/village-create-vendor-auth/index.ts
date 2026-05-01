@@ -1,7 +1,7 @@
 // Admin-only edge function to provision an auth user for a village vendor.
-// Uses the service role key to create the auth user, then links it to the
-// village_vendors row. Default password = last 6 digits of the phone number.
-// Vendor is forced to change password on first login.
+// Uses the service role key to create the auth user, links it to the
+// village_vendors row, and assigns the 'vendor' app_role.
+// Default password = last 6 digits of the phone number.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -17,7 +17,6 @@ Deno.serve(async (req) => {
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Verify caller is an admin using their JWT
     const authHeader = req.headers.get("Authorization") || "";
     const userClient = createClient(SUPABASE_URL, ANON, {
       global: { headers: { Authorization: authHeader } },
@@ -53,23 +52,40 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Normalize phone for use as identifier
     const digits = String(vendor.phone || "").replace(/\D/g, "");
     if (digits.length < 6) throw new Error("Phone number too short");
     const last6 = digits.slice(-6);
     const email = `vendor-${digits}@village.local`;
 
-    // Create the auth user (auto-confirm so they can log in immediately)
     const { data: created, error: cErr } = await admin.auth.admin.createUser({
       email,
       password: last6,
       email_confirm: true,
       user_metadata: { full_name: vendor.business_name || vendor.name, role: "village_vendor" },
+      // Mark profile complete so RequirePhone doesn't push them to /profile
+      app_metadata: { provider: "village_vendor" },
     });
     if (cErr) throw new Error(cErr.message);
     const newUserId = created.user!.id;
 
-    // Link to vendor and reset must_change_password flag
+    // Assign 'vendor' app_role (replace default 'buyer' that handle_new_user inserts)
+    await admin.from("user_roles").delete().eq("user_id", newUserId);
+    const { error: roleInsErr } = await admin
+      .from("user_roles")
+      .insert({ user_id: newUserId, role: "vendor" });
+    if (roleInsErr) throw new Error("Failed to assign vendor role: " + roleInsErr.message);
+
+    // Pre-fill profile with vendor phone so RequirePhone is satisfied & profile is "completed"
+    await admin
+      .from("profiles")
+      .update({
+        phone: vendor.phone,
+        full_name: vendor.business_name || vendor.name,
+        profile_completed: true,
+      })
+      .eq("user_id", newUserId);
+
+    // Link to vendor and set must_change_password flag
     const { error: uErr } = await admin
       .from("village_vendors")
       .update({
@@ -86,7 +102,7 @@ Deno.serve(async (req) => {
         success: true,
         email,
         default_password: last6,
-        message: `Vendor can sign in with ${email} / ${last6} and will be asked to change password.`,
+        message: `Vendor can sign in with phone ${vendor.phone} / password ${last6}.`,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
