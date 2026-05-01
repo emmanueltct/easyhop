@@ -75,10 +75,22 @@ const VillageCheckout = () => {
       .replace("{total_paid}", String(grandTotal));
   };
 
+  const normalizePhone = (raw: string) => {
+    let phone = (raw || "").replace(/\D/g, "");
+    if (phone.startsWith("00")) phone = phone.slice(2);
+    if (phone.startsWith("0")) phone = "250" + phone.slice(1);
+    if (phone.length === 9) phone = "250" + phone;
+    return phone;
+  };
+
   const submit = async () => {
     if (!buyerName.trim() || !buyerPhone.trim()) return toast.error("Enter your name and phone");
     if (Number(paid) !== grandTotal) return toast.error(`Paid amount must be exactly ${grandTotal} RWF`);
     if (!vendor) return;
+
+    // Open the WhatsApp tab synchronously to preserve the user gesture
+    // (browsers block window.open after awaits). We update the URL after the order is saved.
+    const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
 
     setSubmitting(true);
     try {
