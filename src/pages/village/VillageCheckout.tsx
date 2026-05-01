@@ -161,6 +161,12 @@ const VillageCheckout = () => {
         receiver_same: receiverSame === "same",
         receiver_name: receiverSame === "different" ? receiverName.trim() : null,
         receiver_phone: receiverSame === "different" ? receiverPhone.trim() : null,
+        commission_payer: pricingCfg.commission_payer,
+        pricing_snapshot: {
+          config: pricingCfg as any,
+          context: { subtotal, distance_km: area?.distance_km ?? null },
+          result: pricing as any,
+        } as any,
       }).select().single();
       if (error) throw error;
 
