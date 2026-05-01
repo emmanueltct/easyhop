@@ -110,7 +110,24 @@ const VillageVendorPricingAdmin = ({ vendorId, onClose }: { vendorId: string; on
           </div>
         )}
 
-        {v.transport_mode !== "negotiable" && (
+        {v.transport_mode === "free_above" && (
+          <div className="grid sm:grid-cols-2 gap-2">
+            <div>
+              <Label>Fixed amount when below threshold (RWF)</Label>
+              <Input type="number" value={v.transport_fixed_amount || ""} onChange={(e) => update({ transport_fixed_amount: Number(e.target.value) })} />
+            </div>
+            <div>
+              <Label>Free when subtotal ≥ (RWF)</Label>
+              <Input type="number" placeholder="e.g. 300000" value={v.transport_free_above ?? ""} onChange={(e) => update({ transport_free_above: e.target.value === "" ? null : Number(e.target.value) })} />
+            </div>
+          </div>
+        )}
+
+        {v.transport_mode === "self_pickup_only" && (
+          <p className="text-sm text-muted-foreground">Buyer must pick up — transport will always be 0.</p>
+        )}
+
+        {(v.transport_mode === "fixed" || v.transport_mode === "distance_range" || v.transport_mode === "percentage") && (
           <div>
             <Label>Free delivery if subtotal ≥ (optional)</Label>
             <Input type="number" placeholder="e.g. 300000" value={v.transport_free_above ?? ""} onChange={(e) => update({ transport_free_above: e.target.value === "" ? null : Number(e.target.value) })} />
