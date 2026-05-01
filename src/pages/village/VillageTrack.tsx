@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Send, Search } from "lucide-react";
 import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
+import VillageTransactionsReport from "@/components/village/VillageTransactionsReport";
 
 const normalizePhone = (raw: string) => {
   let phone = (raw || "").replace(/\D/g, "");
@@ -206,6 +207,13 @@ const VillageTrack = () => {
           <p className="text-center text-muted-foreground py-8">No orders found.</p>
         )}
       </div>
+
+      {token && knownPhone && (
+        <div className="mt-8">
+          <h2 className="text-lg font-semibold mb-3">Transaction report</h2>
+          <VillageTransactionsReport scope={{ buyerPhone: knownPhone }} title="My Orders" />
+        </div>
+      )}
     </VillageBuyerLayout>
   );
 };
