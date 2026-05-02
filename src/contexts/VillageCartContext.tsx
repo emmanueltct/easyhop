@@ -6,6 +6,7 @@ export type VillageCartItem = {
   unit: string;
   quantity: number;
   unit_price: number;
+  image_url?: string | null;
 };
 
 type State = {
