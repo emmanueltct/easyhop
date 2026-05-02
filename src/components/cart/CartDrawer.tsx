@@ -477,7 +477,12 @@ const CartDrawer = () => {
               <Trash2 className="h-0 w-0" />
               <span className="text-2xl leading-none">×</span>
             </button>
-            <h2 className="text-lg font-bold text-foreground">Your cart</h2>
+            <div className="flex flex-col items-center min-w-0">
+              <h2 className="text-lg font-bold text-foreground leading-tight">Your cart</h2>
+              {marketName && (
+                <p className="text-xs text-muted-foreground truncate max-w-[200px]">{marketName}</p>
+              )}
+            </div>
             <div className="w-9" />
           </div>
 
