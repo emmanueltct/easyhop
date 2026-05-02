@@ -76,6 +76,20 @@ const VillageVendorShop = () => {
 
   const otherVendors = useMemo(() => siblingVendors.filter((v) => v.id !== id), [siblingVendors, id]);
 
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = q
+      ? products.filter((p) => (p.village_products?.name || "").toLowerCase().includes(q) || p.unit.toLowerCase().includes(q))
+      : products.slice();
+    switch (sortBy) {
+      case "price-asc": list.sort((a, b) => effectivePrice(a) - effectivePrice(b)); break;
+      case "price-desc": list.sort((a, b) => effectivePrice(b) - effectivePrice(a)); break;
+      case "discount": list.sort((a, b) => (b.discount_amount || 0) - (a.discount_amount || 0)); break;
+      default: list.sort((a, b) => (a.village_products?.name || "").localeCompare(b.village_products?.name || ""));
+    }
+    return list;
+  }, [products, search, sortBy]);
+
   // Quick lookup: how many of each product are already in cart (by product_id)
   const cartQtyByProduct = useMemo(() => {
     const map: Record<string, { idx: number; qty: number }> = {};
