@@ -256,14 +256,47 @@ const VillageVendorShop = () => {
             </div>
           )}
 
-          {/* Section heading row */}
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
+          {/* Search + sort + section heading */}
+          <div className="mb-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
+              <span className="text-xs text-muted-foreground">{filteredProducts.length} of {products.length}</span>
+            </div>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search products…"
+                  className="pl-9 pr-9 h-10 rounded-full"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full hover:bg-muted"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="h-10 rounded-full border bg-background px-3 text-sm font-medium"
+              >
+                <option value="name">Name</option>
+                <option value="price-asc">Price ↑</option>
+                <option value="price-desc">Price ↓</option>
+                <option value="discount">Discount</option>
+              </select>
+            </div>
           </div>
 
           {/* Product list — list rows on mobile, grid on lg */}
           <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-2 sm:gap-3">
-            {products.map((vp) => {
+            {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
               const inCart = cartQtyByProduct[vp.product_id];
