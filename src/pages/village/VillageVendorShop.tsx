@@ -158,7 +158,7 @@ const VillageVendorShop = () => {
         ) : undefined
       }
     >
-      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-32">
+      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-40 md:pb-32">
         {/* LEFT: other vendors (desktop only) */}
         <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
