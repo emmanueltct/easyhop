@@ -542,6 +542,9 @@ const CartDrawer = () => {
                             <p className="text-base font-medium text-foreground line-clamp-2 leading-tight">
                               {item.product_name}
                             </p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
+                            </p>
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => {
