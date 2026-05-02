@@ -335,30 +335,6 @@ const VillageVendorShop = () => {
             <p className="text-center text-muted-foreground py-12">No products listed.</p>
           )}
 
-          {/* Other vendors strip (mobile) */}
-          {otherVendors.length > 0 && (
-            <div className="mt-8 lg:hidden">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold flex items-center gap-2">
-                  <Store className="h-4 w-4" /> Other vendors here
-                </h3>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
-                {otherVendors.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => navigate(`/village/vendors/${v.id}`)}
-                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
-                  >
-                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <Phone className="h-3 w-3" /> {v.phone}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
