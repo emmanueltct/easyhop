@@ -390,18 +390,32 @@ const VillageVendorShop = () => {
         </div>
       </div>
 
-      {/* Sticky View cart pill */}
+      {/* Sticky View cart pill — sits above mobile bottom nav */}
       {cartItemsCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-4 px-4 lg:left-1/2">
-          <div className="mx-auto max-w-lg">
+        <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-[60] bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-3 md:pb-4 px-4">
+          <div className="mx-auto max-w-lg flex items-center gap-2">
             <Button
               size="lg"
-              className="w-full h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
+              className="flex-1 h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
               onClick={() => setCartOpen(true)}
             >
               <span>View cart ({cartItemsCount})</span>
               <span className="opacity-90">·</span>
               <span>RWF {cartTotal.toLocaleString()}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              aria-label="Clear cart"
+              className="h-14 w-14 rounded-full shadow-lg shrink-0"
+              onClick={() => {
+                if (confirm("Clear all items from your cart?")) {
+                  cart.clear();
+                  toast.success("Cart cleared");
+                }
+              }}
+            >
+              <Trash2 className="h-5 w-5" />
             </Button>
           </div>
         </div>
