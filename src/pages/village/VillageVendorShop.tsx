@@ -44,6 +44,8 @@ const VillageVendorShop = () => {
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [compareProductId, setCompareProductId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"name" | "price-asc" | "price-desc" | "discount">("name");
 
   useEffect(() => {
     if (!id) return;
