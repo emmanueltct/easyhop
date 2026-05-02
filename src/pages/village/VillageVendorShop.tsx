@@ -208,17 +208,40 @@ const VillageVendorShop = () => {
             </Card>
           )}
 
-          {/* Section heading row (mobile-friendly list section) */}
+          {/* Other vendors strip — moved to TOP (mobile) */}
+          {otherVendors.length > 0 && (
+            <div className="mb-6 lg:hidden">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Store className="h-4 w-4" /> Other vendors here
+                </h3>
+                <button
+                  onClick={() => navigate(`/village/vendors?area=${vendor?.business_area_id}`)}
+                  className="rounded-full bg-primary/15 text-primary px-4 py-1.5 text-xs font-semibold hover:bg-primary/25"
+                >
+                  See all
+                </button>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
+                {otherVendors.map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => navigate(`/village/vendors/${v.id}`)}
+                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
+                  >
+                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <Phone className="h-3 w-3" /> {v.phone}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Section heading row */}
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
-            {otherVendors.length > 0 && (
-              <button
-                onClick={() => navigate(`/village/vendors?area=${vendor?.business_area_id}`)}
-                className="rounded-full bg-primary/15 text-primary px-4 py-1.5 text-xs font-semibold hover:bg-primary/25 lg:hidden"
-              >
-                See all
-              </button>
-            )}
           </div>
 
           {/* Product list — list rows on mobile, grid on lg */}
@@ -312,30 +335,6 @@ const VillageVendorShop = () => {
             <p className="text-center text-muted-foreground py-12">No products listed.</p>
           )}
 
-          {/* Other vendors strip (mobile) */}
-          {otherVendors.length > 0 && (
-            <div className="mt-8 lg:hidden">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold flex items-center gap-2">
-                  <Store className="h-4 w-4" /> Other vendors here
-                </h3>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
-                {otherVendors.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => navigate(`/village/vendors/${v.id}`)}
-                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
-                  >
-                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <Phone className="h-3 w-3" /> {v.phone}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

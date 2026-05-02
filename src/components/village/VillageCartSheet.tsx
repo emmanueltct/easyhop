@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Minus, Plus, X, ShoppingBasket } from "lucide-react";
+import { Minus, Plus, X, ShoppingBasket, Trash2 } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 
 interface VillageCartSheetProps {
@@ -121,11 +121,18 @@ const VillageCartSheet = ({ open, onOpenChange, onAddMore }: VillageCartSheetPro
                     </div>
                   </div>
 
-                  {/* Price */}
-                  <div className="shrink-0 text-right">
+                  {/* Price + delete */}
+                  <div className="shrink-0 flex flex-col items-end gap-2">
                     <p className="text-base font-semibold text-foreground whitespace-nowrap">
                       RWF {(it.quantity * it.unit_price).toLocaleString()}
                     </p>
+                    <button
+                      onClick={() => cart.removeItem(idx)}
+                      aria-label="Remove item"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </li>
               ))}
