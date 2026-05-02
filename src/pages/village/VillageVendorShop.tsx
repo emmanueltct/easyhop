@@ -3,13 +3,13 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, ShoppingBag, Store, Phone, BarChart3, Check } from "lucide-react";
+import { Plus, Minus, ShoppingCart, Store, Phone, BarChart3, ChevronRight, Link as LinkIcon } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 import VillageProductCompare from "@/components/village/VillageProductCompare";
+import VillageCartSheet from "@/components/village/VillageCartSheet";
 
 type Vendor = {
   id: string;
@@ -17,6 +17,8 @@ type Vendor = {
   business_name: string | null;
   phone: string;
   business_area_id: string;
+  banner_url?: string | null;
+  image_url?: string | null;
 };
 
 type VendorProduct = {
@@ -39,15 +41,15 @@ const VillageVendorShop = () => {
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [siblingVendors, setSiblingVendors] = useState<Vendor[]>([]);
   const [products, setProducts] = useState<VendorProduct[]>([]);
-  const [qtyMap, setQtyMap] = useState<Record<string, number>>({});
   const [compareProductId, setCompareProductId] = useState<string | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     (async () => {
       const { data: v } = await supabase
         .from("village_vendors")
-        .select("id,name,business_name,phone,business_area_id")
+        .select("*")
         .eq("id", id)
         .maybeSingle();
       setVendor(v as Vendor | null);
@@ -55,7 +57,7 @@ const VillageVendorShop = () => {
         const { data: siblings } = await supabase
           .from("village_vendors")
           .select("id,name,business_name,phone,business_area_id")
-          .eq("business_area_id", v.business_area_id)
+          .eq("business_area_id", (v as any).business_area_id)
           .eq("blocked", false)
           .order("name");
         setSiblingVendors((siblings || []) as Vendor[]);
@@ -71,31 +73,77 @@ const VillageVendorShop = () => {
 
   const otherVendors = useMemo(() => siblingVendors.filter((v) => v.id !== id), [siblingVendors, id]);
 
-  const addToCart = (vp: VendorProduct) => {
-    const qty = qtyMap[vp.id] || 1;
-    if (qty <= 0) return;
-    cart.addItem(id!, {
-      product_id: vp.product_id,
-      product_name: vp.village_products?.name || "Item",
-      unit: vp.unit,
-      quantity: qty,
-      unit_price: effectivePrice(vp),
-    });
-    toast.success("Added to order");
-    setQtyMap((m) => ({ ...m, [vp.id]: 1 }));
+  // Quick lookup: how many of each product are already in cart (by product_id)
+  const cartQtyByProduct = useMemo(() => {
+    const map: Record<string, { idx: number; qty: number }> = {};
+    if (cart.vendor_id === id) {
+      cart.items.forEach((it, idx) => {
+        if (it.product_id) {
+          map[it.product_id] = { idx, qty: it.quantity };
+        }
+      });
+    }
+    return map;
+  }, [cart.items, cart.vendor_id, id]);
+
+  const isOtherVendor = !!cart.vendor_id && cart.vendor_id !== id;
+
+  const addOne = (vp: VendorProduct) => {
+    if (isOtherVendor) {
+      // Replace cart with new vendor
+      cart.clear();
+    }
+    const existing = cart.vendor_id === id ? cartQtyByProduct[vp.product_id] : undefined;
+    if (existing) {
+      cart.setQuantity(existing.idx, existing.qty + 1);
+    } else {
+      cart.addItem(id!, {
+        product_id: vp.product_id,
+        product_name: vp.village_products?.name || "Item",
+        unit: vp.unit,
+        quantity: 1,
+        unit_price: effectivePrice(vp),
+        image_url: vp.village_products?.image_url || null,
+      });
+    }
+    toast.success("Added to cart", { duration: 1200 });
   };
 
-  const isOtherVendor = cart.vendor_id && cart.vendor_id !== id;
-  const cartTotal = cart.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const removeOne = (vp: VendorProduct) => {
+    const existing = cartQtyByProduct[vp.product_id];
+    if (!existing) return;
+    if (existing.qty <= 1) {
+      cart.removeItem(existing.idx);
+    } else {
+      cart.setQuantity(existing.idx, existing.qty - 1);
+    }
+  };
+
+  const cartItemsCount = cart.vendor_id === id ? cart.items.length : 0;
+  const cartTotal = cart.vendor_id === id ? cart.items.reduce((s, i) => s + i.quantity * i.unit_price, 0) : 0;
 
   return (
     <VillageBuyerLayout
-      back={{ to: vendor ? `/village/vendors?area=${vendor.business_area_id}` : "/village", label: "Back to vendors" }}
+      back={{ to: vendor ? `/village/vendors?area=${vendor.business_area_id}` : "/village", label: "Catalog" }}
       contentMaxWidth="max-w-6xl"
+      rightHeader={
+        cartItemsCount > 0 ? (
+          <button
+            onClick={() => setCartOpen(true)}
+            aria-label="Open cart"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+          >
+            <ShoppingCart className="h-5 w-5" />
+            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+              {cartItemsCount}
+            </span>
+          </button>
+        ) : undefined
+      }
     >
       <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-32">
-        {/* LEFT: other vendors */}
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        {/* LEFT: other vendors (desktop only) */}
+        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
             <Store className="h-4 w-4" /> Other vendors here
           </h3>
@@ -120,18 +168,38 @@ const VillageVendorShop = () => {
 
         {/* RIGHT: vendor + products */}
         <div className="min-w-0">
+          {/* Vendor hero banner */}
           {vendor && (
-            <Card className="p-4 mb-4">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h1 className="text-xl font-bold">{vendor.business_name || vendor.name}</h1>
-                  <div className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                    <Phone className="h-3 w-3" /> {vendor.phone}
-                  </div>
+            <div className="relative -mx-4 sm:-mx-6 mb-4 h-44 sm:h-52 overflow-hidden">
+              {vendor.banner_url || vendor.image_url ? (
+                <img
+                  src={vendor.banner_url || vendor.image_url || ""}
+                  alt={vendor.business_name || vendor.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center">
+                  <Store className="h-16 w-16 text-primary/50" />
                 </div>
-                <Badge variant="secondary">{products.length} products</Badge>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
+              <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-white drop-shadow-md flex items-center gap-1">
+                  {vendor.business_name || vendor.name}
+                  <ChevronRight className="h-6 w-6 opacity-80" />
+                </h1>
               </div>
-            </Card>
+            </div>
+          )}
+
+          {/* Phone strip (mobile) */}
+          {vendor && (
+            <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5" /> {vendor.phone}
+              </span>
+              <Badge variant="secondary">{products.length} products</Badge>
+            </div>
           )}
 
           {isOtherVendor && (
@@ -140,82 +208,155 @@ const VillageVendorShop = () => {
             </Card>
           )}
 
-          <h2 className="font-semibold mb-3">Products</h2>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {products.map((vp) => {
-              const eff = effectivePrice(vp);
-              const hasDiscount = (vp.discount_amount || 0) > 0;
-              return (
-                <Card key={vp.id} className="p-3 flex flex-col gap-2">
-                  <div className="flex justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{vp.village_products?.name}</div>
-                      <div className="text-xs text-muted-foreground">Unit: {vp.unit}</div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      {hasDiscount && (
-                        <div className="text-xs text-muted-foreground line-through">{vp.price} RWF</div>
-                      )}
-                      <div className="font-bold text-primary">{eff} RWF</div>
-                      {hasDiscount && (
-                        <Badge variant="destructive" className="mt-0.5 text-[10px]">-{vp.discount_amount}</Badge>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 mt-auto">
-                    <Input
-                      type="number"
-                      min={1}
-                      step="0.1"
-                      value={qtyMap[vp.id] || 1}
-                      onChange={(e) => setQtyMap((m) => ({ ...m, [vp.id]: Number(e.target.value) }))}
-                      className="w-20 h-9"
-                    />
-                    <Button size="sm" onClick={() => addToCart(vp)} className="flex-1">
-                      <Plus className="h-4 w-4 mr-1" /> Add
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setCompareProductId(vp.product_id)} title="Compare">
-                      <BarChart3 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-            {products.length === 0 && (
-              <p className="col-span-full text-center text-muted-foreground py-8">No products listed.</p>
+          {/* Section heading row (mobile-friendly list section) */}
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
+            {otherVendors.length > 0 && (
+              <button
+                onClick={() => navigate(`/village/vendors?area=${vendor?.business_area_id}`)}
+                className="rounded-full bg-primary/15 text-primary px-4 py-1.5 text-xs font-semibold hover:bg-primary/25 lg:hidden"
+              >
+                See all
+              </button>
             )}
           </div>
 
-          {cart.items.length > 0 && cart.vendor_id === id && (
-            <Card className="p-4 mt-6">
-              <h3 className="font-semibold mb-2 flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" />
-                Your Order ({cart.items.length})
-              </h3>
-              <div className="space-y-2 text-sm">
-                {cart.items.map((it, i) => (
-                  <div key={i} className="flex items-center justify-between">
-                    <span>{it.quantity} {it.unit} × {it.product_name} = {it.quantity * it.unit_price} RWF</span>
-                    <Button variant="ghost" size="sm" onClick={() => cart.removeItem(i)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+          {/* Product list — list rows on mobile, grid on lg */}
+          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-2 sm:gap-3">
+            {products.map((vp) => {
+              const eff = effectivePrice(vp);
+              const hasDiscount = (vp.discount_amount || 0) > 0;
+              const inCart = cartQtyByProduct[vp.product_id];
+              const qtyInCart = inCart?.qty || 0;
+              return (
+                <li
+                  key={vp.id}
+                  className="flex items-center gap-3 py-3 px-1 sm:p-3 sm:rounded-xl sm:border sm:bg-card sm:items-stretch"
+                >
+                  {/* Image */}
+                  <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+                    {vp.village_products?.image_url ? (
+                      <img
+                        src={vp.village_products.image_url}
+                        alt={vp.village_products?.name || "Product"}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xl">🛒</div>
+                    )}
                   </div>
+
+                  {/* Middle: name, unit, price */}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-1">
+                      {vp.village_products?.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+                      {vp.village_products?.name}-{vp.price}/{vp.unit}
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-foreground">
+                      RWF {eff.toLocaleString()}
+                      {hasDiscount && (
+                        <span className="ml-1.5 text-[11px] font-medium text-muted-foreground line-through">
+                          {vp.price.toLocaleString()}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  {/* Right control: + or stepper / chip showing qty */}
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {qtyInCart > 0 ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => removeOne(vp)}
+                          aria-label="Decrease"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-muted/70"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-primary px-2 text-sm font-bold text-primary-foreground">
+                          {qtyInCart}
+                        </span>
+                        <button
+                          onClick={() => addOne(vp)}
+                          aria-label="Increase"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-muted/70"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => addOne(vp)}
+                        aria-label="Add to cart"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border bg-background hover:bg-muted"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setCompareProductId(vp.product_id)}
+                      aria-label="Compare prices"
+                      className="text-[10px] text-muted-foreground flex items-center gap-1 hover:text-primary"
+                    >
+                      <BarChart3 className="h-3 w-3" /> Compare
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {products.length === 0 && (
+            <p className="text-center text-muted-foreground py-12">No products listed.</p>
+          )}
+
+          {/* Other vendors strip (mobile) */}
+          {otherVendors.length > 0 && (
+            <div className="mt-8 lg:hidden">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Store className="h-4 w-4" /> Other vendors here
+                </h3>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
+                {otherVendors.map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => navigate(`/village/vendors/${v.id}`)}
+                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
+                  >
+                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <Phone className="h-3 w-3" /> {v.phone}
+                    </div>
+                  </button>
                 ))}
               </div>
-            </Card>
+            </div>
           )}
         </div>
       </div>
 
-      {cart.items.length > 0 && cart.vendor_id === id && (
-        <div className="fixed bottom-0 left-0 right-0 bg-background border-t p-4 z-40 lg:left-1/2">
-          <div className="mx-auto max-w-6xl flex gap-2">
-            <Button className="flex-1" onClick={() => navigate("/village/checkout")}>
-              <ShoppingBag className="mr-2 h-4 w-4" /> Send Order ({cartTotal} RWF)
+      {/* Sticky View cart pill */}
+      {cartItemsCount > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-4 px-4 lg:left-1/2">
+          <div className="mx-auto max-w-lg">
+            <Button
+              size="lg"
+              className="w-full h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
+              onClick={() => setCartOpen(true)}
+            >
+              <span>View cart ({cartItemsCount})</span>
+              <span className="opacity-90">·</span>
+              <span>RWF {cartTotal.toLocaleString()}</span>
             </Button>
           </div>
         </div>
       )}
+
+      <VillageCartSheet open={cartOpen} onOpenChange={setCartOpen} />
 
       {compareProductId && vendor && (
         <VillageProductCompare

@@ -114,7 +114,7 @@ const MarketDetail = () => {
           {productsLoading ? (
             <div className="py-16 text-center text-muted-foreground">Loading products...</div>
           ) : (
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className="grid gap-0 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 sm:bg-transparent bg-card sm:border-0 border-y">
               {filtered.map((product, i) => (
                 <ProductCard key={product.id} product={product} marketId={market.id} index={i} />
               ))}

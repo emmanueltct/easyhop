@@ -443,127 +443,185 @@ const CartDrawer = () => {
     setSubmitting(false);
   };
 
+  // Fetch product images for cart items so the rows show thumbnails
+  const [productImages, setProductImages] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const ids = [...new Set((cart?.items || []).map((i) => i.product_id).filter(Boolean))];
+    if (ids.length === 0) { setProductImages({}); return; }
+    supabase.from("products").select("id, image_url").in("id", ids).then(({ data }) => {
+      const map: Record<string, string> = {};
+      (data || []).forEach((p: any) => { if (p.image_url) map[p.id] = p.image_url; });
+      setProductImages(map);
+    });
+  }, [cart?.items.length]);
+
   return (
     <>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
-        <SheetContent className="flex w-full flex-col sm:max-w-md">
-          <SheetHeader className="border-b pb-4">
-            <SheetTitle className="flex items-center gap-2 text-foreground">
-              <ShoppingBag className="h-5 w-5 text-primary" />
-              Your Cart ({itemCount})
-            </SheetTitle>
-            {marketName && (
-              <p className="text-xs text-muted-foreground">Shopping from {marketName}</p>
-            )}
-          </SheetHeader>
+        <SheetContent
+          side="bottom"
+          className="h-[92vh] sm:h-auto sm:max-h-[90vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md p-0 rounded-t-3xl flex flex-col gap-0"
+        >
+          {/* Drag handle (mobile) */}
+          <div className="flex justify-center pt-3 pb-1 sm:hidden">
+            <div className="h-1.5 w-10 rounded-full bg-muted" />
+          </div>
+
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 pb-3 pt-2 sm:pt-4 sm:border-b">
+            <button
+              onClick={() => setIsOpen(false)}
+              aria-label="Close cart"
+              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+            >
+              <Trash2 className="h-0 w-0" />
+              <span className="text-2xl leading-none">×</span>
+            </button>
+            <h2 className="text-lg font-bold text-foreground">Your cart</h2>
+            <div className="w-9" />
+          </div>
 
           {!cart || cart.items.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground">
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground px-6">
               <ShoppingBag className="h-16 w-16 opacity-30" />
               <p className="text-lg font-medium">Your cart is empty</p>
-              <p className="text-sm">Add items from any market to get started</p>
+              <p className="text-sm text-center">Add items from any market to get started</p>
             </div>
           ) : (
             <>
-              <div className="flex-1 overflow-y-auto py-4 space-y-3">
-                <AnimatePresence>
-                  {cart.items.map(item => (
-                    <motion.div
-                      key={item.id}
-                      layout
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -20 }}
-                      className="rounded-xl border bg-card p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
-                          <h4 className="font-semibold text-card-foreground">{item.product_name}</h4>
-                          <p className="text-xs text-muted-foreground">
-                            {item.unit_quantity} {item.unit} × {item.unit_price.toLocaleString()} RWF
-                          </p>
-                        </div>
-                        <button onClick={() => removeItem(item.id)} className="text-muted-foreground hover:text-destructive transition-colors">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border bg-background text-foreground hover:bg-muted"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-6 text-center text-sm font-bold text-foreground">{item.quantity}</span>
-                          <button
-                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border bg-background text-foreground hover:bg-muted"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-                        <span className="font-bold text-foreground">
-                          {(item.unit_price * item.quantity).toLocaleString()} RWF
-                        </span>
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-
-              <div className="border-t pt-4 space-y-3">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Subtotal</span>
-                  <span>{total.toLocaleString()} RWF</span>
-                </div>
-                {showCommissionToBuyer && buyerCommission > 0 && (
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>
-                      Service Fee
-                      {commissionResult.commissionMode === "shared" ? " (your share)" : ""}
-                    </span>
-                    <span>{buyerCommission.toLocaleString()} RWF</span>
-                  </div>
-                )}
-                {fees.delivery_mode === "calculated" ? (
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Transport ({calculatingDistance ? "calculating..." : distanceKm > 0 ? `${distanceKm}km` : "set address"})</span>
-                    <span>{transportFee.toLocaleString()} RWF</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between text-sm text-amber-600">
-                    <span>Transport</span>
-                    <span className="text-xs">Paid on delivery</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between border-t pt-2">
-                  <span className="text-lg font-bold text-foreground">Total</span>
-                  <span className="text-xl font-extrabold text-primary">{grandTotal.toLocaleString()} RWF</span>
-                </div>
-                {fees.min_order_amount > 0 && total < fees.min_order_amount && (
-                  <p className="text-xs text-destructive">Minimum order: {fees.min_order_amount.toLocaleString()} RWF</p>
-                )}
-                <Button className="w-full rounded-xl" size="lg" onClick={handleCheckout}
-                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}>
-                  <CreditCard className="mr-2 h-5 w-5" /> Proceed to Checkout
-                </Button>
-                <Button variant="outline" className="w-full rounded-xl" size="sm" onClick={clearCart}>
-                  Clear Cart
-                </Button>
+              {/* Items meta + Add more */}
+              <div className="flex items-center justify-between px-4 pb-2">
+                <span className="text-base font-bold text-foreground">{itemCount} items</span>
                 <Button
-                  variant="secondary"
-                  className="w-full rounded-xl"
+                  variant="outline"
                   size="sm"
+                  className="rounded-full border-primary text-primary hover:bg-primary/10 hover:text-primary px-5"
                   onClick={() => {
                     if (cart?.market_id) {
                       setIsOpen(false);
                       navigate(`/markets/${cart.market_id}`);
+                    } else {
+                      setIsOpen(false);
                     }
                   }}
-                  disabled={!cart?.market_id}
                 >
-                  Continue shopping{marketName ? ` at ${marketName}` : ""}
+                  Add more
+                </Button>
+              </div>
+
+              {/* Items list */}
+              <div className="flex-1 overflow-y-auto px-4 pt-2">
+                <ul className="space-y-5">
+                  <AnimatePresence>
+                    {cart.items.map((item) => {
+                      const img = productImages[item.product_id];
+                      return (
+                        <motion.li
+                          key={item.id}
+                          layout
+                          initial={{ opacity: 0, x: 20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -20 }}
+                          className="flex items-start gap-3"
+                        >
+                          {/* Image */}
+                          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-muted">
+                            {img ? (
+                              <img src={img} alt={item.product_name} className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-2xl">🛒</div>
+                            )}
+                          </div>
+                          {/* Name + stepper */}
+                          <div className="flex flex-1 flex-col gap-2 min-w-0">
+                            <p className="text-base font-medium text-foreground line-clamp-2 leading-tight">
+                              {item.product_name}
+                            </p>
+                            <div className="flex items-center gap-3">
+                              <button
+                                onClick={() => {
+                                  if (item.quantity <= 1) removeItem(item.id);
+                                  else updateQuantity(item.id, item.quantity - 1);
+                                }}
+                                aria-label="Decrease"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70"
+                              >
+                                <Minus className="h-4 w-4" />
+                              </button>
+                              <span className="min-w-[1.5rem] text-center text-base font-semibold">{item.quantity}</span>
+                              <button
+                                onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                aria-label="Increase"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                          {/* Price */}
+                          <div className="shrink-0 text-right">
+                            <p className="text-base font-semibold text-foreground whitespace-nowrap">
+                              RWF {(item.unit_price * item.quantity).toLocaleString()}
+                            </p>
+                          </div>
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </ul>
+              </div>
+
+              {/* Footer */}
+              <div className="border-t bg-background px-4 pt-4 pb-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-bold text-foreground">Estimated total</span>
+                  <span className="text-base font-bold text-foreground">
+                    RWF {grandTotal.toLocaleString()}
+                  </span>
+                </div>
+                {(showCommissionToBuyer && buyerCommission > 0) || transportFee > 0 ? (
+                  <div className="text-xs text-muted-foreground space-y-0.5">
+                    <div className="flex justify-between">
+                      <span>Subtotal</span><span>{total.toLocaleString()} RWF</span>
+                    </div>
+                    {showCommissionToBuyer && buyerCommission > 0 && (
+                      <div className="flex justify-between">
+                        <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                        <span>{buyerCommission.toLocaleString()} RWF</span>
+                      </div>
+                    )}
+                    {fees.delivery_mode === "calculated" ? (
+                      <div className="flex justify-between">
+                        <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
+                        <span>{transportFee.toLocaleString()} RWF</span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between text-amber-600">
+                        <span>Transport</span><span>Paid on delivery</span>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  By continuing, you agree to share your cart, profile name and phone number with the
+                  business so it can confirm your order and total price, including any tax, fees and
+                  discounts
+                </p>
+                {fees.min_order_amount > 0 && total < fees.min_order_amount && (
+                  <p className="text-xs text-destructive">
+                    Minimum order: {fees.min_order_amount.toLocaleString()} RWF
+                  </p>
+                )}
+                <Button
+                  size="lg"
+                  className="w-full h-12 rounded-full text-base font-semibold"
+                  onClick={handleCheckout}
+                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
+                >
+                  Place order
+                </Button>
+                <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
+                  Clear cart
                 </Button>
               </div>
             </>
