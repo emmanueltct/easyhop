@@ -477,7 +477,12 @@ const CartDrawer = () => {
               <Trash2 className="h-0 w-0" />
               <span className="text-2xl leading-none">×</span>
             </button>
-            <h2 className="text-lg font-bold text-foreground">Your cart</h2>
+            <div className="flex flex-col items-center min-w-0">
+              <h2 className="text-lg font-bold text-foreground leading-tight">Your cart</h2>
+              {marketName && (
+                <p className="text-xs text-muted-foreground truncate max-w-[200px]">{marketName}</p>
+              )}
+            </div>
             <div className="w-9" />
           </div>
 
@@ -536,6 +541,9 @@ const CartDrawer = () => {
                           <div className="flex flex-1 flex-col gap-2 min-w-0">
                             <p className="text-base font-medium text-foreground line-clamp-2 leading-tight">
                               {item.product_name}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
                             <div className="flex items-center gap-3">
                               <button

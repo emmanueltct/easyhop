@@ -164,6 +164,16 @@ const VillageCartSheet = ({ open, onOpenChange, onAddMore }: VillageCartSheetPro
             >
               Place order
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full text-xs h-8"
+              onClick={() => {
+                if (confirm("Clear all items from your cart?")) cart.clear();
+              }}
+            >
+              Clear cart
+            </Button>
           </div>
         )}
       </SheetContent>

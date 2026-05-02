@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Minus, ShoppingCart, Store, Phone, BarChart3, ChevronRight, Link as LinkIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, Minus, ShoppingCart, Store, Phone, BarChart3, ChevronRight, Link as LinkIcon, Search, Trash2, X } from "lucide-react";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
@@ -43,6 +44,8 @@ const VillageVendorShop = () => {
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [compareProductId, setCompareProductId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"name" | "price-asc" | "price-desc" | "discount">("name");
 
   useEffect(() => {
     if (!id) return;
@@ -72,6 +75,20 @@ const VillageVendorShop = () => {
   }, [id]);
 
   const otherVendors = useMemo(() => siblingVendors.filter((v) => v.id !== id), [siblingVendors, id]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = q
+      ? products.filter((p) => (p.village_products?.name || "").toLowerCase().includes(q) || p.unit.toLowerCase().includes(q))
+      : products.slice();
+    switch (sortBy) {
+      case "price-asc": list.sort((a, b) => effectivePrice(a) - effectivePrice(b)); break;
+      case "price-desc": list.sort((a, b) => effectivePrice(b) - effectivePrice(a)); break;
+      case "discount": list.sort((a, b) => (b.discount_amount || 0) - (a.discount_amount || 0)); break;
+      default: list.sort((a, b) => (a.village_products?.name || "").localeCompare(b.village_products?.name || ""));
+    }
+    return list;
+  }, [products, search, sortBy]);
 
   // Quick lookup: how many of each product are already in cart (by product_id)
   const cartQtyByProduct = useMemo(() => {
@@ -141,7 +158,7 @@ const VillageVendorShop = () => {
         ) : undefined
       }
     >
-      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-32">
+      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-40 md:pb-32">
         {/* LEFT: other vendors (desktop only) */}
         <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
@@ -239,14 +256,47 @@ const VillageVendorShop = () => {
             </div>
           )}
 
-          {/* Section heading row */}
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
+          {/* Search + sort + section heading */}
+          <div className="mb-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-foreground">Products</h2>
+              <span className="text-xs text-muted-foreground">{filteredProducts.length} of {products.length}</span>
+            </div>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search products…"
+                  className="pl-9 pr-9 h-10 rounded-full"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full hover:bg-muted"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="h-10 rounded-full border bg-background px-3 text-sm font-medium"
+              >
+                <option value="name">Name</option>
+                <option value="price-asc">Price ↑</option>
+                <option value="price-desc">Price ↓</option>
+                <option value="discount">Discount</option>
+              </select>
+            </div>
           </div>
 
           {/* Product list — list rows on mobile, grid on lg */}
           <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-2 sm:gap-3">
-            {products.map((vp) => {
+            {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
               const inCart = cartQtyByProduct[vp.product_id];
@@ -331,25 +381,41 @@ const VillageVendorShop = () => {
               );
             })}
           </ul>
-          {products.length === 0 && (
-            <p className="text-center text-muted-foreground py-12">No products listed.</p>
+          {filteredProducts.length === 0 && (
+            <p className="text-center text-muted-foreground py-12">
+              {products.length === 0 ? "No products listed." : "No products match your search."}
+            </p>
           )}
 
         </div>
       </div>
 
-      {/* Sticky View cart pill */}
+      {/* Sticky View cart pill — sits above mobile bottom nav */}
       {cartItemsCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-4 px-4 lg:left-1/2">
-          <div className="mx-auto max-w-lg">
+        <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-[60] bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-3 md:pb-4 px-4">
+          <div className="mx-auto max-w-lg flex items-center gap-2">
             <Button
               size="lg"
-              className="w-full h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
+              className="flex-1 h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
               onClick={() => setCartOpen(true)}
             >
               <span>View cart ({cartItemsCount})</span>
               <span className="opacity-90">·</span>
               <span>RWF {cartTotal.toLocaleString()}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              aria-label="Clear cart"
+              className="h-14 w-14 rounded-full shadow-lg shrink-0"
+              onClick={() => {
+                if (confirm("Clear all items from your cart?")) {
+                  cart.clear();
+                  toast.success("Cart cleared");
+                }
+              }}
+            >
+              <Trash2 className="h-5 w-5" />
             </Button>
           </div>
         </div>
