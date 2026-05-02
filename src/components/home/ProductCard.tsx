@@ -72,72 +72,9 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       viewport={{ once: true }}
       transition={{ duration: 0.35, delay: Math.min(index * 0.05, 0.3) }}
     >
-      {/* Mobile: horizontal list row (Glovo/Yango style) */}
       <Link
         to={`/products/${product.id}`}
-        className="sm:hidden flex items-center gap-3 py-3 border-b last:border-b-0 bg-card"
-      >
-        {/* Image */}
-        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted relative">
-          {product.image_url ? (
-            <img
-              src={product.image_url}
-              alt={product.name}
-              className="h-full w-full object-cover"
-              loading="lazy"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-2xl">🛒</div>
-          )}
-          {pricing && !isAvailable && (
-            <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
-              <span className="text-[9px] font-bold text-destructive-foreground">Out</span>
-            </div>
-          )}
-        </div>
-
-        {/* Middle */}
-        <div className="flex-1 min-w-0">
-          <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-1">
-            {product.name}
-          </p>
-          {activeVariations.length > 0 && (
-            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
-              {product.name}-{lowestPrice.toLocaleString()}/{activeVariations[0].unit}
-            </p>
-          )}
-          <p className="mt-1 text-sm font-bold text-foreground">
-            {lowestPrice > 0 ? (
-              <>
-                RWF {(discountInfo.hasDiscount ? discountInfo.finalPrice : lowestPrice).toLocaleString()}
-                {discountInfo.hasDiscount && (
-                  <span className="ml-1.5 text-[11px] font-medium text-muted-foreground line-through">
-                    {discountInfo.originalPrice.toLocaleString()}
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="text-xs font-normal text-muted-foreground">No pricing yet</span>
-            )}
-          </p>
-        </div>
-
-        {/* Right add button */}
-        {isAvailable && lowestVariation && (
-          <button
-            onClick={handleAddToCart}
-            aria-label="Add to cart"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border bg-background hover:bg-muted shrink-0"
-          >
-            <ShoppingCart className="h-4 w-4" />
-          </button>
-        )}
-      </Link>
-
-      {/* Tablet/Desktop: original vertical card */}
-      <Link
-        to={`/products/${product.id}`}
-        className={`hidden sm:block group overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
+        className={`group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
           discountInfo.hasDiscount ? "border-destructive/30" : ""
         }`}
       >
