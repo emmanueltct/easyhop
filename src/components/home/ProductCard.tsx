@@ -72,13 +72,75 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       viewport={{ once: true }}
       transition={{ duration: 0.35, delay: Math.min(index * 0.05, 0.3) }}
     >
+      {/* Mobile: horizontal list row (Glovo/Yango style) */}
       <Link
         to={`/products/${product.id}`}
-        className={`group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
+        className="sm:hidden flex items-center gap-3 py-3 border-b last:border-b-0 bg-card"
+      >
+        {/* Image */}
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted relative">
+          {product.image_url ? (
+            <img
+              src={product.image_url}
+              alt={product.name}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-2xl">🛒</div>
+          )}
+          {pricing && !isAvailable && (
+            <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
+              <span className="text-[9px] font-bold text-destructive-foreground">Out</span>
+            </div>
+          )}
+        </div>
+
+        {/* Middle */}
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-1">
+            {product.name}
+          </p>
+          {activeVariations.length > 0 && (
+            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+              {product.name}-{lowestPrice.toLocaleString()}/{activeVariations[0].unit}
+            </p>
+          )}
+          <p className="mt-1 text-sm font-bold text-foreground">
+            {lowestPrice > 0 ? (
+              <>
+                RWF {(discountInfo.hasDiscount ? discountInfo.finalPrice : lowestPrice).toLocaleString()}
+                {discountInfo.hasDiscount && (
+                  <span className="ml-1.5 text-[11px] font-medium text-muted-foreground line-through">
+                    {discountInfo.originalPrice.toLocaleString()}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-xs font-normal text-muted-foreground">No pricing yet</span>
+            )}
+          </p>
+        </div>
+
+        {/* Right add button */}
+        {isAvailable && lowestVariation && (
+          <button
+            onClick={handleAddToCart}
+            aria-label="Add to cart"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border bg-background hover:bg-muted shrink-0"
+          >
+            <ShoppingCart className="h-4 w-4" />
+          </button>
+        )}
+      </Link>
+
+      {/* Tablet/Desktop: original vertical card */}
+      <Link
+        to={`/products/${product.id}`}
+        className={`hidden sm:block group overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
           discountInfo.hasDiscount ? "border-destructive/30" : ""
         }`}
       >
-        {/* Vertical card on all sizes (image top, info below) */}
         <div className="block">
           {/* Image */}
           <div className="relative w-full aspect-[4/3] overflow-hidden bg-muted">
@@ -93,7 +155,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <div className="flex h-full items-center justify-center text-5xl">🛒</div>
             )}
 
-            {/* Subtle dark gradient at top for text legibility on the image */}
             {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
               <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
             )}
@@ -106,7 +167,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </div>
             )}
 
-            {/* Top-left: discount OR pay-by-amount badge */}
             {discountInfo.hasDiscount && (
               <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
                 <Sparkles className="h-3 w-3" /> {discountInfo.discountPercent}% OFF
@@ -118,7 +178,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </div>
             )}
 
-            {/* On-image overlay text near top: market + multi-market hint */}
             <div className="absolute left-2 right-12 top-9 flex flex-wrap gap-1">
               {currentMarketName && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm max-w-[60%] truncate">
