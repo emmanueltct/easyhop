@@ -345,7 +345,7 @@ const VillageVendorShop = () => {
           <div className="mx-auto max-w-lg">
             <Button
               size="lg"
-              className="w-full h-13 py-3.5 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
+              className="w-full h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
               onClick={() => setCartOpen(true)}
             >
               <span>View cart ({cartItemsCount})</span>
