@@ -381,8 +381,10 @@ const VillageVendorShop = () => {
               );
             })}
           </ul>
-          {products.length === 0 && (
-            <p className="text-center text-muted-foreground py-12">No products listed.</p>
+          {filteredProducts.length === 0 && (
+            <p className="text-center text-muted-foreground py-12">
+              {products.length === 0 ? "No products listed." : "No products match your search."}
+            </p>
           )}
 
         </div>
