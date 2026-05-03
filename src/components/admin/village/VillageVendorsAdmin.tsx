@@ -288,7 +288,17 @@ const VillageVendorsAdmin = () => {
                   <div>
                     <div className="font-medium">{v.business_name || v.name} {v.blocked && <Badge variant="destructive" className="ml-2">Blocked</Badge>}</div>
                     <div className="text-sm text-muted-foreground">
-                      {v.phone} • {v.village_business_areas?.village_sectors?.village_districts?.name} / {v.village_business_areas?.village_sectors?.name} / {v.village_business_areas?.name} • {v.commission_percent}% commission
+                      {v.phone} • {v.village_business_areas?.village_sectors?.village_districts?.name} / {v.village_business_areas?.village_sectors?.name} / {v.village_business_areas?.name}
+                      {" • "}
+                      {v.commission_mode === "fixed"
+                        ? `${v.commission_fixed_amount ?? 0} RWF fixed`
+                        : v.commission_mode === "tiered"
+                          ? `tiered (${v.commission_rules?.length || 0} ranges)`
+                          : `${v.commission_percent}%`}
+                      {" commission • paid by "}
+                      {v.commission_payer === "shared"
+                        ? `shared ${v.commission_buyer_share ?? 50}/${v.commission_vendor_share ?? 50}`
+                        : (v.commission_payer || "buyer")}
                       {v.user_id && <> • <span className="text-xs">linked</span></>}
                     </div>
                   </div>
