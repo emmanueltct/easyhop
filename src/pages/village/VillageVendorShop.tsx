@@ -158,36 +158,26 @@ const VillageVendorShop = () => {
       contentMaxWidth="max-w-none"
       fullWidth
       rightHeader={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="lg:hidden gap-1.5"
-            onClick={() => setShopsOpen(true)}
+        cartItemsCount > 0 ? (
+          <button
+            onClick={() => setCartOpen(true)}
+            aria-label="Open cart"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
           >
-            <Store className="h-4 w-4" /> Shops
-          </Button>
-          {cartItemsCount > 0 && (
-            <button
-              onClick={() => setCartOpen(true)}
-              aria-label="Open cart"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
-            >
-              <ShoppingCart className="h-5 w-5" />
-              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
-                {cartItemsCount}
-              </span>
-            </button>
-          )}
-        </div>
+            <ShoppingCart className="h-5 w-5" />
+            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+              {cartItemsCount}
+            </span>
+          </button>
+        ) : null
       }
     >
       <div className="grid lg:grid-cols-[280px_1fr] gap-6 pb-10">
         {/* LEFT: title + all shops in business center (desktop only) */}
         <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
           <div className="mb-4">
-            <h1 className="text-xl font-extrabold text-foreground">Village Shopping</h1>
-            <p className="text-xs text-muted-foreground">Powered by Soko Fresh</p>
+            <h1 className="text-xl font-extrabold text-foreground">Other Shops</h1>
+            <p className="text-xs text-muted-foreground">{businessArea?.name || "Business area"}</p>
           </div>
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
             <Store className="h-4 w-4" /> Shops here
