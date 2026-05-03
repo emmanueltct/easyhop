@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Plus, Minus, ShoppingCart, Store, Phone, BarChart3, ChevronRight, Link as LinkIcon, Search, Trash2, X } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useVillageCart } from "@/contexts/VillageCartContext";
 import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
@@ -44,6 +45,7 @@ const VillageVendorShop = () => {
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [compareProductId, setCompareProductId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [shopsOpen, setShopsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<"name" | "price-asc" | "price-desc" | "discount">("name");
 
@@ -142,25 +144,36 @@ const VillageVendorShop = () => {
   return (
     <VillageBuyerLayout
       back={{ to: vendor ? `/village/vendors?area=${vendor.business_area_id}` : "/village", label: "Catalog" }}
-      contentMaxWidth="max-w-6xl"
+      contentMaxWidth="max-w-none"
+      fullWidth
       rightHeader={
-        cartItemsCount > 0 ? (
-          <button
-            onClick={() => setCartOpen(true)}
-            aria-label="Open cart"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="lg:hidden gap-1.5"
+            onClick={() => setShopsOpen(true)}
           >
-            <ShoppingCart className="h-5 w-5" />
-            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
-              {cartItemsCount}
-            </span>
-          </button>
-        ) : undefined
+            <Store className="h-4 w-4" /> Shops
+          </Button>
+          {cartItemsCount > 0 && (
+            <button
+              onClick={() => setCartOpen(true)}
+              aria-label="Open cart"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+            >
+              <ShoppingCart className="h-5 w-5" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                {cartItemsCount}
+              </span>
+            </button>
+          )}
+        </div>
       }
     >
       <div className="grid lg:grid-cols-[280px_1fr] gap-6 pb-10">
-        {/* LEFT: title + all shops in business center */}
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        {/* LEFT: title + all shops in business center (desktop only) */}
+        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
           <div className="mb-4">
             <h1 className="text-xl font-extrabold text-foreground">Village Shopping</h1>
             <p className="text-xs text-muted-foreground">Powered by Soko Fresh</p>
@@ -189,6 +202,38 @@ const VillageVendorShop = () => {
             })}
           </div>
         </aside>
+
+        {/* Mobile: shops bottom sheet */}
+        <Sheet open={shopsOpen} onOpenChange={setShopsOpen}>
+          <SheetContent side="bottom" className="lg:hidden max-h-[80vh] overflow-y-auto rounded-t-2xl">
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2"><Store className="h-4 w-4" /> Shops in this area</SheetTitle>
+            </SheetHeader>
+            <div className="space-y-2 mt-4">
+              {siblingVendors.length === 0 && (
+                <p className="text-xs text-muted-foreground">No shops in this area.</p>
+              )}
+              {siblingVendors.map((v) => {
+                const active = v.id === id;
+                return (
+                  <Card
+                    key={v.id}
+                    className={`p-3 cursor-pointer transition ${active ? "border-primary bg-primary/10" : "hover:bg-accent/40"}`}
+                    onClick={() => {
+                      setShopsOpen(false);
+                      if (!active) navigate(`/village/vendors/${v.id}`);
+                    }}
+                  >
+                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <Phone className="h-3 w-3" /> {v.phone}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {/* RIGHT: vendor + products */}
         <div className="min-w-0">
@@ -301,7 +346,7 @@ const VillageVendorShop = () => {
           </div>
 
           {/* Product list — list rows on mobile, grid on lg */}
-          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-2 sm:gap-3">
+          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-3">
             {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
