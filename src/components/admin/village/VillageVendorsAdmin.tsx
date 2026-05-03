@@ -8,9 +8,21 @@ import { Badge } from "@/components/ui/badge";
 import { Trash2, Plus, Ban, CheckCircle, Pencil, Check, X, KeyRound, Copy } from "lucide-react";
 import { toast } from "sonner";
 
+interface CommissionTierRule {
+  min_amount: number;
+  max_amount: number | null;
+  percent?: number;
+  fixed?: number;
+}
 interface Vendor {
   id: string; name: string; business_name: string | null; phone: string;
   business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null; must_change_password?: boolean;
+  commission_mode?: "global_percentage" | "fixed" | "tiered";
+  commission_payer?: "buyer" | "vendor" | "shared";
+  commission_fixed_amount?: number;
+  commission_rules?: CommissionTierRule[];
+  commission_buyer_share?: number;
+  commission_vendor_share?: number;
   village_business_areas?: { name: string; village_sectors?: { name: string; village_districts?: { name: string } } };
 }
 interface Area {
@@ -19,11 +31,22 @@ interface Area {
   village_sectors?: { name: string; district_id: string; village_districts?: { name: string } };
 }
 
+const defaultCommission = {
+  commission_mode: "global_percentage" as "global_percentage" | "fixed" | "tiered",
+  commission_payer: "buyer" as "buyer" | "vendor" | "shared",
+  commission_percent: 5,
+  commission_fixed_amount: 0,
+  commission_rules: [] as CommissionTierRule[],
+  commission_buyer_share: 50,
+  commission_vendor_share: 50,
+};
+
 const VillageVendorsAdmin = () => {
   const [areas, setAreas] = useState<Area[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [form, setForm] = useState({
-    name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5, user_id: "",
+    name: "", business_name: "", phone: "", business_area_id: "", user_id: "",
+    ...defaultCommission,
   });
   const [editId, setEditId] = useState<string | null>(null);
   const [edit, setEdit] = useState<any>({});
@@ -40,14 +63,25 @@ const VillageVendorsAdmin = () => {
 
   const add = async () => {
     if (!form.name || !form.phone || !form.business_area_id) return toast.error("Fill required fields");
+    if (form.commission_payer === "shared") {
+      const sum = Number(form.commission_buyer_share) + Number(form.commission_vendor_share);
+      if (Math.abs(sum - 100) > 0.01) return toast.error("Buyer + vendor shares must equal 100%");
+    }
     const payload: any = {
       name: form.name, business_name: form.business_name || null, phone: form.phone,
-      business_area_id: form.business_area_id, commission_percent: form.commission_percent,
+      business_area_id: form.business_area_id,
+      commission_mode: form.commission_mode,
+      commission_payer: form.commission_payer,
+      commission_percent: form.commission_percent,
+      commission_fixed_amount: form.commission_fixed_amount,
+      commission_rules: form.commission_rules,
+      commission_buyer_share: form.commission_buyer_share,
+      commission_vendor_share: form.commission_vendor_share,
     };
     if (form.user_id.trim()) payload.user_id = form.user_id.trim();
     const { error } = await supabase.from("village_vendors").insert(payload);
     if (error) return toast.error(error.message);
-    setForm({ name: "", business_name: "", phone: "", business_area_id: "", commission_percent: 5, user_id: "" });
+    setForm({ name: "", business_name: "", phone: "", business_area_id: "", user_id: "", ...defaultCommission });
     load();
   };
 
