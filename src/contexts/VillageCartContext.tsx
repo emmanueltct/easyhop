@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 
 export type VillageCartItem = {
   product_id: string | null;
+  vendor_product_id?: string | null;
   product_name: string;
   unit: string;
   quantity: number;
