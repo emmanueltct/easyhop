@@ -353,88 +353,99 @@ const VillageVendorShop = () => {
             </div>
           </div>
 
-          {/* Product list — list rows on mobile, grid on lg */}
-          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-3">
+          {/* Product list — attractive horizontal cards */}
+          <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
+              const discountPct = hasDiscount && vp.price > 0 ? Math.round((vp.discount_amount / vp.price) * 100) : 0;
               const inCart = cartQtyByProduct[vp.product_id];
               const qtyInCart = inCart?.qty || 0;
               return (
                 <li
                   key={vp.id}
-                  className="flex items-center gap-3 py-3 px-1 sm:p-3 sm:rounded-xl sm:border sm:bg-card sm:items-stretch"
+                  className="group relative flex items-stretch gap-3 rounded-2xl border bg-card p-2.5 shadow-sm hover:shadow-md hover:border-primary/40 transition-all"
                 >
                   {/* Image */}
-                  <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+                  <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-muted">
                     {vp.village_products?.image_url ? (
                       <img
                         src={vp.village_products.image_url}
                         alt={vp.village_products?.name || "Product"}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xl">🛒</div>
+                      <div className="flex h-full w-full items-center justify-center text-3xl">🛒</div>
+                    )}
+                    {hasDiscount && (
+                      <span className="absolute top-1 left-1 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
+                        -{discountPct}%
+                      </span>
                     )}
                   </div>
 
-                  {/* Middle: name, unit, price */}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-1">
-                      {vp.village_products?.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
-                      {vp.village_products?.name}-{vp.price}/{vp.unit}
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-foreground">
-                      RWF {eff.toLocaleString()}
+                  {/* Middle: name, unit, price (horizontal info section) */}
+                  <div className="flex flex-1 min-w-0 flex-col justify-between py-0.5">
+                    <div>
+                      <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-2">
+                        {vp.village_products?.name}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                        <Badge variant="secondary" className="px-1.5 py-0 h-5 font-medium">
+                          {vp.unit}
+                        </Badge>
+                        <button
+                          onClick={() => setCompareProductId(vp.product_id)}
+                          className="flex items-center gap-1 hover:text-primary"
+                        >
+                          <BarChart3 className="h-3 w-3" /> Compare
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex items-baseline gap-2">
+                      <span className="text-base font-extrabold text-primary">
+                        RWF {eff.toLocaleString()}
+                      </span>
                       {hasDiscount && (
-                        <span className="ml-1.5 text-[11px] font-medium text-muted-foreground line-through">
+                        <span className="text-[11px] font-medium text-muted-foreground line-through">
                           {vp.price.toLocaleString()}
                         </span>
                       )}
-                    </p>
+                    </div>
                   </div>
 
-                  {/* Right control: + or stepper / chip showing qty */}
-                  <div className="flex flex-col items-end gap-1 shrink-0">
+                  {/* Right control */}
+                  <div className="flex flex-col items-end justify-end shrink-0">
                     {qtyInCart > 0 ? (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 rounded-full bg-primary/10 p-1">
                         <button
                           onClick={() => removeOne(vp)}
                           aria-label="Decrease"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-muted/70"
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-background hover:bg-muted"
                         >
-                          <Minus className="h-4 w-4" />
+                          <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-primary px-2 text-sm font-bold text-primary-foreground">
+                        <span className="min-w-6 text-center text-sm font-bold text-primary">
                           {qtyInCart}
                         </span>
                         <button
                           onClick={() => addOne(vp)}
                           aria-label="Increase"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-muted/70"
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90"
                         >
-                          <Plus className="h-4 w-4" />
+                          <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     ) : (
                       <button
                         onClick={() => addOne(vp)}
                         aria-label="Add to cart"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border bg-background hover:bg-muted"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90 transition"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
                     )}
-                    <button
-                      onClick={() => setCompareProductId(vp.product_id)}
-                      aria-label="Compare prices"
-                      className="text-[10px] text-muted-foreground flex items-center gap-1 hover:text-primary"
-                    >
-                      <BarChart3 className="h-3 w-3" /> Compare
-                    </button>
                   </div>
                 </li>
               );
