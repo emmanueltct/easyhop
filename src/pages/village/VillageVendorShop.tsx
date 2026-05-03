@@ -158,28 +158,35 @@ const VillageVendorShop = () => {
         ) : undefined
       }
     >
-      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-40 md:pb-32">
-        {/* LEFT: other vendors (desktop only) */}
-        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
+      <div className="grid lg:grid-cols-[280px_1fr] gap-6 pb-10">
+        {/* LEFT: title + all shops in business center */}
+        <aside className="lg:sticky lg:top-20 lg:self-start">
+          <div className="mb-4">
+            <h1 className="text-xl font-extrabold text-foreground">Village Shopping</h1>
+            <p className="text-xs text-muted-foreground">Powered by Soko Fresh</p>
+          </div>
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-            <Store className="h-4 w-4" /> Other vendors here
+            <Store className="h-4 w-4" /> Shops here
           </h3>
-          <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-            {otherVendors.length === 0 && (
-              <p className="text-xs text-muted-foreground">No other vendors in this area.</p>
+          <div className="space-y-2 lg:max-h-[70vh] lg:overflow-y-auto pr-1">
+            {siblingVendors.length === 0 && (
+              <p className="text-xs text-muted-foreground">No shops in this area.</p>
             )}
-            {otherVendors.map((v) => (
-              <Card
-                key={v.id}
-                className="p-3 cursor-pointer hover:bg-accent/40 transition"
-                onClick={() => navigate(`/village/vendors/${v.id}`)}
-              >
-                <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                  <Phone className="h-3 w-3" /> {v.phone}
-                </div>
-              </Card>
-            ))}
+            {siblingVendors.map((v) => {
+              const active = v.id === id;
+              return (
+                <Card
+                  key={v.id}
+                  className={`p-3 cursor-pointer transition ${active ? "border-primary bg-primary/10" : "hover:bg-accent/40"}`}
+                  onClick={() => !active && navigate(`/village/vendors/${v.id}`)}
+                >
+                  <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <Phone className="h-3 w-3" /> {v.phone}
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         </aside>
 
@@ -225,34 +232,33 @@ const VillageVendorShop = () => {
             </Card>
           )}
 
-          {/* Other vendors strip — moved to TOP (mobile) */}
-          {otherVendors.length > 0 && (
-            <div className="mb-6 lg:hidden">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold flex items-center gap-2">
-                  <Store className="h-4 w-4" /> Other vendors here
-                </h3>
-                <button
-                  onClick={() => navigate(`/village/vendors?area=${vendor?.business_area_id}`)}
-                  className="rounded-full bg-primary/15 text-primary px-4 py-1.5 text-xs font-semibold hover:bg-primary/25"
-                >
-                  See all
-                </button>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
-                {otherVendors.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => navigate(`/village/vendors/${v.id}`)}
-                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
-                  >
-                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <Phone className="h-3 w-3" /> {v.phone}
-                    </div>
-                  </button>
-                ))}
-              </div>
+          {/* Inline (non-sticky) View cart button — only on this page */}
+          {cartItemsCount > 0 && (
+            <div className="mb-4 flex items-center gap-2">
+              <Button
+                size="lg"
+                className="flex-1 h-12 rounded-full text-base font-semibold flex items-center justify-center gap-2"
+                onClick={() => setCartOpen(true)}
+              >
+                <ShoppingCart className="h-5 w-5" />
+                <span>View cart ({cartItemsCount})</span>
+                <span className="opacity-90">·</span>
+                <span>RWF {cartTotal.toLocaleString()}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                aria-label="Clear cart"
+                className="h-12 w-12 rounded-full shrink-0"
+                onClick={() => {
+                  if (confirm("Clear all items from your cart?")) {
+                    cart.clear();
+                    toast.success("Cart cleared");
+                  }
+                }}
+              >
+                <Trash2 className="h-5 w-5" />
+              </Button>
             </div>
           )}
 
@@ -390,36 +396,6 @@ const VillageVendorShop = () => {
         </div>
       </div>
 
-      {/* Sticky View cart pill — sits above mobile bottom nav */}
-      {cartItemsCount > 0 && (
-        <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-[60] bg-gradient-to-t from-background via-background/95 to-transparent pt-6 pb-3 md:pb-4 px-4">
-          <div className="mx-auto max-w-lg flex items-center gap-2">
-            <Button
-              size="lg"
-              className="flex-1 h-14 rounded-full text-base font-semibold shadow-lg flex items-center justify-center gap-2"
-              onClick={() => setCartOpen(true)}
-            >
-              <span>View cart ({cartItemsCount})</span>
-              <span className="opacity-90">·</span>
-              <span>RWF {cartTotal.toLocaleString()}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              aria-label="Clear cart"
-              className="h-14 w-14 rounded-full shadow-lg shrink-0"
-              onClick={() => {
-                if (confirm("Clear all items from your cart?")) {
-                  cart.clear();
-                  toast.success("Cart cleared");
-                }
-              }}
-            >
-              <Trash2 className="h-5 w-5" />
-            </Button>
-          </div>
-        </div>
-      )}
 
       <VillageCartSheet open={cartOpen} onOpenChange={setCartOpen} />
 
