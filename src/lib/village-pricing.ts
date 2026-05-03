@@ -200,6 +200,8 @@ export function vendorPricingFromRow(v: any): VendorPricingConfig {
     commission_percent: Number(v?.commission_percent) || 0,
     commission_fixed_amount: Number(v?.commission_fixed_amount) || 0,
     commission_rules: Array.isArray(v?.commission_rules) ? v.commission_rules : [],
+    commission_buyer_share: v?.commission_buyer_share != null ? Number(v.commission_buyer_share) : 50,
+    commission_vendor_share: v?.commission_vendor_share != null ? Number(v.commission_vendor_share) : 50,
   };
 }
 
