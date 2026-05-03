@@ -232,34 +232,33 @@ const VillageVendorShop = () => {
             </Card>
           )}
 
-          {/* Other vendors strip — moved to TOP (mobile) */}
-          {otherVendors.length > 0 && (
-            <div className="mb-6 lg:hidden">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold flex items-center gap-2">
-                  <Store className="h-4 w-4" /> Other vendors here
-                </h3>
-                <button
-                  onClick={() => navigate(`/village/vendors?area=${vendor?.business_area_id}`)}
-                  className="rounded-full bg-primary/15 text-primary px-4 py-1.5 text-xs font-semibold hover:bg-primary/25"
-                >
-                  See all
-                </button>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
-                {otherVendors.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => navigate(`/village/vendors/${v.id}`)}
-                    className="snap-start shrink-0 w-44 rounded-xl border bg-card p-3 text-left hover:bg-accent/40"
-                  >
-                    <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <Phone className="h-3 w-3" /> {v.phone}
-                    </div>
-                  </button>
-                ))}
-              </div>
+          {/* Inline (non-sticky) View cart button — only on this page */}
+          {cartItemsCount > 0 && (
+            <div className="mb-4 flex items-center gap-2">
+              <Button
+                size="lg"
+                className="flex-1 h-12 rounded-full text-base font-semibold flex items-center justify-center gap-2"
+                onClick={() => setCartOpen(true)}
+              >
+                <ShoppingCart className="h-5 w-5" />
+                <span>View cart ({cartItemsCount})</span>
+                <span className="opacity-90">·</span>
+                <span>RWF {cartTotal.toLocaleString()}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                aria-label="Clear cart"
+                className="h-12 w-12 rounded-full shrink-0"
+                onClick={() => {
+                  if (confirm("Clear all items from your cart?")) {
+                    cart.clear();
+                    toast.success("Cart cleared");
+                  }
+                }}
+              >
+                <Trash2 className="h-5 w-5" />
+              </Button>
             </div>
           )}
 
