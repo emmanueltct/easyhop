@@ -346,7 +346,7 @@ const VillageVendorShop = () => {
           </div>
 
           {/* Product list — list rows on mobile, grid on lg */}
-          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-2 sm:gap-3">
+          <ul className="divide-y border-y bg-card sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-3">
             {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
