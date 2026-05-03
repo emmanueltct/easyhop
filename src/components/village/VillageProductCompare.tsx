@@ -17,13 +17,14 @@ type Row = {
 
 interface Props {
   productId: string;
+  unit?: string;
   businessAreaId: string;
   currentVendorId: string;
   onClose: () => void;
   onPick: (vendorId: string) => void;
 }
 
-const VillageProductCompare = ({ productId, businessAreaId, currentVendorId, onClose, onPick }: Props) => {
+const VillageProductCompare = ({ productId, unit, businessAreaId, currentVendorId, onClose, onPick }: Props) => {
   const [rows, setRows] = useState<Row[]>([]);
   const [productName, setProductName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,13 +39,15 @@ const VillageProductCompare = ({ productId, businessAreaId, currentVendorId, onC
         .maybeSingle();
       setProductName(prod?.name || "Product");
 
-      const { data } = await supabase
+      let query = supabase
         .from("village_vendor_products")
         .select("id,vendor_id,unit,price,discount_amount, village_vendors!inner(id,name,business_name,phone,business_area_id,blocked)")
         .eq("product_id", productId)
         .eq("available", true)
         .eq("village_vendors.business_area_id", businessAreaId)
         .eq("village_vendors.blocked", false);
+      if (unit) query = query.eq("unit", unit);
+      const { data } = await query;
 
       const sorted = ((data || []) as any[])
         .map((r) => ({ ...r, _eff: Math.max(0, r.price - (r.discount_amount || 0)) }))
@@ -52,7 +55,7 @@ const VillageProductCompare = ({ productId, businessAreaId, currentVendorId, onC
       setRows(sorted);
       setLoading(false);
     })();
-  }, [productId, businessAreaId]);
+  }, [productId, businessAreaId, unit]);
 
   const cheapest = rows[0]?.vendor_id;
 
