@@ -15,17 +15,19 @@ const VillageBuyerLayout = ({
   back,
   rightHeader,
   contentMaxWidth = "max-w-3xl",
+  fullWidth = false,
 }: {
   children: ReactNode;
   title?: string;
   back?: { to: string; label?: string };
   rightHeader?: ReactNode;
   contentMaxWidth?: string;
+  fullWidth?: boolean;
 }) => {
   return (
     <div className="flex min-h-screen">
       {/* Left brand panel (matches Login.tsx) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden gradient-hero items-center justify-center p-12">
+      <div className={`${fullWidth ? "hidden" : "hidden lg:flex lg:w-1/2"} relative overflow-hidden gradient-hero items-center justify-center p-12`}>
         <div className="absolute inset-0 opacity-10">
           {[...Array(6)].map((_, i) => (
             <motion.div
