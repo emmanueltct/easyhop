@@ -103,13 +103,13 @@ const VillageVendorShop = () => {
     return list;
   }, [products, search, sortBy]);
 
-  // Quick lookup: how many of each product are already in cart (by product_id)
-  const cartQtyByProduct = useMemo(() => {
+  // Quick lookup: how many of each vendor_product (independent line) are in cart
+  const cartQtyByVendorProduct = useMemo(() => {
     const map: Record<string, { idx: number; qty: number }> = {};
     if (cart.vendor_id === id) {
       cart.items.forEach((it, idx) => {
-        if (it.product_id) {
-          map[it.product_id] = { idx, qty: it.quantity };
+        if (it.vendor_product_id) {
+          map[it.vendor_product_id] = { idx, qty: it.quantity };
         }
       });
     }
@@ -120,15 +120,15 @@ const VillageVendorShop = () => {
 
   const addOne = (vp: VendorProduct) => {
     if (isOtherVendor) {
-      // Replace cart with new vendor
       cart.clear();
     }
-    const existing = cart.vendor_id === id ? cartQtyByProduct[vp.product_id] : undefined;
+    const existing = cart.vendor_id === id ? cartQtyByVendorProduct[vp.id] : undefined;
     if (existing) {
       cart.setQuantity(existing.idx, existing.qty + 1);
     } else {
       cart.addItem(id!, {
         product_id: vp.product_id,
+        vendor_product_id: vp.id,
         product_name: vp.village_products?.name || "Item",
         unit: vp.unit,
         quantity: 1,
@@ -140,7 +140,7 @@ const VillageVendorShop = () => {
   };
 
   const removeOne = (vp: VendorProduct) => {
-    const existing = cartQtyByProduct[vp.product_id];
+    const existing = cartQtyByVendorProduct[vp.id];
     if (!existing) return;
     if (existing.qty <= 1) {
       cart.removeItem(existing.idx);
@@ -148,6 +148,7 @@ const VillageVendorShop = () => {
       cart.setQuantity(existing.idx, existing.qty - 1);
     }
   };
+
 
   const cartItemsCount = cart.vendor_id === id ? cart.items.length : 0;
   const cartTotal = cart.vendor_id === id ? cart.items.reduce((s, i) => s + i.quantity * i.unit_price, 0) : 0;
