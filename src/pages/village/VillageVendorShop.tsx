@@ -158,28 +158,35 @@ const VillageVendorShop = () => {
         ) : undefined
       }
     >
-      <div className="grid lg:grid-cols-[260px_1fr] gap-6 pb-40 md:pb-32">
-        {/* LEFT: other vendors (desktop only) */}
-        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
+      <div className="grid lg:grid-cols-[280px_1fr] gap-6 pb-10">
+        {/* LEFT: title + all shops in business center */}
+        <aside className="lg:sticky lg:top-20 lg:self-start">
+          <div className="mb-4">
+            <h1 className="text-xl font-extrabold text-foreground">Village Shopping</h1>
+            <p className="text-xs text-muted-foreground">Powered by Soko Fresh</p>
+          </div>
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-            <Store className="h-4 w-4" /> Other vendors here
+            <Store className="h-4 w-4" /> Shops here
           </h3>
-          <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-            {otherVendors.length === 0 && (
-              <p className="text-xs text-muted-foreground">No other vendors in this area.</p>
+          <div className="space-y-2 lg:max-h-[70vh] lg:overflow-y-auto pr-1">
+            {siblingVendors.length === 0 && (
+              <p className="text-xs text-muted-foreground">No shops in this area.</p>
             )}
-            {otherVendors.map((v) => (
-              <Card
-                key={v.id}
-                className="p-3 cursor-pointer hover:bg-accent/40 transition"
-                onClick={() => navigate(`/village/vendors/${v.id}`)}
-              >
-                <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
-                <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                  <Phone className="h-3 w-3" /> {v.phone}
-                </div>
-              </Card>
-            ))}
+            {siblingVendors.map((v) => {
+              const active = v.id === id;
+              return (
+                <Card
+                  key={v.id}
+                  className={`p-3 cursor-pointer transition ${active ? "border-primary bg-primary/10" : "hover:bg-accent/40"}`}
+                  onClick={() => !active && navigate(`/village/vendors/${v.id}`)}
+                >
+                  <div className="font-medium text-sm truncate">{v.business_name || v.name}</div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <Phone className="h-3 w-3" /> {v.phone}
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         </aside>
 
