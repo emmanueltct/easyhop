@@ -57,7 +57,7 @@ const VillageVendorsAdmin = () => {
       supabase.from("village_vendors").select("*, village_business_areas(name, village_sectors(name, village_districts(name)))").order("created_at", { ascending: false }),
     ]);
     setAreas((a.data as Area[]) || []);
-    setVendors((v.data as Vendor[]) || []);
+    setVendors((v.data as unknown as Vendor[]) || []);
   };
   useEffect(() => { load(); }, []);
 
