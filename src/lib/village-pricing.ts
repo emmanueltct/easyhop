@@ -43,6 +43,9 @@ export interface VendorPricingConfig {
   commission_percent: number; // used for global_percentage
   commission_fixed_amount: number;
   commission_rules: CommissionTierRule[];
+  /** When commission_payer = "shared": % paid by buyer (0-100). Vendor pays the remainder. */
+  commission_buyer_share?: number;
+  commission_vendor_share?: number;
 }
 
 export interface PricingContext {
