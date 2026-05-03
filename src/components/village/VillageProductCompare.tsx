@@ -63,9 +63,9 @@ const VillageProductCompare = ({ productId, unit, businessAreaId, currentVendorI
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Compare prices: {productName}</DialogTitle>
+          <DialogTitle>Compare prices: {productName}{unit ? ` · ${unit}` : ""}</DialogTitle>
           <DialogDescription>
-            Same product across vendors in this business area.
+            Same product{unit ? ` (${unit})` : ""} across vendors in this business area.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 max-h-[60vh] overflow-y-auto">
