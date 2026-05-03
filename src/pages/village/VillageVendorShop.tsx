@@ -275,35 +275,45 @@ const VillageVendorShop = () => {
             </Card>
           )}
 
-          {/* Inline (non-sticky) View cart button — only on this page */}
-          {cartItemsCount > 0 && (
-            <div className="mb-4 flex items-center gap-2">
-              <Button
-                size="lg"
-                className="flex-1 h-12 rounded-full text-base font-semibold flex items-center justify-center gap-2"
-                onClick={() => setCartOpen(true)}
-              >
-                <ShoppingCart className="h-5 w-5" />
-                <span>View cart ({cartItemsCount})</span>
-                <span className="opacity-90">·</span>
-                <span>RWF {cartTotal.toLocaleString()}</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                aria-label="Clear cart"
-                className="h-12 w-12 rounded-full shrink-0"
-                onClick={() => {
-                  if (confirm("Clear all items from your cart?")) {
-                    cart.clear();
-                    toast.success("Cart cleared");
-                  }
-                }}
-              >
-                <Trash2 className="h-5 w-5" />
-              </Button>
-            </div>
-          )}
+          {/* Action row: Other Shops (mobile) + compact View cart */}
+          <div className="mb-4 flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              className="lg:hidden gap-1.5 rounded-full"
+              onClick={() => setShopsOpen(true)}
+            >
+              <Store className="h-4 w-4" /> Other Shops
+            </Button>
+            {cartItemsCount > 0 && (
+              <>
+                <Button
+                  size="sm"
+                  className="rounded-full gap-1.5"
+                  onClick={() => setCartOpen(true)}
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  Cart ({cartItemsCount})
+                  <span className="opacity-90">·</span>
+                  <span>RWF {cartTotal.toLocaleString()}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Clear cart"
+                  className="h-9 w-9 rounded-full shrink-0 p-0"
+                  onClick={() => {
+                    if (confirm("Clear all items from your cart?")) {
+                      cart.clear();
+                      toast.success("Cart cleared");
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+          </div>
 
           {/* Search + sort + section heading */}
           <div className="mb-3 space-y-2">
