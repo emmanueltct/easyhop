@@ -43,6 +43,7 @@ const VillageVendorShop = () => {
   const navigate = useNavigate();
   const cart = useVillageCart();
   const [vendor, setVendor] = useState<Vendor | null>(null);
+  const [businessArea, setBusinessArea] = useState<BusinessArea | null>(null);
   const [siblingVendors, setSiblingVendors] = useState<Vendor[]>([]);
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [compareProductId, setCompareProductId] = useState<string | null>(null);
