@@ -162,9 +162,21 @@ export function computeCommission(cfg: VendorPricingConfig, ctx: PricingContext)
 export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): PricingResult {
   const t = computeTransport(cfg, ctx);
   const c = computeCommission(cfg, ctx);
-  const buyer_addon = t.amount + (cfg.commission_payer === "buyer" ? c.amount : 0);
+  let buyerCommission = 0;
+  let vendorCommission = 0;
+  if (cfg.commission_payer === "buyer") {
+    buyerCommission = c.amount;
+  } else if (cfg.commission_payer === "vendor") {
+    vendorCommission = c.amount;
+  } else {
+    // shared
+    const bShare = Math.min(100, Math.max(0, Number(cfg.commission_buyer_share ?? 50)));
+    buyerCommission = Math.round((c.amount * bShare) / 100);
+    vendorCommission = c.amount - buyerCommission;
+  }
+  const buyer_addon = t.amount + buyerCommission;
   const grand_total = ctx.subtotal + buyer_addon;
-  const vendor_net = ctx.subtotal - (cfg.commission_payer === "vendor" ? c.amount : 0);
+  const vendor_net = ctx.subtotal - vendorCommission;
   return {
     transport: t.amount,
     commission: c.amount,
