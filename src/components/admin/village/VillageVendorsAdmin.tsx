@@ -147,7 +147,6 @@ const VillageVendorsAdmin = () => {
           <Input placeholder="Vendor name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input placeholder="Business name (optional)" value={form.business_name} onChange={(e) => setForm({ ...form, business_name: e.target.value })} />
           <Input placeholder="Phone *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <Input type="number" placeholder="Commission %" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: Number(e.target.value) })} />
           <Select value={form.business_area_id} onValueChange={(v) => setForm({ ...form, business_area_id: v })}>
             <SelectTrigger><SelectValue placeholder="Business center *" /></SelectTrigger>
             <SelectContent>
@@ -156,8 +155,111 @@ const VillageVendorsAdmin = () => {
           </Select>
           <Input placeholder="User account ID (optional, for self-management)" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} />
         </div>
+
+        <div className="mt-4 border-t pt-4">
+          <h4 className="font-semibold mb-2 text-sm">Commission settings</h4>
+          <div className="grid md:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-muted-foreground">Commission mode</label>
+              <Select value={form.commission_mode} onValueChange={(val: any) => setForm({ ...form, commission_mode: val })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="global_percentage">Global percentage</SelectItem>
+                  <SelectItem value="tiered">Tiered (% or fixed by order range)</SelectItem>
+                  <SelectItem value="fixed">Fixed amount</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Paid by</label>
+              <Select value={form.commission_payer} onValueChange={(val: any) => setForm({ ...form, commission_payer: val })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="buyer">Buyer pays</SelectItem>
+                  <SelectItem value="vendor">Vendor pays</SelectItem>
+                  <SelectItem value="shared">Shared (split)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {form.commission_mode === "global_percentage" && (
+              <div>
+                <label className="text-xs text-muted-foreground">Commission %</label>
+                <Input type="number" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: Number(e.target.value) })} />
+              </div>
+            )}
+            {form.commission_mode === "fixed" && (
+              <div>
+                <label className="text-xs text-muted-foreground">Fixed amount (RWF)</label>
+                <Input type="number" value={form.commission_fixed_amount} onChange={(e) => setForm({ ...form, commission_fixed_amount: Number(e.target.value) })} />
+              </div>
+            )}
+
+            {form.commission_payer === "shared" && (
+              <>
+                <div>
+                  <label className="text-xs text-muted-foreground">Buyer share %</label>
+                  <Input type="number" value={form.commission_buyer_share} onChange={(e) => {
+                    const b = Number(e.target.value);
+                    setForm({ ...form, commission_buyer_share: b, commission_vendor_share: Math.max(0, 100 - b) });
+                  }} />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Vendor share %</label>
+                  <Input type="number" value={form.commission_vendor_share} onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setForm({ ...form, commission_vendor_share: v, commission_buyer_share: Math.max(0, 100 - v) });
+                  }} />
+                </div>
+              </>
+            )}
+          </div>
+
+          {form.commission_mode === "tiered" && (
+            <div className="mt-3">
+              <label className="text-xs text-muted-foreground">Tier rules — add ranges with either a percentage or a fixed amount</label>
+              <div className="space-y-2 mt-1">
+                {form.commission_rules.map((r, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                    <Input className="col-span-3" type="number" placeholder="Min order" value={r.min_amount}
+                      onChange={(e) => {
+                        const rules = [...form.commission_rules];
+                        rules[i] = { ...rules[i], min_amount: Number(e.target.value) };
+                        setForm({ ...form, commission_rules: rules });
+                      }} />
+                    <Input className="col-span-3" type="number" placeholder="Max (blank=∞)" value={r.max_amount ?? ""}
+                      onChange={(e) => {
+                        const rules = [...form.commission_rules];
+                        rules[i] = { ...rules[i], max_amount: e.target.value === "" ? null : Number(e.target.value) };
+                        setForm({ ...form, commission_rules: rules });
+                      }} />
+                    <Input className="col-span-3" type="number" placeholder="Percent %" value={r.percent ?? ""}
+                      onChange={(e) => {
+                        const rules = [...form.commission_rules];
+                        rules[i] = { ...rules[i], percent: e.target.value === "" ? undefined : Number(e.target.value), fixed: undefined };
+                        setForm({ ...form, commission_rules: rules });
+                      }} />
+                    <Input className="col-span-2" type="number" placeholder="or Fixed" value={r.fixed ?? ""}
+                      onChange={(e) => {
+                        const rules = [...form.commission_rules];
+                        rules[i] = { ...rules[i], fixed: e.target.value === "" ? undefined : Number(e.target.value), percent: undefined };
+                        setForm({ ...form, commission_rules: rules });
+                      }} />
+                    <Button variant="ghost" size="sm" className="col-span-1" onClick={() => {
+                      setForm({ ...form, commission_rules: form.commission_rules.filter((_, j) => j !== i) });
+                    }}><X className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => setForm({
+                  ...form, commission_rules: [...form.commission_rules, { min_amount: 0, max_amount: null, percent: 0 }],
+                })}><Plus className="h-4 w-4 mr-1" /> Add tier</Button>
+              </div>
+            </div>
+          )}
+        </div>
+
         <Button onClick={add} className="mt-3"><Plus className="h-4 w-4 mr-2" /> Add Vendor</Button>
-        <p className="text-xs text-muted-foreground mt-2">Tip: vendors sign in with their phone and a default password = last 6 digits of their phone (set up via the auth flow). Linking a user account ID lets the vendor self-manage their offerings.</p>
+        <p className="text-xs text-muted-foreground mt-2">Tip: vendors sign in with their phone and a default password = last 6 digits of their phone. Commission can be edited later in the vendor pricing admin.</p>
       </Card>
 
       <Card className="p-4">
