@@ -471,18 +471,22 @@ const VillageVendorShop = () => {
 
       <VillageCartSheet open={cartOpen} onOpenChange={setCartOpen} />
 
-      {compareProductId && vendor && (
-        <VillageProductCompare
-          productId={compareProductId}
-          businessAreaId={vendor.business_area_id}
-          currentVendorId={vendor.id}
-          onClose={() => setCompareProductId(null)}
-          onPick={(vendorId) => {
-            setCompareProductId(null);
-            if (vendorId !== vendor.id) navigate(`/village/vendors/${vendorId}`);
-          }}
-        />
-      )}
+      {compareProductId && vendor && (() => {
+        const [pid, unit] = compareProductId.split("|");
+        return (
+          <VillageProductCompare
+            productId={pid}
+            unit={unit}
+            businessAreaId={vendor.business_area_id}
+            currentVendorId={vendor.id}
+            onClose={() => setCompareProductId(null)}
+            onPick={(vendorId) => {
+              setCompareProductId(null);
+              if (vendorId !== vendor.id) navigate(`/village/vendors/${vendorId}`);
+            }}
+          />
+        );
+      })()}
     </VillageBuyerLayout>
   );
 };
