@@ -184,7 +184,8 @@ const VillageVendorShop = () => {
           <div className="rounded-2xl border bg-card p-4">
             <div className="mb-3">
               <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Other Shops</h2>
-              <p className="text-base font-semibold text-foreground truncate">{businessArea?.name || "Business area"}</p>
+              <p className="text-xs text-muted-foreground">Business Centre</p>
+              <p className="text-base font-semibold text-foreground truncate">{businessArea?.name || "Business centre"}</p>
             </div>
             <div className="space-y-2 lg:max-h-[60vh] lg:overflow-y-auto pr-1">
               {siblingVendors.length === 0 && (
