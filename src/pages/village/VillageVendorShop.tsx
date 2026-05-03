@@ -363,13 +363,13 @@ const VillageVendorShop = () => {
             </div>
           </div>
 
-          {/* Product list — attractive horizontal cards */}
+          {/* Product list — attractive horizontal cards (each is independent) */}
           <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {filteredProducts.map((vp) => {
               const eff = effectivePrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
               const discountPct = hasDiscount && vp.price > 0 ? Math.round((vp.discount_amount / vp.price) * 100) : 0;
-              const inCart = cartQtyByProduct[vp.product_id];
+              const inCart = cartQtyByVendorProduct[vp.id];
               const qtyInCart = inCart?.qty || 0;
               return (
                 <li
@@ -395,34 +395,32 @@ const VillageVendorShop = () => {
                     )}
                   </div>
 
-                  {/* Middle: name, unit, price (horizontal info section) */}
+                  {/* Middle: name, unit + price (top), compare button (bottom) */}
                   <div className="flex flex-1 min-w-0 flex-col justify-between py-0.5">
                     <div>
                       <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-2">
                         {vp.village_products?.name}
                       </p>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <div className="mt-1 flex items-center gap-2 flex-wrap">
                         <Badge variant="secondary" className="px-1.5 py-0 h-5 font-medium">
                           {vp.unit}
                         </Badge>
-                        <button
-                          onClick={() => setCompareProductId(vp.product_id)}
-                          className="flex items-center gap-1 hover:text-primary"
-                        >
-                          <BarChart3 className="h-3 w-3" /> Compare
-                        </button>
+                        <span className="text-base font-extrabold text-primary">
+                          RWF {eff.toLocaleString()}
+                        </span>
+                        {hasDiscount && (
+                          <span className="text-[11px] font-medium text-muted-foreground line-through">
+                            {vp.price.toLocaleString()}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-base font-extrabold text-primary">
-                        RWF {eff.toLocaleString()}
-                      </span>
-                      {hasDiscount && (
-                        <span className="text-[11px] font-medium text-muted-foreground line-through">
-                          {vp.price.toLocaleString()}
-                        </span>
-                      )}
-                    </div>
+                    <button
+                      onClick={() => setCompareProductId(`${vp.product_id}|${vp.unit}`)}
+                      className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition"
+                    >
+                      <BarChart3 className="h-3 w-3" /> Compare
+                    </button>
                   </div>
 
                   {/* Right control */}
