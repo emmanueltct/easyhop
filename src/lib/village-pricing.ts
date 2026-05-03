@@ -7,7 +7,7 @@
 export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage" | "free_above" | "self_pickup_only";
 export type DeliveryChoice = "delivery" | "self_pickup";
 export type CommissionMode = "global_percentage" | "fixed" | "tiered";
-export type CommissionPayer = "buyer" | "vendor";
+export type CommissionPayer = "buyer" | "vendor" | "shared";
 
 /** Distance range rule: 0–10km = 1000, 10–20km = 2000 ... */
 export interface DistanceRangeRule {
