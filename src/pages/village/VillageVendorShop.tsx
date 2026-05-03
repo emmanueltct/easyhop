@@ -179,9 +179,6 @@ const VillageVendorShop = () => {
             <h1 className="text-xl font-extrabold text-foreground">Other Shops</h1>
             <p className="text-xs text-muted-foreground">{businessArea?.name || "Business area"}</p>
           </div>
-          <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-            <Store className="h-4 w-4" /> Shops here
-          </h3>
           <div className="space-y-2 lg:max-h-[70vh] lg:overflow-y-auto pr-1">
             {siblingVendors.length === 0 && (
               <p className="text-xs text-muted-foreground">No shops in this area.</p>
