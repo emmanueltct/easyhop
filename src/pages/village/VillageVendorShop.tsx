@@ -205,7 +205,7 @@ const VillageVendorShop = () => {
         <Sheet open={shopsOpen} onOpenChange={setShopsOpen}>
           <SheetContent side="bottom" className="lg:hidden max-h-[80vh] overflow-y-auto rounded-t-2xl">
             <SheetHeader>
-              <SheetTitle className="flex items-center gap-2"><Store className="h-4 w-4" /> Shops in this area</SheetTitle>
+              <SheetTitle className="flex items-center gap-2"><Store className="h-4 w-4" /> Other Shops · {businessArea?.name || "this area"}</SheetTitle>
             </SheetHeader>
             <div className="space-y-2 mt-4">
               {siblingVendors.length === 0 && (
