@@ -23,6 +23,8 @@ type Vendor = {
   image_url?: string | null;
 };
 
+type BusinessArea = { id: string; name: string };
+
 type VendorProduct = {
   id: string;
   vendor_id: string;
