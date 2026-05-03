@@ -7,7 +7,7 @@
 export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage" | "free_above" | "self_pickup_only";
 export type DeliveryChoice = "delivery" | "self_pickup";
 export type CommissionMode = "global_percentage" | "fixed" | "tiered";
-export type CommissionPayer = "buyer" | "vendor";
+export type CommissionPayer = "buyer" | "vendor" | "shared";
 
 /** Distance range rule: 0–10km = 1000, 10–20km = 2000 ... */
 export interface DistanceRangeRule {
@@ -43,6 +43,9 @@ export interface VendorPricingConfig {
   commission_percent: number; // used for global_percentage
   commission_fixed_amount: number;
   commission_rules: CommissionTierRule[];
+  /** When commission_payer = "shared": % paid by buyer (0-100). Vendor pays the remainder. */
+  commission_buyer_share?: number;
+  commission_vendor_share?: number;
 }
 
 export interface PricingContext {
@@ -159,9 +162,21 @@ export function computeCommission(cfg: VendorPricingConfig, ctx: PricingContext)
 export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): PricingResult {
   const t = computeTransport(cfg, ctx);
   const c = computeCommission(cfg, ctx);
-  const buyer_addon = t.amount + (cfg.commission_payer === "buyer" ? c.amount : 0);
+  let buyerCommission = 0;
+  let vendorCommission = 0;
+  if (cfg.commission_payer === "buyer") {
+    buyerCommission = c.amount;
+  } else if (cfg.commission_payer === "vendor") {
+    vendorCommission = c.amount;
+  } else {
+    // shared
+    const bShare = Math.min(100, Math.max(0, Number(cfg.commission_buyer_share ?? 50)));
+    buyerCommission = Math.round((c.amount * bShare) / 100);
+    vendorCommission = c.amount - buyerCommission;
+  }
+  const buyer_addon = t.amount + buyerCommission;
   const grand_total = ctx.subtotal + buyer_addon;
-  const vendor_net = ctx.subtotal - (cfg.commission_payer === "vendor" ? c.amount : 0);
+  const vendor_net = ctx.subtotal - vendorCommission;
   return {
     transport: t.amount,
     commission: c.amount,
@@ -185,6 +200,8 @@ export function vendorPricingFromRow(v: any): VendorPricingConfig {
     commission_percent: Number(v?.commission_percent) || 0,
     commission_fixed_amount: Number(v?.commission_fixed_amount) || 0,
     commission_rules: Array.isArray(v?.commission_rules) ? v.commission_rules : [],
+    commission_buyer_share: v?.commission_buyer_share != null ? Number(v.commission_buyer_share) : 50,
+    commission_vendor_share: v?.commission_vendor_share != null ? Number(v.commission_vendor_share) : 50,
   };
 }
 

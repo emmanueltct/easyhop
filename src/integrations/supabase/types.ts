@@ -1785,11 +1785,13 @@ export type Database = {
           blocked: boolean
           business_area_id: string
           business_name: string | null
+          commission_buyer_share: number
           commission_fixed_amount: number
           commission_mode: string
           commission_payer: string
           commission_percent: number
           commission_rules: Json
+          commission_vendor_share: number
           created_at: string
           email: string | null
           id: string
@@ -1808,11 +1810,13 @@ export type Database = {
           blocked?: boolean
           business_area_id: string
           business_name?: string | null
+          commission_buyer_share?: number
           commission_fixed_amount?: number
           commission_mode?: string
           commission_payer?: string
           commission_percent?: number
           commission_rules?: Json
+          commission_vendor_share?: number
           created_at?: string
           email?: string | null
           id?: string
@@ -1831,11 +1835,13 @@ export type Database = {
           blocked?: boolean
           business_area_id?: string
           business_name?: string | null
+          commission_buyer_share?: number
           commission_fixed_amount?: number
           commission_mode?: string
           commission_payer?: string
           commission_percent?: number
           commission_rules?: Json
+          commission_vendor_share?: number
           created_at?: string
           email?: string | null
           id?: string
