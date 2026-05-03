@@ -62,13 +62,21 @@ const VillageVendorShop = () => {
         .maybeSingle();
       setVendor(v as Vendor | null);
       if (v) {
-        const { data: siblings } = await supabase
-          .from("village_vendors")
-          .select("id,name,business_name,phone,business_area_id")
-          .eq("business_area_id", (v as any).business_area_id)
-          .eq("blocked", false)
-          .order("name");
+        const [{ data: siblings }, { data: area }] = await Promise.all([
+          supabase
+            .from("village_vendors")
+            .select("id,name,business_name,phone,business_area_id")
+            .eq("business_area_id", (v as any).business_area_id)
+            .eq("blocked", false)
+            .order("name"),
+          supabase
+            .from("village_business_areas")
+            .select("id,name")
+            .eq("id", (v as any).business_area_id)
+            .maybeSingle(),
+        ]);
         setSiblingVendors((siblings || []) as Vendor[]);
+        setBusinessArea((area as BusinessArea) || null);
       }
       const { data: p } = await supabase
         .from("village_vendor_products")
