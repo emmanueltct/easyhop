@@ -152,8 +152,10 @@ const VillageVendorPricingAdmin = ({ vendorId, onClose }: { vendorId: string; on
             <Select value={v.commission_payer} onValueChange={(val: CommissionPayer) => update({ commission_payer: val })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="buyer">Buyer pays</SelectItem>
-                <SelectItem value="vendor">Vendor pays</SelectItem>
+                <SelectItem value="buyer">Buyer pays (added at checkout)</SelectItem>
+                <SelectItem value="vendor">Vendor pays (deducted from earnings)</SelectItem>
+                <SelectItem value="shared">Shared (split)</SelectItem>
+                <SelectItem value="embedded">Embedded in product price</SelectItem>
               </SelectContent>
             </Select>
           </div>
