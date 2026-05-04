@@ -594,43 +594,66 @@ const CartDrawer = () => {
               </div>
 
               {/* Footer */}
-              <div className="border-t bg-background px-4 pt-4 pb-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-bold text-foreground">Estimated total</span>
-                  <span className="text-base font-bold text-foreground">
-                    RWF {grandTotal.toLocaleString()}
-                  </span>
-                </div>
-                {(showCommissionToBuyer && buyerCommission > 0) || transportFee > 0 ? (
-                  <div className="text-xs text-muted-foreground space-y-0.5">
-                    <div className="flex justify-between">
-                      <span>Subtotal</span><span>{total.toLocaleString()} RWF</span>
+              <div className="border-t bg-background/95 backdrop-blur px-4 pt-4 pb-5 space-y-3 shadow-[0_-4px_24px_rgba(0,0,0,0.04)]">
+                <div className="rounded-2xl bg-muted/40 p-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Subtotal ({itemCount} items)</span>
+                    <span className="font-medium text-foreground">{total.toLocaleString()} RWF</span>
+                  </div>
+                  {showCommissionToBuyer && buyerCommission > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                      <span>{buyerCommission.toLocaleString()} RWF</span>
                     </div>
-                    {showCommissionToBuyer && buyerCommission > 0 && (
-                      <div className="flex justify-between">
-                        <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
-                        <span>{buyerCommission.toLocaleString()} RWF</span>
-                      </div>
-                    )}
-                    {fees.delivery_mode === "calculated" ? (
-                      <div className="flex justify-between">
-                        <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
-                        {freeDeliveryActive ? (
-                          <span className="text-primary font-semibold">FREE 🎉</span>
-                        ) : (
-                          <span>{transportFee.toLocaleString()} RWF</span>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="flex justify-between text-amber-600">
-                        <span>Transport</span><span>Paid on delivery</span>
-                      </div>
-                    )}
-                    {fees.free_delivery_threshold > 0 && !freeDeliveryActive && fees.delivery_mode === "calculated" && (
-                      <div className="text-[11px] text-primary">
-                        Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
-                      </div>
-                    )}
+                  )}
+                  {fees.delivery_mode === "calculated" ? (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
+                      {freeDeliveryActive ? (
+                        <span className="text-primary font-semibold">FREE 🎉</span>
+                      ) : (
+                        <span>{transportFee.toLocaleString()} RWF</span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-amber-600">
+                      <span>Transport</span><span>Paid on delivery</span>
+                    </div>
+                  )}
+                  {fees.free_delivery_threshold > 0 && !freeDeliveryActive && fees.delivery_mode === "calculated" && (
+                    <div className="text-[11px] text-primary">
+                      Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between border-t pt-2 mt-1">
+                    <span className="text-base font-bold text-foreground">Total to Pay</span>
+                    <span className="text-lg font-extrabold text-primary">
+                      {grandTotal.toLocaleString()} RWF
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  By continuing, you agree to share your cart, profile name and phone number with the
+                  business so it can confirm your order and total price, including any tax, fees and
+                  discounts
+                </p>
+                {fees.min_order_amount > 0 && total < fees.min_order_amount && (
+                  <p className="text-xs text-destructive">
+                    Minimum order: {fees.min_order_amount.toLocaleString()} RWF
+                  </p>
+                )}
+                <Button
+                  size="lg"
+                  className="w-full h-12 rounded-full text-base font-semibold shadow-lg"
+                  onClick={handleCheckout}
+                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
+                >
+                  Place order · {grandTotal.toLocaleString()} RWF
+                </Button>
+                <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
+                  Clear cart
+                </Button>
+              </div>
                   </div>
                 ) : null}
                 <p className="text-xs text-muted-foreground leading-relaxed">
