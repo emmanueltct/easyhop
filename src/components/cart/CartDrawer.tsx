@@ -615,11 +615,20 @@ const CartDrawer = () => {
                     {fees.delivery_mode === "calculated" ? (
                       <div className="flex justify-between">
                         <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
-                        <span>{transportFee.toLocaleString()} RWF</span>
+                        {freeDeliveryActive ? (
+                          <span className="text-primary font-semibold">FREE 🎉</span>
+                        ) : (
+                          <span>{transportFee.toLocaleString()} RWF</span>
+                        )}
                       </div>
                     ) : (
                       <div className="flex justify-between text-amber-600">
                         <span>Transport</span><span>Paid on delivery</span>
+                      </div>
+                    )}
+                    {fees.free_delivery_threshold > 0 && !freeDeliveryActive && fees.delivery_mode === "calculated" && (
+                      <div className="text-[11px] text-primary">
+                        Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
                       </div>
                     )}
                   </div>
