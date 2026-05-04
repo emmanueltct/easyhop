@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 import VillageProductCompare from "@/components/village/VillageProductCompare";
 import VillageCartSheet from "@/components/village/VillageCartSheet";
+import { vendorPricingFromRow, embeddedDisplayPrice } from "@/lib/village-pricing";
 
 type Vendor = {
   id: string;
@@ -36,7 +37,7 @@ type VendorProduct = {
   village_products?: { name: string; image_url?: string | null };
 };
 
-const effectivePrice = (p: VendorProduct) => Math.max(0, p.price - (p.discount_amount || 0));
+const baseEffective = (p: VendorProduct) => Math.max(0, p.price - (p.discount_amount || 0));
 
 const VillageVendorShop = () => {
   const { id } = useParams();
