@@ -467,7 +467,7 @@ const CartDrawer = () => {
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
           side="bottom"
-          className="h-[92vh] sm:h-auto sm:max-h-[90vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md p-0 rounded-t-3xl flex flex-col gap-0"
+          className="h-[92vh] sm:h-auto sm:max-h-[100vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md lg:max-w-lg p-0 rounded-t-3xl flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
