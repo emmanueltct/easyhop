@@ -169,8 +169,8 @@ export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): P
   } else if (cfg.commission_payer === "vendor") {
     vendorCommission = c.amount;
   } else if (cfg.commission_payer === "embedded") {
-    // Commission is already baked into the displayed price (subtotal includes it).
-    // Buyer pays nothing extra; vendor's net excludes the embedded commission.
+    // Already inside the displayed unit price. Buyer effectively pays it (it's
+    // in the subtotal already), vendor's net excludes it. Don't add it again.
     vendorCommission = c.amount;
   } else {
     // shared
@@ -224,3 +224,27 @@ export const COMMISSION_MODE_LABELS: Record<CommissionMode, string> = {
   fixed: "Fixed amount",
   tiered: "Tiered by order value",
 };
+
+export const COMMISSION_PAYER_LABELS: Record<CommissionPayer, string> = {
+  buyer: "Buyer pays (added at checkout)",
+  vendor: "Vendor pays (deducted from earnings)",
+  shared: "Shared (split buyer / vendor)",
+  embedded: "Embedded in product price (buyer sees final price)",
+};
+
+/**
+ * For embedded commission, return the buyer-visible unit price
+ * (base price + per-unit commission markup). Only meaningfully marked-up for
+ * global_percentage (where it can be applied per unit). For fixed / tiered the
+ * markup happens at order level — base price is shown, embedded amount is added
+ * to the cart subtotal at checkout.
+ */
+export function embeddedDisplayPrice(cfg: VendorPricingConfig, basePrice: number): number {
+  if (cfg.commission_payer !== "embedded") return basePrice;
+  if (cfg.commission_mode === "global_percentage") {
+    const pct = Number(cfg.commission_percent) || 0;
+    return Math.round(basePrice * (1 + pct / 100));
+  }
+  // For fixed / tiered embedded modes the markup applies at order subtotal level.
+  return basePrice;
+}
