@@ -30,6 +30,7 @@ export default function AdminFeeConfiguration() {
     delivery_base_km: 3,
     delivery_extra_per_km: 300,
     min_order_amount: 0,
+    free_delivery_threshold: 0,
     commission_mode: "buyer",
     client_fee_percent: 3,
     seller_fee_percent: 2,
