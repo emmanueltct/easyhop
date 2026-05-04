@@ -145,16 +145,28 @@ const Inner = ({ vendorId }: { vendorId: string }) => {
                   ))}
                 </div>
 
-                {/* Totals */}
-                <div className="text-sm space-y-1 border-t pt-2">
-                  <div className="flex justify-between"><span>Subtotal</span><span>{o.subtotal} RWF</span></div>
-                  <div className="flex justify-between"><span>Transport</span><span>{o.transport} RWF</span></div>
-                  <div className="flex justify-between">
-                    <span>Commission ({o.commission_payer === "vendor" ? "vendor pays" : "buyer pays"})</span>
-                    <span>{o.commission} RWF</span>
-                  </div>
-                  <div className="flex justify-between font-semibold border-t pt-1"><span>Total paid</span><span>{o.total_paid} RWF</span></div>
-                </div>
+                {/* Totals — vendor sees their net (subtotal − their share of commission) */}
+                {(() => {
+                  const payer = o.commission_payer || "buyer";
+                  const comm = Number(o.commission) || 0;
+                  const sub = Number(o.subtotal) || 0;
+                  const vendorShare = payer === "vendor" || payer === "embedded" ? comm
+                    : payer === "shared" ? Math.max(0, comm - Math.round((comm * 50) / 100))
+                    : 0;
+                  const vendorNet = sub - vendorShare;
+                  return (
+                    <div className="text-sm space-y-1 border-t pt-2">
+                      <div className="flex justify-between"><span>Subtotal</span><span>{sub} RWF</span></div>
+                      {payer === "embedded" && (
+                        <div className="flex justify-between text-xs text-muted-foreground"><span>Embedded commission (buyer-paid, in price)</span><span>−{comm} RWF</span></div>
+                      )}
+                      {(payer === "vendor" || payer === "shared") && (
+                        <div className="flex justify-between text-xs text-muted-foreground"><span>Your commission share</span><span>−{vendorShare} RWF</span></div>
+                      )}
+                      <div className="flex justify-between font-semibold border-t pt-1"><span>Your earnings</span><span>{vendorNet} RWF</span></div>
+                    </div>
+                  );
+                })()}
 
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2 pt-2">

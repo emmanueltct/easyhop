@@ -103,7 +103,11 @@ const VillageCheckout = () => {
     ? 0
     : (pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0));
   const commission = pricing.commission;
-  const grandTotal = subtotal + transport + (pricingCfg.commission_payer === "buyer" ? commission : 0);
+  // Embedded: commission is already inside subtotal, don't add again. Buyer/Shared add buyer share. Vendor: nothing extra.
+  const buyerCommissionPart = pricingCfg.commission_payer === "buyer" ? commission
+    : pricingCfg.commission_payer === "shared" ? Math.round((commission * (Number(pricingCfg.commission_buyer_share ?? 50)) ) / 100)
+    : 0;
+  const grandTotal = subtotal + transport + buyerCommissionPart;
 
   const buildMessage = () => {
     const itemsText = cart.items

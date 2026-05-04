@@ -18,7 +18,7 @@ interface Vendor {
   id: string; name: string; business_name: string | null; phone: string;
   business_area_id: string; commission_percent: number; blocked: boolean; user_id: string | null; must_change_password?: boolean;
   commission_mode?: "global_percentage" | "fixed" | "tiered";
-  commission_payer?: "buyer" | "vendor" | "shared";
+  commission_payer?: "buyer" | "vendor" | "shared" | "embedded";
   commission_fixed_amount?: number;
   commission_rules?: CommissionTierRule[];
   commission_buyer_share?: number;
@@ -33,7 +33,7 @@ interface Area {
 
 const defaultCommission = {
   commission_mode: "global_percentage" as "global_percentage" | "fixed" | "tiered",
-  commission_payer: "buyer" as "buyer" | "vendor" | "shared",
+  commission_payer: "buyer" as "buyer" | "vendor" | "shared" | "embedded",
   commission_percent: 5,
   commission_fixed_amount: 0,
   commission_rules: [] as CommissionTierRule[],
@@ -175,9 +175,10 @@ const VillageVendorsAdmin = () => {
               <Select value={form.commission_payer} onValueChange={(val: any) => setForm({ ...form, commission_payer: val })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="buyer">Buyer pays</SelectItem>
-                  <SelectItem value="vendor">Vendor pays</SelectItem>
+                  <SelectItem value="buyer">Buyer pays (added at checkout)</SelectItem>
+                  <SelectItem value="vendor">Vendor pays (deducted from earnings)</SelectItem>
                   <SelectItem value="shared">Shared (split)</SelectItem>
+                  <SelectItem value="embedded">Embedded in product price</SelectItem>
                 </SelectContent>
               </Select>
             </div>

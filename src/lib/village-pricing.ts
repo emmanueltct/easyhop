@@ -7,7 +7,7 @@
 export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage" | "free_above" | "self_pickup_only";
 export type DeliveryChoice = "delivery" | "self_pickup";
 export type CommissionMode = "global_percentage" | "fixed" | "tiered";
-export type CommissionPayer = "buyer" | "vendor" | "shared";
+export type CommissionPayer = "buyer" | "vendor" | "shared" | "embedded";
 
 /** Distance range rule: 0–10km = 1000, 10–20km = 2000 ... */
 export interface DistanceRangeRule {
@@ -164,22 +164,34 @@ export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): P
   const c = computeCommission(cfg, ctx);
   let buyerCommission = 0;
   let vendorCommission = 0;
-  if (cfg.commission_payer === "buyer") {
-    buyerCommission = c.amount;
+  let commissionAmt = c.amount;
+
+  if (cfg.commission_payer === "embedded") {
+    // The cart subtotal is the buyer-facing price (commission already inside it).
+    // Back-compute the commission that's embedded so admin can show the split.
+    if (cfg.commission_mode === "global_percentage") {
+      const p = Number(cfg.commission_percent) || 0;
+      // subtotal = base * (1 + p/100)  →  embedded = subtotal * p / (100 + p)
+      commissionAmt = Math.round((ctx.subtotal * p) / (100 + p));
+    }
+    vendorCommission = commissionAmt;
+  } else if (cfg.commission_payer === "buyer") {
+    buyerCommission = commissionAmt;
   } else if (cfg.commission_payer === "vendor") {
-    vendorCommission = c.amount;
+    vendorCommission = commissionAmt;
   } else {
     // shared
     const bShare = Math.min(100, Math.max(0, Number(cfg.commission_buyer_share ?? 50)));
-    buyerCommission = Math.round((c.amount * bShare) / 100);
-    vendorCommission = c.amount - buyerCommission;
+    buyerCommission = Math.round((commissionAmt * bShare) / 100);
+    vendorCommission = commissionAmt - buyerCommission;
   }
+
   const buyer_addon = t.amount + buyerCommission;
   const grand_total = ctx.subtotal + buyer_addon;
   const vendor_net = ctx.subtotal - vendorCommission;
   return {
     transport: t.amount,
-    commission: c.amount,
+    commission: commissionAmt,
     commission_payer: cfg.commission_payer,
     buyer_addon,
     grand_total,
@@ -220,3 +232,27 @@ export const COMMISSION_MODE_LABELS: Record<CommissionMode, string> = {
   fixed: "Fixed amount",
   tiered: "Tiered by order value",
 };
+
+export const COMMISSION_PAYER_LABELS: Record<CommissionPayer, string> = {
+  buyer: "Buyer pays (added at checkout)",
+  vendor: "Vendor pays (deducted from earnings)",
+  shared: "Shared (split buyer / vendor)",
+  embedded: "Embedded in product price (buyer sees final price)",
+};
+
+/**
+ * For embedded commission, return the buyer-visible unit price
+ * (base price + per-unit commission markup). Only meaningfully marked-up for
+ * global_percentage (where it can be applied per unit). For fixed / tiered the
+ * markup happens at order level — base price is shown, embedded amount is added
+ * to the cart subtotal at checkout.
+ */
+export function embeddedDisplayPrice(cfg: VendorPricingConfig, basePrice: number): number {
+  if (cfg.commission_payer !== "embedded") return basePrice;
+  if (cfg.commission_mode === "global_percentage") {
+    const pct = Number(cfg.commission_percent) || 0;
+    return Math.round(basePrice * (1 + pct / 100));
+  }
+  // For fixed / tiered embedded modes the markup applies at order subtotal level.
+  return basePrice;
+}
