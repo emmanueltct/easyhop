@@ -654,30 +654,7 @@ const CartDrawer = () => {
                   Clear cart
                 </Button>
               </div>
-                  </div>
-                ) : null}
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  By continuing, you agree to share your cart, profile name and phone number with the
-                  business so it can confirm your order and total price, including any tax, fees and
-                  discounts
-                </p>
-                {fees.min_order_amount > 0 && total < fees.min_order_amount && (
-                  <p className="text-xs text-destructive">
-                    Minimum order: {fees.min_order_amount.toLocaleString()} RWF
-                  </p>
-                )}
-                <Button
-                  size="lg"
-                  className="w-full h-12 rounded-full text-base font-semibold"
-                  onClick={handleCheckout}
-                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
-                >
-                  Place order
-                </Button>
-                <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
-                  Clear cart
-                </Button>
-              </div>
+            </>
             </>
           )}
         </SheetContent>
