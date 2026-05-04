@@ -164,26 +164,34 @@ export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): P
   const c = computeCommission(cfg, ctx);
   let buyerCommission = 0;
   let vendorCommission = 0;
-  if (cfg.commission_payer === "buyer") {
-    buyerCommission = c.amount;
+  let commissionAmt = c.amount;
+
+  if (cfg.commission_payer === "embedded") {
+    // The cart subtotal is the buyer-facing price (commission already inside it).
+    // Back-compute the commission that's embedded so admin can show the split.
+    if (cfg.commission_mode === "global_percentage") {
+      const p = Number(cfg.commission_percent) || 0;
+      // subtotal = base * (1 + p/100)  →  embedded = subtotal * p / (100 + p)
+      commissionAmt = Math.round((ctx.subtotal * p) / (100 + p));
+    }
+    vendorCommission = commissionAmt;
+  } else if (cfg.commission_payer === "buyer") {
+    buyerCommission = commissionAmt;
   } else if (cfg.commission_payer === "vendor") {
-    vendorCommission = c.amount;
-  } else if (cfg.commission_payer === "embedded") {
-    // Already inside the displayed unit price. Buyer effectively pays it (it's
-    // in the subtotal already), vendor's net excludes it. Don't add it again.
-    vendorCommission = c.amount;
+    vendorCommission = commissionAmt;
   } else {
     // shared
     const bShare = Math.min(100, Math.max(0, Number(cfg.commission_buyer_share ?? 50)));
-    buyerCommission = Math.round((c.amount * bShare) / 100);
-    vendorCommission = c.amount - buyerCommission;
+    buyerCommission = Math.round((commissionAmt * bShare) / 100);
+    vendorCommission = commissionAmt - buyerCommission;
   }
+
   const buyer_addon = t.amount + buyerCommission;
   const grand_total = ctx.subtotal + buyer_addon;
   const vendor_net = ctx.subtotal - vendorCommission;
   return {
     transport: t.amount,
-    commission: c.amount,
+    commission: commissionAmt,
     commission_payer: cfg.commission_payer,
     buyer_addon,
     grand_total,
