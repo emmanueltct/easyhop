@@ -315,12 +315,16 @@ const CartDrawer = () => {
         });
       }
 
-      const finalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
+      const rawFinalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
         finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
         fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
       );
-      const finalQuantityFee = quantityFee;
-      const finalTransport = finalDistanceCost + finalQuantityFee;
+      const rawFinalQuantityFee = quantityFee;
+      const rawFinalTransport = rawFinalDistanceCost + rawFinalQuantityFee;
+      const finalFreeDelivery = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
+      const finalTransport = finalFreeDelivery ? 0 : rawFinalTransport;
+      const finalDistanceCost = finalFreeDelivery ? 0 : rawFinalDistanceCost;
+      const finalQuantityFee = finalFreeDelivery ? 0 : rawFinalQuantityFee;
       const finalGrand = total + finalTransport + buyerCommission;
 
       const commissionSnapshot = {
