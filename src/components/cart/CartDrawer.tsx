@@ -43,7 +43,7 @@ const CartDrawer = () => {
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
     delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
-    min_order_amount: 0,
+    min_order_amount: 0, free_delivery_threshold: 0,
   });
   const [marketName, setMarketName] = useState("");
   const [marketLat, setMarketLat] = useState(0);
