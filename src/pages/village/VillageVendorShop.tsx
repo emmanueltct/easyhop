@@ -96,8 +96,8 @@ const VillageVendorShop = () => {
       ? products.filter((p) => (p.village_products?.name || "").toLowerCase().includes(q) || p.unit.toLowerCase().includes(q))
       : products.slice();
     switch (sortBy) {
-      case "price-asc": list.sort((a, b) => effectivePrice(a) - effectivePrice(b)); break;
-      case "price-desc": list.sort((a, b) => effectivePrice(b) - effectivePrice(a)); break;
+      case "price-asc": list.sort((a, b) => baseEffective(a) - baseEffective(b)); break;
+      case "price-desc": list.sort((a, b) => baseEffective(b) - baseEffective(a)); break;
       case "discount": list.sort((a, b) => (b.discount_amount || 0) - (a.discount_amount || 0)); break;
       default: list.sort((a, b) => (a.village_products?.name || "").localeCompare(b.village_products?.name || ""));
     }
@@ -133,7 +133,7 @@ const VillageVendorShop = () => {
         product_name: vp.village_products?.name || "Item",
         unit: vp.unit,
         quantity: 1,
-        unit_price: effectivePrice(vp),
+        unit_price: baseEffective(vp),
         image_url: vp.village_products?.image_url || null,
       });
     }
@@ -367,7 +367,7 @@ const VillageVendorShop = () => {
           {/* Product list — attractive horizontal cards (each is independent) */}
           <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {filteredProducts.map((vp) => {
-              const eff = effectivePrice(vp);
+              const eff = baseEffective(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
               const discountPct = hasDiscount && vp.price > 0 ? Math.round((vp.discount_amount / vp.price) * 100) : 0;
               const inCart = cartQtyByVendorProduct[vp.id];
