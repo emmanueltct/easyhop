@@ -123,6 +123,7 @@ export default function AdminFeeConfiguration() {
         delivery_base_km: fees.delivery_base_km,
         delivery_extra_per_km: fees.delivery_extra_per_km,
         min_order_amount: fees.min_order_amount,
+        free_delivery_threshold: fees.free_delivery_threshold,
         commission_mode: fees.commission_mode,
         client_fee_percent: syncedClientFee,
         seller_fee_percent: syncedSellerFee,
