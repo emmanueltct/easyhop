@@ -78,6 +78,7 @@ export default function AdminFeeConfiguration() {
           delivery_extra_per_km: feesData.delivery_extra_per_km || 300,
           min_order_amount: feesData.min_order_amount || 0,
           free_delivery_threshold: Number((feesData as any).free_delivery_threshold || 0),
+          commission_mode: feesData.commission_mode || "buyer",
           client_fee_percent: Number(feesData.client_fee_percent || 3),
           seller_fee_percent: Number(feesData.seller_fee_percent || 2),
           agent_commission_percent: Number(feesData.agent_commission_percent || 5),
