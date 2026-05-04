@@ -74,7 +74,40 @@ const VillageOrders = () => {
               </CollapsibleTrigger>
             </div>
 
-            <CollapsibleContent className="mt-4">
+            <CollapsibleContent className="mt-4 space-y-3">
+              {(() => {
+                const snap = o.pricing_snapshot || {};
+                const cfg = snap.config || {};
+                const result = snap.result || {};
+                const payer = o.commission_payer || cfg.commission_payer || "buyer";
+                const comm = Number(o.commission) || 0;
+                const buyerShare = payer === "buyer" ? comm
+                  : payer === "shared" ? Math.round((comm * Number(cfg.commission_buyer_share ?? 50)) / 100)
+                  : 0;
+                const vendorShare = payer === "vendor" || payer === "embedded" ? comm
+                  : payer === "shared" ? comm - buyerShare
+                  : 0;
+                const modeLabel = cfg.commission_mode === "fixed" ? `Fixed ${cfg.commission_fixed_amount} RWF`
+                  : cfg.commission_mode === "tiered" ? `Tiered (${(cfg.commission_rules || []).length} ranges)`
+                  : `Global ${cfg.commission_percent || 0}%`;
+                const matchedTier = cfg.commission_mode === "tiered"
+                  ? (cfg.commission_rules || []).find((r: any) => o.subtotal >= r.min_amount && (r.max_amount == null || o.subtotal < r.max_amount))
+                  : null;
+                return (
+                  <div className="rounded-lg border p-3 bg-muted/30 text-xs space-y-1">
+                    <div className="font-semibold text-sm mb-1">Commission breakdown</div>
+                    <div className="grid grid-cols-2 gap-1">
+                      <span className="text-muted-foreground">Mode</span><span>{modeLabel}</span>
+                      <span className="text-muted-foreground">Payer</span><span className="capitalize">{payer}</span>
+                      {matchedTier && <><span className="text-muted-foreground">Range used</span><span>{matchedTier.min_amount} – {matchedTier.max_amount ?? "∞"} ({matchedTier.percent != null ? matchedTier.percent + "%" : matchedTier.fixed + " RWF"})</span></>}
+                      <span className="text-muted-foreground">Total commission</span><span className="font-semibold">{comm} RWF</span>
+                      <span className="text-muted-foreground">Buyer share</span><span>{buyerShare} RWF</span>
+                      <span className="text-muted-foreground">Vendor share</span><span>{vendorShare} RWF</span>
+                      <span className="text-muted-foreground">Vendor net</span><span className="font-semibold">{(o.subtotal - vendorShare)} RWF</span>
+                    </div>
+                  </div>
+                );
+              })()}
               <pre className="bg-muted p-3 rounded text-xs whitespace-pre-wrap">
 {`Order of ${o.buyer_name} / ${o.buyer_phone}
 -----------------details----------------
