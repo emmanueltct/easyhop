@@ -119,6 +119,9 @@ const VillageVendorShop = () => {
 
   const isOtherVendor = !!cart.vendor_id && cart.vendor_id !== id;
 
+  const pricingCfg = useMemo(() => vendorPricingFromRow(vendor || {}), [vendor]);
+  const buyerPrice = (vp: VendorProduct) => embeddedDisplayPrice(pricingCfg, baseEffective(vp));
+
   const addOne = (vp: VendorProduct) => {
     if (isOtherVendor) {
       cart.clear();
@@ -133,7 +136,7 @@ const VillageVendorShop = () => {
         product_name: vp.village_products?.name || "Item",
         unit: vp.unit,
         quantity: 1,
-        unit_price: baseEffective(vp),
+        unit_price: buyerPrice(vp),
         image_url: vp.village_products?.image_url || null,
       });
     }
