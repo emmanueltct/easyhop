@@ -655,7 +655,6 @@ const CartDrawer = () => {
                 </Button>
               </div>
             </>
-            </>
           )}
         </SheetContent>
       </Sheet>
