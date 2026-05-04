@@ -367,97 +367,101 @@ const VillageVendorShop = () => {
             </div>
           </div>
 
-          {/* Product list — attractive horizontal cards (each is independent) */}
-          <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {/* Product list — attractive 2-col grid on mobile, with hover info */}
+          <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
             {filteredProducts.map((vp) => {
-              const eff = baseEffective(vp);
+              const base = baseEffective(vp);
+              const display = buyerPrice(vp);
               const hasDiscount = (vp.discount_amount || 0) > 0;
               const discountPct = hasDiscount && vp.price > 0 ? Math.round((vp.discount_amount / vp.price) * 100) : 0;
               const inCart = cartQtyByVendorProduct[vp.id];
               const qtyInCart = inCart?.qty || 0;
+              const isEmbedded = pricingCfg.commission_payer === "embedded";
               return (
                 <li
                   key={vp.id}
-                  className="group relative flex items-stretch gap-3 rounded-2xl border bg-card p-2.5 shadow-sm hover:shadow-md hover:border-primary/40 transition-all"
+                  className="group relative flex flex-col rounded-2xl border bg-card overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 hover:border-primary/50 transition-all"
                 >
                   {/* Image */}
-                  <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-muted">
+                  <div className="relative aspect-square w-full overflow-hidden bg-muted">
                     {vp.village_products?.image_url ? (
                       <img
                         src={vp.village_products.image_url}
                         alt={vp.village_products?.name || "Product"}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-3xl">🛒</div>
+                      <div className="flex h-full w-full items-center justify-center text-4xl">🛒</div>
                     )}
                     {hasDiscount && (
-                      <span className="absolute top-1 left-1 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
+                      <span className="absolute top-1.5 left-1.5 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
                         -{discountPct}%
                       </span>
                     )}
-                  </div>
-
-                  {/* Middle: name, unit + price (top), compare button (bottom) */}
-                  <div className="flex flex-1 min-w-0 flex-col justify-between py-0.5">
-                    <div>
-                      <p className="font-semibold text-foreground text-[15px] leading-tight line-clamp-2">
-                        {vp.village_products?.name}
-                      </p>
-                      <div className="mt-1 flex items-center gap-2 flex-wrap">
-                        <Badge variant="secondary" className="px-1.5 py-0 h-5 font-medium">
-                          {vp.unit}
-                        </Badge>
-                        <span className="text-base font-extrabold text-primary">
-                          RWF {eff.toLocaleString()}
-                        </span>
-                        {hasDiscount && (
-                          <span className="text-[11px] font-medium text-muted-foreground line-through">
-                            {vp.price.toLocaleString()}
-                          </span>
-                        )}
-                      </div>
+                    <Badge variant="secondary" className="absolute top-1.5 right-1.5 px-1.5 py-0 h-5 text-[10px] font-semibold backdrop-blur bg-background/80">
+                      {vp.unit}
+                    </Badge>
+                    {/* Hover overlay with extra info */}
+                    <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 bg-gradient-to-t from-black/80 to-black/40 p-2 text-[11px] text-white space-y-0.5">
+                      <p className="line-clamp-2 font-medium">{vp.village_products?.name}</p>
+                      {hasDiscount && <p className="opacity-90">Save {vp.discount_amount.toLocaleString()} RWF</p>}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setCompareProductId(`${vp.product_id}|${vp.unit}`); }}
+                        className="inline-flex items-center gap-1 mt-1 rounded-full bg-white/20 hover:bg-white/30 px-2 py-0.5 text-[10px] font-semibold"
+                      >
+                        <BarChart3 className="h-3 w-3" /> Compare
+                      </button>
                     </div>
-                    <button
-                      onClick={() => setCompareProductId(`${vp.product_id}|${vp.unit}`)}
-                      className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition"
-                    >
-                      <BarChart3 className="h-3 w-3" /> Compare
-                    </button>
                   </div>
 
-                  {/* Right control */}
-                  <div className="flex flex-col items-end justify-end shrink-0">
-                    {qtyInCart > 0 ? (
-                      <div className="flex items-center gap-1 rounded-full bg-primary/10 p-1">
-                        <button
-                          onClick={() => removeOne(vp)}
-                          aria-label="Decrease"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-background hover:bg-muted"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="min-w-6 text-center text-sm font-bold text-primary">
-                          {qtyInCart}
+                  {/* Body */}
+                  <div className="p-2.5 flex flex-col gap-1.5 flex-1">
+                    <p className="font-semibold text-foreground text-[13px] sm:text-sm leading-tight line-clamp-2 min-h-[2.4em]">
+                      {vp.village_products?.name}
+                    </p>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-base font-extrabold text-primary leading-none">
+                        {display.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground font-medium">RWF</span>
+                      {hasDiscount && !isEmbedded && (
+                        <span className="text-[10px] font-medium text-muted-foreground line-through">
+                          {vp.price.toLocaleString()}
                         </span>
+                      )}
+                    </div>
+                    {isEmbedded && (
+                      <span className="text-[9px] text-muted-foreground italic -mt-0.5">all-inclusive</span>
+                    )}
+
+                    <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                      <button
+                        onClick={() => setCompareProductId(`${vp.product_id}|${vp.unit}`)}
+                        className="hidden sm:inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/10 transition"
+                      >
+                        <BarChart3 className="h-3 w-3" /> Compare
+                      </button>
+                      {qtyInCart > 0 ? (
+                        <div className="flex items-center gap-0.5 rounded-full bg-primary/10 p-0.5 ml-auto">
+                          <button onClick={() => removeOne(vp)} aria-label="Decrease" className="flex h-7 w-7 items-center justify-center rounded-full bg-background hover:bg-muted">
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="min-w-5 text-center text-xs font-bold text-primary">{qtyInCart}</span>
+                          <button onClick={() => addOne(vp)} aria-label="Increase" className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90">
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
                         <button
                           onClick={() => addOne(vp)}
-                          aria-label="Increase"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90"
+                          aria-label="Add to cart"
+                          className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90 transition"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus className="h-4 w-4" />
                         </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => addOne(vp)}
-                        aria-label="Add to cart"
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90 transition"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </li>
               );
