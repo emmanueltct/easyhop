@@ -76,6 +76,7 @@ export function usePlatformFees() {
           min_order_amount: (data as any).min_order_amount || 0,
           commission_seller_share: Number((data as any).commission_seller_share || 0),
           commission_buyer_share: Number((data as any).commission_buyer_share || 100),
+          free_delivery_threshold: Number((data as any).free_delivery_threshold || 0),
         });
       }
       setRules((rulesData as CommissionRule[]) || []);
