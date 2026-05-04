@@ -704,6 +704,7 @@ export type Database = {
           delivery_base_price: number
           delivery_extra_per_km: number
           delivery_mode: string
+          free_delivery_threshold: number
           id: string
           min_order_amount: number
           seller_fee_percent: number
@@ -721,6 +722,7 @@ export type Database = {
           delivery_base_price?: number
           delivery_extra_per_km?: number
           delivery_mode?: string
+          free_delivery_threshold?: number
           id?: string
           min_order_amount?: number
           seller_fee_percent?: number
@@ -738,6 +740,7 @@ export type Database = {
           delivery_base_price?: number
           delivery_extra_per_km?: number
           delivery_mode?: string
+          free_delivery_threshold?: number
           id?: string
           min_order_amount?: number
           seller_fee_percent?: number
