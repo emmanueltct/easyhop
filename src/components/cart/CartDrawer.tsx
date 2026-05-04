@@ -174,7 +174,9 @@ const CartDrawer = () => {
 
   const distanceCost = calculateDistanceCost();
   const quantityFee = calculateQuantityFee();
-  const transportFee = distanceCost + quantityFee;
+  const rawTransportFee = distanceCost + quantityFee;
+  const freeDeliveryActive = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
+  const transportFee = freeDeliveryActive ? 0 : rawTransportFee;
 
   // Commission calculation — pass unit prices + sellerId for per-product calculation
   const perItemData = cart?.items.map(i => ({
