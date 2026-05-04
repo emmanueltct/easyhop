@@ -78,6 +78,7 @@ const CartDrawer = () => {
         delivery_base_km: Number((feesData as any).delivery_base_km || 3),
         delivery_extra_per_km: (feesData as any).delivery_extra_per_km || 300,
         min_order_amount: (feesData as any).min_order_amount || 0,
+        free_delivery_threshold: Number((feesData as any).free_delivery_threshold || 0),
       });
       setTransportRules(rulesData || []);
     });
