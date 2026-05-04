@@ -7,7 +7,7 @@
 export type TransportMode = "negotiable" | "fixed" | "distance_range" | "percentage" | "free_above" | "self_pickup_only";
 export type DeliveryChoice = "delivery" | "self_pickup";
 export type CommissionMode = "global_percentage" | "fixed" | "tiered";
-export type CommissionPayer = "buyer" | "vendor" | "shared";
+export type CommissionPayer = "buyer" | "vendor" | "shared" | "embedded";
 
 /** Distance range rule: 0–10km = 1000, 10–20km = 2000 ... */
 export interface DistanceRangeRule {
@@ -167,6 +167,10 @@ export function computePricing(cfg: VendorPricingConfig, ctx: PricingContext): P
   if (cfg.commission_payer === "buyer") {
     buyerCommission = c.amount;
   } else if (cfg.commission_payer === "vendor") {
+    vendorCommission = c.amount;
+  } else if (cfg.commission_payer === "embedded") {
+    // Commission is already baked into the displayed price (subtotal includes it).
+    // Buyer pays nothing extra; vendor's net excludes the embedded commission.
     vendorCommission = c.amount;
   } else {
     // shared
