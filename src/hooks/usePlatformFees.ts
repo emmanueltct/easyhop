@@ -16,6 +16,7 @@ export interface PlatformFees {
   min_order_amount: number;
   commission_seller_share: number;
   commission_buyer_share: number;
+  free_delivery_threshold: number;
 }
 
 /**
