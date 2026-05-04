@@ -43,7 +43,7 @@ const CartDrawer = () => {
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
     delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
-    min_order_amount: 0,
+    min_order_amount: 0, free_delivery_threshold: 0,
   });
   const [marketName, setMarketName] = useState("");
   const [marketLat, setMarketLat] = useState(0);
@@ -78,6 +78,7 @@ const CartDrawer = () => {
         delivery_base_km: Number((feesData as any).delivery_base_km || 3),
         delivery_extra_per_km: (feesData as any).delivery_extra_per_km || 300,
         min_order_amount: (feesData as any).min_order_amount || 0,
+        free_delivery_threshold: Number((feesData as any).free_delivery_threshold || 0),
       });
       setTransportRules(rulesData || []);
     });
@@ -173,7 +174,9 @@ const CartDrawer = () => {
 
   const distanceCost = calculateDistanceCost();
   const quantityFee = calculateQuantityFee();
-  const transportFee = distanceCost + quantityFee;
+  const rawTransportFee = distanceCost + quantityFee;
+  const freeDeliveryActive = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
+  const transportFee = freeDeliveryActive ? 0 : rawTransportFee;
 
   // Commission calculation — pass unit prices + sellerId for per-product calculation
   const perItemData = cart?.items.map(i => ({
@@ -312,12 +315,16 @@ const CartDrawer = () => {
         });
       }
 
-      const finalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
+      const rawFinalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
         finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
         fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
       );
-      const finalQuantityFee = quantityFee;
-      const finalTransport = finalDistanceCost + finalQuantityFee;
+      const rawFinalQuantityFee = quantityFee;
+      const rawFinalTransport = rawFinalDistanceCost + rawFinalQuantityFee;
+      const finalFreeDelivery = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
+      const finalTransport = finalFreeDelivery ? 0 : rawFinalTransport;
+      const finalDistanceCost = finalFreeDelivery ? 0 : rawFinalDistanceCost;
+      const finalQuantityFee = finalFreeDelivery ? 0 : rawFinalQuantityFee;
       const finalGrand = total + finalTransport + buyerCommission;
 
       const commissionSnapshot = {
@@ -460,7 +467,7 @@ const CartDrawer = () => {
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
           side="bottom"
-          className="h-[92vh] sm:h-auto sm:max-h-[90vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md p-0 rounded-t-3xl flex flex-col gap-0"
+          className="h-[92vh] sm:h-auto sm:max-h-[100vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md lg:max-w-lg p-0 rounded-t-3xl flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -587,36 +594,44 @@ const CartDrawer = () => {
               </div>
 
               {/* Footer */}
-              <div className="border-t bg-background px-4 pt-4 pb-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-bold text-foreground">Estimated total</span>
-                  <span className="text-base font-bold text-foreground">
-                    RWF {grandTotal.toLocaleString()}
-                  </span>
-                </div>
-                {(showCommissionToBuyer && buyerCommission > 0) || transportFee > 0 ? (
-                  <div className="text-xs text-muted-foreground space-y-0.5">
-                    <div className="flex justify-between">
-                      <span>Subtotal</span><span>{total.toLocaleString()} RWF</span>
-                    </div>
-                    {showCommissionToBuyer && buyerCommission > 0 && (
-                      <div className="flex justify-between">
-                        <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
-                        <span>{buyerCommission.toLocaleString()} RWF</span>
-                      </div>
-                    )}
-                    {fees.delivery_mode === "calculated" ? (
-                      <div className="flex justify-between">
-                        <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
-                        <span>{transportFee.toLocaleString()} RWF</span>
-                      </div>
-                    ) : (
-                      <div className="flex justify-between text-amber-600">
-                        <span>Transport</span><span>Paid on delivery</span>
-                      </div>
-                    )}
+              <div className="border-t bg-background/95 backdrop-blur px-4 pt-4 pb-5 space-y-3 shadow-[0_-4px_24px_rgba(0,0,0,0.04)]">
+                <div className="rounded-2xl bg-muted/40 p-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Subtotal ({itemCount} items)</span>
+                    <span className="font-medium text-foreground">{total.toLocaleString()} RWF</span>
                   </div>
-                ) : null}
+                  {showCommissionToBuyer && buyerCommission > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                      <span>{buyerCommission.toLocaleString()} RWF</span>
+                    </div>
+                  )}
+                  {fees.delivery_mode === "calculated" ? (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
+                      {freeDeliveryActive ? (
+                        <span className="text-primary font-semibold">FREE 🎉</span>
+                      ) : (
+                        <span>{transportFee.toLocaleString()} RWF</span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-amber-600">
+                      <span>Transport</span><span>Paid on delivery</span>
+                    </div>
+                  )}
+                  {fees.free_delivery_threshold > 0 && !freeDeliveryActive && fees.delivery_mode === "calculated" && (
+                    <div className="text-[11px] text-primary">
+                      Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between border-t pt-2 mt-1">
+                    <span className="text-base font-bold text-foreground">Total to Pay</span>
+                    <span className="text-lg font-extrabold text-primary">
+                      {grandTotal.toLocaleString()} RWF
+                    </span>
+                  </div>
+                </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   By continuing, you agree to share your cart, profile name and phone number with the
                   business so it can confirm your order and total price, including any tax, fees and
@@ -629,11 +644,11 @@ const CartDrawer = () => {
                 )}
                 <Button
                   size="lg"
-                  className="w-full h-12 rounded-full text-base font-semibold"
+                  className="w-full h-12 rounded-full text-base font-semibold shadow-lg"
                   onClick={handleCheckout}
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
                 >
-                  Place order
+                  Place order · {grandTotal.toLocaleString()} RWF
                 </Button>
                 <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
                   Clear cart

@@ -30,6 +30,7 @@ export default function AdminFeeConfiguration() {
     delivery_base_km: 3,
     delivery_extra_per_km: 300,
     min_order_amount: 0,
+    free_delivery_threshold: 0,
     commission_mode: "buyer",
     client_fee_percent: 3,
     seller_fee_percent: 2,
@@ -76,6 +77,7 @@ export default function AdminFeeConfiguration() {
           delivery_base_km: Number(feesData.delivery_base_km || 3),
           delivery_extra_per_km: feesData.delivery_extra_per_km || 300,
           min_order_amount: feesData.min_order_amount || 0,
+          free_delivery_threshold: Number((feesData as any).free_delivery_threshold || 0),
           commission_mode: feesData.commission_mode || "buyer",
           client_fee_percent: Number(feesData.client_fee_percent || 3),
           seller_fee_percent: Number(feesData.seller_fee_percent || 2),
@@ -121,6 +123,7 @@ export default function AdminFeeConfiguration() {
         delivery_base_km: fees.delivery_base_km,
         delivery_extra_per_km: fees.delivery_extra_per_km,
         min_order_amount: fees.min_order_amount,
+        free_delivery_threshold: fees.free_delivery_threshold,
         commission_mode: fees.commission_mode,
         client_fee_percent: syncedClientFee,
         seller_fee_percent: syncedSellerFee,
@@ -439,11 +442,18 @@ export default function AdminFeeConfiguration() {
               </Select>
             </div>
             {fees.delivery_mode === "calculated" && (
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div><Label>Base Price (RWF)</Label><Input type="number" value={fees.delivery_base_price} onChange={e => setFees(f => ({ ...f, delivery_base_price: Number(e.target.value) }))} className="mt-1" /><p className="text-xs text-muted-foreground mt-1">For first {fees.delivery_base_km} km</p></div>
-                <div><Label>Base Distance (km)</Label><Input type="number" step="0.5" value={fees.delivery_base_km} onChange={e => setFees(f => ({ ...f, delivery_base_km: Number(e.target.value) }))} className="mt-1" /></div>
-                <div><Label>Extra per km (RWF)</Label><Input type="number" value={fees.delivery_extra_per_km} onChange={e => setFees(f => ({ ...f, delivery_extra_per_km: Number(e.target.value) }))} className="mt-1" /></div>
-              </div>
+              <>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div><Label>Base Price (RWF)</Label><Input type="number" value={fees.delivery_base_price} onChange={e => setFees(f => ({ ...f, delivery_base_price: Number(e.target.value) }))} className="mt-1" /><p className="text-xs text-muted-foreground mt-1">For first {fees.delivery_base_km} km</p></div>
+                  <div><Label>Base Distance (km)</Label><Input type="number" step="0.5" value={fees.delivery_base_km} onChange={e => setFees(f => ({ ...f, delivery_base_km: Number(e.target.value) }))} className="mt-1" /></div>
+                  <div><Label>Extra per km (RWF)</Label><Input type="number" value={fees.delivery_extra_per_km} onChange={e => setFees(f => ({ ...f, delivery_extra_per_km: Number(e.target.value) }))} className="mt-1" /></div>
+                </div>
+                <div className="max-w-md">
+                  <Label>Free Delivery Threshold (RWF)</Label>
+                  <Input type="number" value={fees.free_delivery_threshold} onChange={e => setFees(f => ({ ...f, free_delivery_threshold: Number(e.target.value) }))} className="mt-1" />
+                  <p className="text-xs text-muted-foreground mt-1">If subtotal ≥ this amount, delivery is FREE for the buyer. Set to 0 to disable.</p>
+                </div>
+              </>
             )}
             <Button onClick={handleSaveAll} disabled={saving} className="rounded-xl"><Save className="mr-2 h-4 w-4" />{saving ? "Saving..." : "Save Delivery Config"}</Button>
           </div>
