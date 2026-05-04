@@ -298,12 +298,108 @@ const VillageVendorsAdmin = () => {
                   <Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Name" />
                   <Input value={edit.business_name} onChange={(e) => setEdit({ ...edit, business_name: e.target.value })} placeholder="Business name" />
                   <Input value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder="Phone" />
-                  <Input type="number" value={edit.commission_percent} onChange={(e) => setEdit({ ...edit, commission_percent: Number(e.target.value) })} placeholder="Commission %" />
                   <Select value={edit.business_area_id} onValueChange={(val) => setEdit({ ...edit, business_area_id: val })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>{areas.map((a) => <SelectItem key={a.id} value={a.id}>{areaLabel(a)}</SelectItem>)}</SelectContent>
                   </Select>
                   <Input value={edit.user_id} onChange={(e) => setEdit({ ...edit, user_id: e.target.value })} placeholder="User account ID" />
+
+                  <div className="md:col-span-2 border-t pt-3 mt-1">
+                    <h4 className="font-semibold mb-2 text-sm">Commission settings (applied immediately)</h4>
+                    <div className="grid md:grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground">Mode</label>
+                        <Select value={edit.commission_mode} onValueChange={(val: any) => setEdit({ ...edit, commission_mode: val })}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="global_percentage">Global percentage</SelectItem>
+                            <SelectItem value="tiered">Tiered (% or fixed by range)</SelectItem>
+                            <SelectItem value="fixed">Fixed amount</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Paid by</label>
+                        <Select value={edit.commission_payer} onValueChange={(val: any) => setEdit({ ...edit, commission_payer: val })}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="buyer">Buyer pays</SelectItem>
+                            <SelectItem value="vendor">Vendor pays</SelectItem>
+                            <SelectItem value="shared">Shared</SelectItem>
+                            <SelectItem value="embedded">Embedded in price</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {edit.commission_mode === "global_percentage" && (
+                        <div>
+                          <label className="text-xs text-muted-foreground">Commission %</label>
+                          <Input type="number" value={edit.commission_percent} onChange={(e) => setEdit({ ...edit, commission_percent: Number(e.target.value) })} />
+                        </div>
+                      )}
+                      {edit.commission_mode === "fixed" && (
+                        <div>
+                          <label className="text-xs text-muted-foreground">Fixed amount (RWF)</label>
+                          <Input type="number" value={edit.commission_fixed_amount} onChange={(e) => setEdit({ ...edit, commission_fixed_amount: Number(e.target.value) })} />
+                        </div>
+                      )}
+                      {edit.commission_payer === "shared" && (
+                        <>
+                          <div>
+                            <label className="text-xs text-muted-foreground">Buyer share %</label>
+                            <Input type="number" value={edit.commission_buyer_share} onChange={(e) => {
+                              const b = Number(e.target.value);
+                              setEdit({ ...edit, commission_buyer_share: b, commission_vendor_share: Math.max(0, 100 - b) });
+                            }} />
+                          </div>
+                          <div>
+                            <label className="text-xs text-muted-foreground">Vendor share %</label>
+                            <Input type="number" value={edit.commission_vendor_share} onChange={(e) => {
+                              const vv = Number(e.target.value);
+                              setEdit({ ...edit, commission_vendor_share: vv, commission_buyer_share: Math.max(0, 100 - vv) });
+                            }} />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    {edit.commission_mode === "tiered" && (
+                      <div className="mt-2">
+                        <label className="text-xs text-muted-foreground">Tier rules</label>
+                        <div className="space-y-2 mt-1">
+                          {(edit.commission_rules || []).map((r: CommissionTierRule, i: number) => (
+                            <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                              <Input className="col-span-3" type="number" placeholder="Min" value={r.min_amount}
+                                onChange={(e) => {
+                                  const rules = [...edit.commission_rules]; rules[i] = { ...rules[i], min_amount: Number(e.target.value) };
+                                  setEdit({ ...edit, commission_rules: rules });
+                                }} />
+                              <Input className="col-span-3" type="number" placeholder="Max (∞)" value={r.max_amount ?? ""}
+                                onChange={(e) => {
+                                  const rules = [...edit.commission_rules]; rules[i] = { ...rules[i], max_amount: e.target.value === "" ? null : Number(e.target.value) };
+                                  setEdit({ ...edit, commission_rules: rules });
+                                }} />
+                              <Input className="col-span-3" type="number" placeholder="Percent %" value={r.percent ?? ""}
+                                onChange={(e) => {
+                                  const rules = [...edit.commission_rules]; rules[i] = { ...rules[i], percent: e.target.value === "" ? undefined : Number(e.target.value), fixed: undefined };
+                                  setEdit({ ...edit, commission_rules: rules });
+                                }} />
+                              <Input className="col-span-2" type="number" placeholder="or Fixed" value={r.fixed ?? ""}
+                                onChange={(e) => {
+                                  const rules = [...edit.commission_rules]; rules[i] = { ...rules[i], fixed: e.target.value === "" ? undefined : Number(e.target.value), percent: undefined };
+                                  setEdit({ ...edit, commission_rules: rules });
+                                }} />
+                              <Button variant="ghost" size="sm" className="col-span-1" onClick={() => {
+                                setEdit({ ...edit, commission_rules: edit.commission_rules.filter((_: any, j: number) => j !== i) });
+                              }}><X className="h-4 w-4" /></Button>
+                            </div>
+                          ))}
+                          <Button variant="outline" size="sm" onClick={() => setEdit({
+                            ...edit, commission_rules: [...(edit.commission_rules || []), { min_amount: 0, max_amount: null, percent: 0 }],
+                          })}><Plus className="h-4 w-4 mr-1" /> Add tier</Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex gap-2 md:col-span-2">
                     <Button size="sm" onClick={saveEdit}><Check className="h-4 w-4 mr-1" />Save</Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditId(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
