@@ -89,15 +89,40 @@ const VillageVendorsAdmin = () => {
     setEditId(v.id);
     setEdit({
       name: v.name, business_name: v.business_name || "", phone: v.phone,
-      business_area_id: v.business_area_id, commission_percent: v.commission_percent,
+      business_area_id: v.business_area_id,
       user_id: v.user_id || "",
+      commission_mode: v.commission_mode || "global_percentage",
+      commission_payer: v.commission_payer || "buyer",
+      commission_percent: v.commission_percent ?? 5,
+      commission_fixed_amount: v.commission_fixed_amount ?? 0,
+      commission_rules: v.commission_rules || [],
+      commission_buyer_share: v.commission_buyer_share ?? 50,
+      commission_vendor_share: v.commission_vendor_share ?? 50,
     });
   };
   const saveEdit = async () => {
     if (!editId) return;
-    const payload = { ...edit, user_id: edit.user_id?.trim() || null, business_name: edit.business_name || null };
+    if (edit.commission_payer === "shared") {
+      const sum = Number(edit.commission_buyer_share) + Number(edit.commission_vendor_share);
+      if (Math.abs(sum - 100) > 0.01) return toast.error("Buyer + vendor shares must equal 100%");
+    }
+    const payload = {
+      name: edit.name,
+      business_name: edit.business_name || null,
+      phone: edit.phone,
+      business_area_id: edit.business_area_id,
+      user_id: edit.user_id?.trim() || null,
+      commission_mode: edit.commission_mode,
+      commission_payer: edit.commission_payer,
+      commission_percent: edit.commission_percent,
+      commission_fixed_amount: edit.commission_fixed_amount,
+      commission_rules: edit.commission_rules,
+      commission_buyer_share: edit.commission_buyer_share,
+      commission_vendor_share: edit.commission_vendor_share,
+    };
     const { error } = await supabase.from("village_vendors").update(payload).eq("id", editId);
     if (error) return toast.error(error.message);
+    toast.success("Vendor updated — changes are live");
     setEditId(null); load();
   };
 
