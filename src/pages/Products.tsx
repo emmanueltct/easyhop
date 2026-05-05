@@ -75,7 +75,7 @@ const Products = () => {
         </div>
 
         {/* Filters */}
-        <div className="mt-6 space-y-3"></div>
+        <div className="mt-6 space-y-3">
           {/* Market filter */}
           <div className="flex gap-2 overflow-x-auto pb-2">
             <button
