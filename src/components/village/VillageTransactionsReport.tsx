@@ -142,9 +142,17 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
         </div>
       </Card>
 
-      <div className="grid md:grid-cols-4 gap-3">
+      <div className={`grid gap-3 ${isVendorScope ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
         <Card className="p-4"><div className="text-xs text-muted-foreground">Total Paid</div><div className="text-lg font-bold">{totals.paid.toLocaleString()} RWF</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">Commission</div><div className="text-lg font-bold">{totals.commission.toLocaleString()} RWF</div></Card>
+        {showCommission && (
+          <Card className="p-4">
+            <div className="text-xs text-muted-foreground">{isVendorScope ? "Your commission" : "Commission"}</div>
+            <div className="text-lg font-bold">{totals.commission.toLocaleString()} RWF</div>
+          </Card>
+        )}
+        {isVendorScope && (
+          <Card className="p-4"><div className="text-xs text-muted-foreground">Your earnings</div><div className="text-lg font-bold text-primary">{totals.sellerEarning.toLocaleString()} RWF</div></Card>
+        )}
         <Card className="p-4"><div className="text-xs text-muted-foreground">Refunds</div><div className="text-lg font-bold text-destructive">{totals.refund.toLocaleString()} RWF</div></Card>
         <Card className="p-4"><div className="text-xs text-muted-foreground">Final</div><div className="text-lg font-bold text-primary">{totals.final.toLocaleString()} RWF</div></Card>
       </div>
