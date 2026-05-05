@@ -63,8 +63,19 @@ const Products = () => {
           <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
         </motion.div>
 
+        {/* Search */}
+        <div className="mt-6">
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => updateQuery(e.target.value)}
+            placeholder="Search products, markets or categories..."
+            className="w-full rounded-xl border bg-muted/50 px-4 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
+          />
+        </div>
+
         {/* Filters */}
-        <div className="mt-6 space-y-3">
+        <div className="mt-6 space-y-3"></div>
           {/* Market filter */}
           <div className="flex gap-2 overflow-x-auto pb-2">
             <button
