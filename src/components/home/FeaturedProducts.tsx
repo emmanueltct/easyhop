@@ -33,27 +33,11 @@ const FeaturedProducts = () => {
       ) : products.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">No products available yet.</div>
       ) : (
-        <>
-          {/* Mobile: horizontal scroll with auto-slide + manual scroll */}
-          <div
-            ref={scrollRef}
-            className="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
-            style={{ WebkitOverflowScrolling: "touch" }}
-          >
-            {products.slice(0, 12).map((product, i) => (
-              <div key={product.id} className="snap-start shrink-0 w-[88%]">
-                <ProductCard product={product} index={i} />
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop: grid */}
-          <div className="hidden sm:grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {products.slice(0, 12).map((product, i) => (
-              <ProductCard key={product.id} product={product} index={i} />
-            ))}
-          </div>
-        </>
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+          {products.slice(0, 12).map((product, i) => (
+            <ProductCard key={product.id} product={product} index={i} />
+          ))}
+        </div>
       )}
     </section>
   );
