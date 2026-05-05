@@ -3,11 +3,9 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useProducts } from "@/hooks/useProducts";
 import ProductCard from "./ProductCard";
-import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const FeaturedProducts = () => {
   const { products, loading } = useProducts();
-  const scrollRef = useAutoSlide(products.length, 1500);
 
   return (
     <section className="container py-12">
