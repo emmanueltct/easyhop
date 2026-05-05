@@ -55,23 +55,48 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
     return true;
   }), [orders, from, to, search]);
 
-  const orderRows: VillageOrderRow[] = filtered.map((o) => ({
-    date: new Date(o.created_at).toLocaleString(),
-    buyer: o.buyer_name,
-    buyer_phone: o.buyer_phone,
-    vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
-    vendor_phone: o.village_vendors?.phone || "",
-    district: o.village_districts?.name || "",
-    sector: o.village_sectors?.name || "",
-    business_area: o.village_business_areas?.name || "",
-    subtotal: o.subtotal, transport: o.transport, commission: o.commission,
-    total_paid: o.total_paid, refund: o.refund_amount,
-    final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
-    status: o.status,
-  }));
+  // Compute commission split per order based on pricing_snapshot
+  const computeShares = (o: any) => {
+    const cfg = o.pricing_snapshot?.config || {};
+    const payer = o.commission_payer || cfg.commission_payer || "buyer";
+    const comm = Number(o.commission) || 0;
+    const buyerShare = payer === "buyer" ? comm
+      : payer === "shared" ? Math.round((comm * Number(cfg.commission_buyer_share ?? 50)) / 100)
+      : 0;
+    const vendorShare = payer === "vendor" || payer === "embedded" ? comm
+      : payer === "shared" ? comm - buyerShare
+      : 0;
+    const sub = Number(o.subtotal) || 0;
+    const sellerEarning = sub - vendorShare;
+    return { payer, buyerShare, vendorShare, sellerEarning };
+  };
 
-  const itemRows: VillageItemRow[] = filtered.flatMap((o) =>
-    (o.village_order_items || []).map((it: any) => ({
+  const isVendorScope = !!scope.vendorId;
+
+  const orderRows = filtered.map((o) => {
+    const s = computeShares(o);
+    return {
+      date: new Date(o.created_at).toLocaleString(),
+      buyer: o.buyer_name,
+      buyer_phone: o.buyer_phone,
+      vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
+      vendor_phone: o.village_vendors?.phone || "",
+      district: o.village_districts?.name || "",
+      sector: o.village_sectors?.name || "",
+      business_area: o.village_business_areas?.name || "",
+      subtotal: o.subtotal, transport: o.transport,
+      commission: isVendorScope ? s.vendorShare : o.commission,
+      commissionPayer: s.payer,
+      sellerEarning: s.sellerEarning,
+      total_paid: o.total_paid, refund: o.refund_amount,
+      final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
+      status: o.status,
+    } as any;
+  });
+
+  const itemRows = filtered.flatMap((o) => {
+    const s = computeShares(o);
+    return (o.village_order_items || []).map((it: any) => ({
       date: new Date(o.created_at).toLocaleString(),
       product: it.product_name,
       quantity: Number(it.quantity),
@@ -85,19 +110,26 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
       district: o.village_districts?.name || "",
       sector: o.village_sectors?.name || "",
       business_area: o.village_business_areas?.name || "",
-      subtotal: o.subtotal, transport: o.transport, commission: o.commission,
+      subtotal: o.subtotal, transport: o.transport,
+      commission: isVendorScope ? s.vendorShare : o.commission,
+      commissionPayer: s.payer,
       grand_total: o.total_paid, refund: it.refund_amount || 0,
       final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
-      status: it.unavailable ? "unavailable" : o.status,
-    }))
-  );
+      status: it.unavailable ? "refunded" : o.status,
+    } as any));
+  });
 
   const totals = orderRows.reduce((a, r) => ({
     paid: a.paid + r.total_paid,
     refund: a.refund + r.refund,
     commission: a.commission + r.commission,
+    sellerEarning: a.sellerEarning + r.sellerEarning,
     final: a.final + r.final_paid,
-  }), { paid: 0, refund: 0, commission: 0, final: 0 });
+  }), { paid: 0, refund: 0, commission: 0, sellerEarning: 0, final: 0 });
+
+  // For vendor scope: hide commission column when vendor pays no commission on every order
+  const vendorPaysAnyComm = isVendorScope && orderRows.some((r) => r.commissionPayer === "vendor" || r.commissionPayer === "shared" || r.commissionPayer === "embedded");
+  const showCommission = !isVendorScope || vendorPaysAnyComm;
 
   return (
     <div className="space-y-4">
