@@ -255,7 +255,12 @@ const VillageCheckout = () => {
             <span>Transport{deliveryChoice === "self_pickup" ? " (Self-pickup)" : ""}</span>
             <span>{transport} RWF</span>
           </div>
-          <div className="flex justify-between"><span>Commission{pricingCfg.commission_payer === "vendor" ? " (paid by vendor)" : ""}</span><span>{commission} RWF</span></div>
+          {pricingCfg.commission_payer === "buyer" && (
+            <div className="flex justify-between"><span>Service fee</span><span>{commission} RWF</span></div>
+          )}
+          {pricingCfg.commission_payer === "shared" && buyerCommissionPart > 0 && (
+            <div className="flex justify-between"><span>Service fee (your share)</span><span>{buyerCommissionPart} RWF</span></div>
+          )}
           <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{grandTotal} RWF</span></div>
         </div>
       </Card>
