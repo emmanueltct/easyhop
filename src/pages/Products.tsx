@@ -11,6 +11,7 @@ const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
   const [selectedMarket, setSelectedMarket] = useState("all");
+  const [query, setQuery] = useState(searchParams.get("q") || "");
   const { products, loading: productsLoading } = useProducts(selectedMarket !== "all" ? selectedMarket : undefined);
   const { categories } = useCategories();
   const { markets } = useMarkets();
@@ -19,6 +20,8 @@ const Products = () => {
   useEffect(() => {
     const fromUrl = searchParams.get("category") || "all";
     if (fromUrl !== selectedCategory) setSelectedCategory(fromUrl);
+    const qUrl = searchParams.get("q") || "";
+    if (qUrl !== query) setQuery(qUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -29,9 +32,27 @@ const Products = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const filtered = selectedCategory === "all"
+  const updateQuery = (v: string) => {
+    setQuery(v);
+    const next = new URLSearchParams(searchParams);
+    if (!v.trim()) next.delete("q"); else next.set("q", v);
+    setSearchParams(next, { replace: true });
+  };
+
+  const q = query.trim().toLowerCase();
+  const matchedCategoryIds = q ? categories.filter((c) => c.name.toLowerCase().includes(q)).map((c) => c.id) : [];
+  const matchedMarketIds = q ? markets.filter((m) => m.name.toLowerCase().includes(q)).map((m) => m.id) : [];
+
+  let filtered = selectedCategory === "all"
     ? products
     : products.filter((p) => p.categoryId === selectedCategory);
+  if (q) {
+    filtered = filtered.filter((p) =>
+      p.name.toLowerCase().includes(q)
+      || matchedCategoryIds.includes(p.categoryId || "")
+      || (p.marketPrices || []).some((mp: any) => matchedMarketIds.includes(mp.marketId))
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -41,6 +62,17 @@ const Products = () => {
           <h1 className="text-3xl font-bold text-foreground md:text-4xl">All Products</h1>
           <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
         </motion.div>
+
+        {/* Search */}
+        <div className="mt-6">
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => updateQuery(e.target.value)}
+            placeholder="Search products, markets or categories..."
+            className="w-full rounded-xl border bg-muted/50 px-4 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
+          />
+        </div>
 
         {/* Filters */}
         <div className="mt-6 space-y-3">

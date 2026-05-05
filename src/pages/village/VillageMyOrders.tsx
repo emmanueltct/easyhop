@@ -37,9 +37,17 @@ const VillageMyOrders = () => {
             </div>
             <div className="mt-3 text-sm space-y-1">
               {o.village_order_items?.map((it: any) => (
-                <div key={it.id} className={`flex justify-between ${it.unavailable ? "text-destructive line-through" : ""}`}>
-                  <span>{it.quantity} {it.unit} × {it.product_name}</span>
-                  <span>{it.total} RWF</span>
+                <div key={it.id}>
+                  <div className={`flex justify-between ${it.unavailable ? "text-destructive line-through" : ""}`}>
+                    <span>{it.quantity} {it.unit} × {it.product_name}</span>
+                    <span>{it.total} RWF</span>
+                  </div>
+                  {it.unavailable && (
+                    <div className="text-xs text-destructive flex justify-between">
+                      <span>↳ Refunded{it.comment ? ` — ${it.comment}` : ""}</span>
+                      <span>−{it.refund_amount || 0} RWF</span>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -47,9 +55,14 @@ const VillageMyOrders = () => {
               <span>Total paid</span><span className="font-semibold">{o.total_paid} RWF</span>
             </div>
             {o.refund_amount > 0 && (
-              <div className="text-sm flex justify-between text-destructive">
-                <span>Refunded</span><span>{o.refund_amount} RWF</span>
-              </div>
+              <>
+                <div className="text-sm flex justify-between text-destructive">
+                  <span>Total refunded</span><span>−{o.refund_amount} RWF</span>
+                </div>
+                <div className="text-sm flex justify-between font-semibold border-t pt-1">
+                  <span>Net paid</span><span>{(o.total_paid || 0) - (o.refund_amount || 0)} RWF</span>
+                </div>
+              </>
             )}
           </Card>
         ))}

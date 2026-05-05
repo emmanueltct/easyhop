@@ -20,6 +20,15 @@ const Header = () => {
   const { wishlistIds } = useWishlist();
   const wishlistCount = wishlistIds.size;
   const [profileName, setProfileName] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const submitSearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return navigate("/products");
+    navigate(`/products?q=${encodeURIComponent(q)}`);
+    setMobileOpen(false);
+  };
 
   useEffect(() => {
     if (user) {
@@ -66,16 +75,18 @@ const Header = () => {
           ))}
         </nav>
 
-        <div className="hidden flex-1 max-w-md md:block">
+        <form onSubmit={submitSearch} className="hidden flex-1 max-w-md md:block">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search products, markets..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products, markets, categories..."
               className="w-full rounded-xl border bg-muted/50 py-2 pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
             />
           </div>
-        </div>
+        </form>
 
         <div className="flex items-center gap-2">
           <InstallAppButton />
