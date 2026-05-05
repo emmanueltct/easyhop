@@ -9,7 +9,6 @@ import { FileSpreadsheet, FileText } from "lucide-react";
 import {
   exportVillageOrdersExcel, exportVillageOrdersPDF,
   exportVillageItemsExcel, exportVillageItemsPDF,
-  VillageOrderRow, VillageItemRow,
 } from "@/lib/village-export";
 
 type Props = {
@@ -222,7 +221,8 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                     {!scope.vendorId && <th className="p-2">Vendor</th>}
                     <th className="p-2 text-right">Sub</th>
                     <th className="p-2 text-right">Trans</th>
-                    <th className="p-2 text-right">Comm</th>
+                    {showCommission && <th className="p-2 text-right">{isVendorScope ? "Comm (you)" : "Comm"}</th>}
+                    {isVendorScope && <th className="p-2 text-right">Earnings</th>}
                     <th className="p-2 text-right">Paid</th>
                     <th className="p-2 text-right">Refund</th>
                     <th className="p-2 text-right">Final</th>
@@ -237,7 +237,8 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                       {!scope.vendorId && <td className="p-2">{r.vendor}</td>}
                       <td className="p-2 text-right">{r.subtotal}</td>
                       <td className="p-2 text-right">{r.transport}</td>
-                      <td className="p-2 text-right">{r.commission}</td>
+                      {showCommission && <td className="p-2 text-right">{r.commission}</td>}
+                      {isVendorScope && <td className="p-2 text-right text-primary font-medium">{r.sellerEarning}</td>}
                       <td className="p-2 text-right font-medium">{r.total_paid}</td>
                       <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
                       <td className="p-2 text-right font-semibold">{r.final_paid}</td>
