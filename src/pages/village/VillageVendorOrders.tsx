@@ -59,6 +59,40 @@ const Inner = ({ vendorId }: { vendorId: string }) => {
     load();
   };
 
+  const markItemUnavailable = async (item: any) => {
+    const refundStr = window.prompt(
+      `Refund amount for "${item.product_name}" (max ${item.total} RWF):`,
+      String(item.total)
+    );
+    if (refundStr === null) return;
+    const refund = Math.min(Number(refundStr) || 0, Number(item.total) || 0);
+    const comment = window.prompt("Comment (e.g. out of stock):", item.comment || "") || "";
+    const { error } = await supabase.from("village_order_items").update({
+      unavailable: true,
+      refund_amount: refund,
+      comment: comment || null,
+    }).eq("id", item.id);
+    if (error) return toast.error(error.message);
+    // Recompute order refund total
+    const { data: items } = await supabase.from("village_order_items").select("refund_amount").eq("order_id", item.order_id);
+    const total = (items || []).reduce((s: number, r: any) => s + (Number(r.refund_amount) || 0), 0);
+    await supabase.from("village_orders").update({ refund_amount: total }).eq("id", item.order_id);
+    toast.success("Marked as refunded");
+    load();
+  };
+
+  const restoreItem = async (item: any) => {
+    const { error } = await supabase.from("village_order_items").update({
+      unavailable: false, refund_amount: 0,
+    }).eq("id", item.id);
+    if (error) return toast.error(error.message);
+    const { data: items } = await supabase.from("village_order_items").select("refund_amount").eq("order_id", item.order_id);
+    const total = (items || []).reduce((s: number, r: any) => s + (Number(r.refund_amount) || 0), 0);
+    await supabase.from("village_orders").update({ refund_amount: total }).eq("id", item.order_id);
+    toast.success("Item restored");
+    load();
+  };
+
   return (
     <div className="space-y-4">
       <Tabs value={filter} onValueChange={(v: any) => setFilter(v)}>
@@ -118,29 +152,27 @@ const Inner = ({ vendorId }: { vendorId: string }) => {
                 <div className="space-y-2">
                   <p className="text-sm font-medium">Items</p>
                   {o.village_order_items?.map((it: any) => (
-                    <div key={it.id} className={`border rounded p-2 ${it.unavailable ? "opacity-60 border-destructive" : ""}`}>
-                      <div className="flex justify-between items-center">
-                        <div className={it.unavailable ? "line-through" : ""}>
+                    <div key={it.id} className={`border rounded p-2 ${it.unavailable ? "border-destructive bg-destructive/5" : ""}`}>
+                      <div className="flex justify-between items-center gap-2 flex-wrap">
+                        <div className={it.unavailable ? "line-through text-destructive" : ""}>
                           <span className="font-medium">{it.product_name}</span>
                           <span className="text-sm text-muted-foreground"> · {it.quantity} {it.unit} × {it.unit_price} = {it.total} RWF</span>
                         </div>
-                        <Button
-                          size="sm"
-                          variant={it.unavailable ? "outline" : "ghost"}
-                          onClick={() => updateItem(it.id, { unavailable: !it.unavailable })}
-                          title={it.unavailable ? "Mark available" : "Mark unavailable"}
-                        >
-                          <AlertTriangle className="h-4 w-4 mr-1" /> {it.unavailable ? "Available" : "Unavailable"}
-                        </Button>
+                        {it.unavailable ? (
+                          <Button size="sm" variant="outline" onClick={() => restoreItem(it)}>
+                            Restore
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => markItemUnavailable(it)}>
+                            <AlertTriangle className="h-4 w-4 mr-1" /> Mark refunded
+                          </Button>
+                        )}
                       </div>
-                      <Input
-                        className="mt-2 h-8 text-xs"
-                        placeholder="Add comment (optional, e.g. 'out of stock')"
-                        defaultValue={it.comment || ""}
-                        onBlur={(e) => {
-                          if ((e.target.value || "") !== (it.comment || "")) updateItem(it.id, { comment: e.target.value || null });
-                        }}
-                      />
+                      {it.unavailable && (
+                        <div className="mt-1 text-xs text-destructive">
+                          Refunded: {it.refund_amount || 0} RWF{it.comment ? ` — ${it.comment}` : ""}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
