@@ -140,7 +140,9 @@ const VillageCheckout = () => {
       ``,
       `Subtotal: ${subtotal} RWF`,
       transportLine,
-      `Commission: ${commission} RWF`,
+      (pricingCfg.commission_payer === "buyer" || pricingCfg.commission_payer === "shared") && buyerCommissionPart > 0
+        ? `Service fee: ${buyerCommissionPart} RWF`
+        : null,
       `Total paid: ${grandTotal} RWF`,
     ].filter(Boolean).join("\n");
   };
