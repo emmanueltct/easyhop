@@ -25,6 +25,9 @@ const VillageMyOrders = () => {
 
   return (
     <VillageBuyerLayout title="My Village Orders" back={{ to: "/village", label: "Home" }}>
+      <div className="mb-3 flex justify-end">
+        <Button asChild variant="outline" size="sm"><Link to="/village/my-reports">View full purchase report</Link></Button>
+      </div>
       <div className="space-y-3">
         {orders.map((o) => (
           <Card key={o.id} className="p-4">

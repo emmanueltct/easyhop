@@ -66,11 +66,31 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
       : payer === "shared" ? comm - buyerShare
       : 0;
     const sub = Number(o.subtotal) || 0;
-    const sellerEarning = sub - vendorShare;
-    return { payer, buyerShare, vendorShare, sellerEarning };
+    const refund = Number(o.refund_amount) || 0;
+    // Seller earning excludes transport, commission share, and refunds
+    const sellerEarning = sub - vendorShare - refund;
+    return { payer, buyerShare, vendorShare, sellerEarning, totalCommission: comm };
+  };
+
+  /** Allocate commission proportionally to each item's line total (largest remainder). */
+  const allocateItemCommission = (items: any[], totalComm: number, sub: number) => {
+    if (totalComm <= 0 || sub <= 0) return items.map(() => 0);
+    const raw = items.map((it) => (Number(it.total) || 0) * totalComm / sub);
+    const floors = raw.map((x) => Math.floor(x));
+    let used = floors.reduce((a, b) => a + b, 0);
+    const remainders = raw.map((x, i) => ({ i, r: x - Math.floor(x) }))
+      .sort((a, b) => b.r - a.r);
+    let leftover = totalComm - used;
+    const result = [...floors];
+    for (let k = 0; k < remainders.length && leftover > 0; k++) {
+      result[remainders[k].i] += 1;
+      leftover--;
+    }
+    return result;
   };
 
   const isVendorScope = !!scope.vendorId;
+  const isBuyerScope = !!(scope.buyerUserId || scope.buyerPhone);
 
   const orderRows = filtered.map((o) => {
     const s = computeShares(o);
@@ -95,27 +115,40 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
 
   const itemRows = filtered.flatMap((o) => {
     const s = computeShares(o);
-    return (o.village_order_items || []).map((it: any) => ({
-      date: new Date(o.created_at).toLocaleString(),
-      product: it.product_name,
-      quantity: Number(it.quantity),
-      unit: it.unit,
-      unit_price: it.unit_price,
-      line_total: it.total,
-      vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
-      vendor_phone: o.village_vendors?.phone || "",
-      buyer: o.buyer_name,
-      buyer_phone: o.buyer_phone,
-      district: o.village_districts?.name || "",
-      sector: o.village_sectors?.name || "",
-      business_area: o.village_business_areas?.name || "",
-      subtotal: o.subtotal, transport: o.transport,
-      commission: isVendorScope ? s.vendorShare : o.commission,
-      commissionPayer: s.payer,
-      grand_total: o.total_paid, refund: it.refund_amount || 0,
-      final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
-      status: it.unavailable ? "refunded" : o.status,
-    } as any));
+    const items = o.village_order_items || [];
+    const sub = Number(o.subtotal) || 0;
+    const itemComms = allocateItemCommission(items, s.totalCommission, sub);
+    return items.map((it: any, idx: number) => {
+      const itemComm = itemComms[idx] || 0;
+      const refund = Number(it.refund_amount) || 0;
+      // Seller earning per item: line - vendor's portion of commission - refund
+      const itemVendorComm = s.payer === "vendor" || s.payer === "embedded" ? itemComm
+        : s.payer === "shared" ? itemComm - Math.round(itemComm * Number(o.pricing_snapshot?.config?.commission_buyer_share ?? 50) / 100)
+        : 0;
+      const itemSellerEarning = (Number(it.total) || 0) - itemVendorComm - refund;
+      return {
+        date: new Date(o.created_at).toLocaleString(),
+        product: it.product_name,
+        quantity: Number(it.quantity),
+        unit: it.unit,
+        unit_price: it.unit_price,
+        line_total: it.total,
+        vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
+        vendor_phone: o.village_vendors?.phone || "",
+        buyer: o.buyer_name,
+        buyer_phone: o.buyer_phone,
+        district: o.village_districts?.name || "",
+        sector: o.village_sectors?.name || "",
+        business_area: o.village_business_areas?.name || "",
+        subtotal: o.subtotal, transport: o.transport,
+        commission: isVendorScope ? itemVendorComm : itemComm,
+        commissionPayer: s.payer,
+        sellerEarning: itemSellerEarning,
+        grand_total: o.total_paid, refund,
+        final_paid: (o.total_paid || 0) - (o.refund_amount || 0),
+        status: it.unavailable ? "refunded" : o.status,
+      } as any;
+    });
   });
 
   const totals = orderRows.reduce((a, r) => ({
@@ -129,6 +162,8 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
   // For vendor scope: hide commission column when vendor pays no commission on every order
   const vendorPaysAnyComm = isVendorScope && orderRows.some((r) => r.commissionPayer === "vendor" || r.commissionPayer === "shared" || r.commissionPayer === "embedded");
   const showCommission = !isVendorScope || vendorPaysAnyComm;
+  // Buyers don't need to see commission column (it's part of what they paid)
+  const showCommissionCol = showCommission && !isBuyerScope;
 
   return (
     <div className="space-y-4">
@@ -178,9 +213,12 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                     <th className="p-2">Unit</th>
                     <th className="p-2 text-right">Price</th>
                     <th className="p-2 text-right">Line</th>
-                    {!scope.vendorId && <th className="p-2">Vendor</th>}
-                    {!scope.buyerUserId && !scope.buyerPhone && <th className="p-2">Buyer</th>}
+                    {!scope.vendorId && !isBuyerScope && <th className="p-2">Vendor</th>}
+                    {!isBuyerScope && <th className="p-2">Buyer</th>}
+                    {showCommissionCol && <th className="p-2 text-right">Comm</th>}
+                    {isVendorScope && <th className="p-2 text-right">Earning</th>}
                     <th className="p-2 text-right">Refund</th>
+                    {isBuyerScope && <th className="p-2 text-right">Paid</th>}
                     <th className="p-2">Status</th>
                   </tr>
                 </thead>
@@ -188,18 +226,21 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                   {itemRows.map((r, i) => (
                     <tr key={i} className={`border-b ${r.refund > 0 ? "bg-destructive/5" : ""}`}>
                       <td className="p-2 whitespace-nowrap">{r.date}</td>
-                      <td className="p-2">{r.product}</td>
+                      <td className={`p-2 ${r.refund > 0 ? "line-through" : ""}`}>{r.product}</td>
                       <td className="p-2 text-right">{r.quantity}</td>
                       <td className="p-2">{r.unit}</td>
                       <td className="p-2 text-right">{r.unit_price}</td>
                       <td className="p-2 text-right">{r.line_total}</td>
-                      {!scope.vendorId && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
-                      {!scope.buyerUserId && !scope.buyerPhone && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      {!scope.vendorId && !isBuyerScope && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
+                      {!isBuyerScope && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      {showCommissionCol && <td className="p-2 text-right">{r.commission || ""}</td>}
+                      {isVendorScope && <td className="p-2 text-right text-primary font-medium">{r.sellerEarning}</td>}
                       <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
-                      <td className="p-2"><Badge variant={r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
+                      {isBuyerScope && <td className="p-2 text-right font-medium">{(r.line_total || 0) - (r.refund || 0)}</td>}
+                      <td className="p-2"><Badge variant={r.status === "refunded" || r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
                     </tr>
                   ))}
-                  {itemRows.length === 0 && <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No transactions yet.</td></tr>}
+                  {itemRows.length === 0 && <tr><td colSpan={12} className="p-8 text-center text-muted-foreground">No transactions yet.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -221,7 +262,7 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                     {!scope.vendorId && <th className="p-2">Vendor</th>}
                     <th className="p-2 text-right">Sub</th>
                     <th className="p-2 text-right">Trans</th>
-                    {showCommission && <th className="p-2 text-right">{isVendorScope ? "Comm (you)" : "Comm"}</th>}
+                    {showCommissionCol && <th className="p-2 text-right">{isVendorScope ? "Comm (you)" : "Comm"}</th>}
                     {isVendorScope && <th className="p-2 text-right">Earnings</th>}
                     <th className="p-2 text-right">Paid</th>
                     <th className="p-2 text-right">Refund</th>
@@ -237,7 +278,7 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                       {!scope.vendorId && <td className="p-2">{r.vendor}</td>}
                       <td className="p-2 text-right">{r.subtotal}</td>
                       <td className="p-2 text-right">{r.transport}</td>
-                      {showCommission && <td className="p-2 text-right">{r.commission}</td>}
+                      {showCommissionCol && <td className="p-2 text-right">{r.commission}</td>}
                       {isVendorScope && <td className="p-2 text-right text-primary font-medium">{r.sellerEarning}</td>}
                       <td className="p-2 text-right font-medium">{r.total_paid}</td>
                       <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
