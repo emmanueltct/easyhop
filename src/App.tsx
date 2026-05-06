@@ -39,6 +39,7 @@ import VillageVendors from "./pages/village/VillageVendors";
 import VillageVendorShop from "./pages/village/VillageVendorShop";
 import VillageCheckout from "./pages/village/VillageCheckout";
 import VillageMyOrders from "./pages/village/VillageMyOrders";
+import VillageMyReports from "./pages/village/VillageMyReports";
 import VillageTrack from "./pages/village/VillageTrack";
 import VillageVendorLogin from "./pages/village/VillageVendorLogin";
 import VillageVendorChangePassword from "./pages/village/VillageVendorChangePassword";
@@ -105,6 +106,7 @@ const App = () => (
             {/* Vendor settings route removed — admins manage pricing */}
             <Route path="/village/vendor/reports" element={<ProtectedRoute><VillageVendorReports /></ProtectedRoute>} />
             <Route path="/village/my-orders" element={<ProtectedRoute><VillageMyOrders /></ProtectedRoute>} />
+            <Route path="/village/my-reports" element={<ProtectedRoute><VillageMyReports /></ProtectedRoute>} />
 
 
             <Route path="*" element={<NotFound />} />
