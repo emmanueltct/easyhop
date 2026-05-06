@@ -55,14 +55,17 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
   }), [orders, from, to, search]);
 
   // Compute commission split per order based on pricing_snapshot
+  // Embedded mode: buyer pays the commission (it's baked into product price),
+  // and vendor's earnings exclude it (subtotal already includes commission).
   const computeShares = (o: any) => {
     const cfg = o.pricing_snapshot?.config || {};
     const payer = o.commission_payer || cfg.commission_payer || "buyer";
     const comm = Number(o.commission) || 0;
-    const buyerShare = payer === "buyer" ? comm
+    const isEmbedded = payer === "embedded";
+    const buyerShare = payer === "buyer" || isEmbedded ? comm
       : payer === "shared" ? Math.round((comm * Number(cfg.commission_buyer_share ?? 50)) / 100)
       : 0;
-    const vendorShare = payer === "vendor" || payer === "embedded" ? comm
+    const vendorShare = payer === "vendor" || isEmbedded ? comm
       : payer === "shared" ? comm - buyerShare
       : 0;
     const sub = Number(o.subtotal) || 0;
