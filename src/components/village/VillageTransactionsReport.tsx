@@ -213,9 +213,12 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                     <th className="p-2">Unit</th>
                     <th className="p-2 text-right">Price</th>
                     <th className="p-2 text-right">Line</th>
-                    {!scope.vendorId && <th className="p-2">Vendor</th>}
-                    {!scope.buyerUserId && !scope.buyerPhone && <th className="p-2">Buyer</th>}
+                    {!scope.vendorId && !isBuyerScope && <th className="p-2">Vendor</th>}
+                    {!isBuyerScope && <th className="p-2">Buyer</th>}
+                    {showCommissionCol && <th className="p-2 text-right">Comm</th>}
+                    {isVendorScope && <th className="p-2 text-right">Earning</th>}
                     <th className="p-2 text-right">Refund</th>
+                    {isBuyerScope && <th className="p-2 text-right">Paid</th>}
                     <th className="p-2">Status</th>
                   </tr>
                 </thead>
@@ -223,18 +226,21 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                   {itemRows.map((r, i) => (
                     <tr key={i} className={`border-b ${r.refund > 0 ? "bg-destructive/5" : ""}`}>
                       <td className="p-2 whitespace-nowrap">{r.date}</td>
-                      <td className="p-2">{r.product}</td>
+                      <td className={`p-2 ${r.refund > 0 ? "line-through" : ""}`}>{r.product}</td>
                       <td className="p-2 text-right">{r.quantity}</td>
                       <td className="p-2">{r.unit}</td>
                       <td className="p-2 text-right">{r.unit_price}</td>
                       <td className="p-2 text-right">{r.line_total}</td>
-                      {!scope.vendorId && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
-                      {!scope.buyerUserId && !scope.buyerPhone && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      {!scope.vendorId && !isBuyerScope && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
+                      {!isBuyerScope && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
+                      {showCommissionCol && <td className="p-2 text-right">{r.commission || ""}</td>}
+                      {isVendorScope && <td className="p-2 text-right text-primary font-medium">{r.sellerEarning}</td>}
                       <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
-                      <td className="p-2"><Badge variant={r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
+                      {isBuyerScope && <td className="p-2 text-right font-medium">{(r.line_total || 0) - (r.refund || 0)}</td>}
+                      <td className="p-2"><Badge variant={r.status === "refunded" || r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
                     </tr>
                   ))}
-                  {itemRows.length === 0 && <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No transactions yet.</td></tr>}
+                  {itemRows.length === 0 && <tr><td colSpan={12} className="p-8 text-center text-muted-foreground">No transactions yet.</td></tr>}
                 </tbody>
               </table>
             </div>
