@@ -16,15 +16,18 @@ type Props = {
   /** Filter mode: vendor sees orders to their shop; buyer sees their own orders */
   scope: { vendorId?: string; buyerUserId?: string; buyerPhone?: string };
   title?: string;
+  /** Optional preloaded orders (skip Supabase query — useful for public tracking links). */
+  preloadedOrders?: any[];
 };
 
-const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Props) => {
-  const [orders, setOrders] = useState<any[]>([]);
+const VillageTransactionsReport = ({ scope, title = "Transaction Report", preloadedOrders }: Props) => {
+  const [orders, setOrders] = useState<any[]>(preloadedOrders || []);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
+    if (preloadedOrders) { setOrders(preloadedOrders); return; }
     (async () => {
       let q = supabase
         .from("village_orders")
@@ -43,7 +46,7 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
       const { data } = await q;
       setOrders(data || []);
     })();
-  }, [scope.vendorId, scope.buyerUserId, scope.buyerPhone]);
+  }, [scope.vendorId, scope.buyerUserId, scope.buyerPhone, preloadedOrders]);
 
   const filtered = useMemo(() => orders.filter((o) => {
     if (from && new Date(o.created_at) < new Date(from)) return false;
