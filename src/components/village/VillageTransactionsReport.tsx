@@ -10,6 +10,7 @@ import {
   exportVillageOrdersExcel, exportVillageOrdersPDF,
   exportVillageItemsExcel, exportVillageItemsPDF,
 } from "@/lib/village-export";
+import { embeddedUnitMarkup, vendorPricingFromRow, type VendorPricingConfig } from "@/lib/village-pricing";
 
 type Props = {
   /** Filter mode: vendor sees orders to their shop; buyer sees their own orders */
@@ -121,21 +122,46 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
     const items = o.village_order_items || [];
     const sub = Number(o.subtotal) || 0;
     const itemComms = allocateItemCommission(items, s.totalCommission, sub);
+    const cfg: VendorPricingConfig = vendorPricingFromRow(o.pricing_snapshot?.config || {});
     return items.map((it: any, idx: number) => {
       const itemComm = itemComms[idx] || 0;
       const refund = Number(it.refund_amount) || 0;
-      // Seller earning per item: line - vendor's portion of commission - refund
+      const qty = Number(it.quantity) || 1;
+      const unitPrice = Number(it.unit_price) || 0;
+
+      // Per-unit commission split (separate vendor unit price from commission portion)
+      let perUnitComm = 0;
+      if (s.payer === "embedded") {
+        if (cfg.commission_mode === "global_percentage") {
+          const p = Number(cfg.commission_percent) || 0;
+          perUnitComm = Math.round((unitPrice * p) / (100 + p));
+        } else if (cfg.commission_mode === "fixed") {
+          perUnitComm = Math.max(0, Number(cfg.commission_fixed_amount) || 0);
+        } else {
+          perUnitComm = Math.round(itemComm / qty);
+        }
+      } else {
+        perUnitComm = Math.round(itemComm / qty);
+      }
+      const vendorUnitPrice = s.payer === "embedded" ? unitPrice - perUnitComm : unitPrice;
+      const lineTotal = Number(it.total) || unitPrice * qty;
+      const vendorLineTotal = vendorUnitPrice * qty;
+
+      // Seller earning per item: vendor's net portion - refund
       const itemVendorComm = s.payer === "vendor" || s.payer === "embedded" ? itemComm
         : s.payer === "shared" ? itemComm - Math.round(itemComm * Number(o.pricing_snapshot?.config?.commission_buyer_share ?? 50) / 100)
         : 0;
-      const itemSellerEarning = (Number(it.total) || 0) - itemVendorComm - refund;
+      const itemSellerEarning = vendorLineTotal - (s.payer === "embedded" ? 0 : itemVendorComm) - refund;
       return {
         date: new Date(o.created_at).toLocaleString(),
         product: it.product_name,
-        quantity: Number(it.quantity),
+        quantity: qty,
         unit: it.unit,
-        unit_price: it.unit_price,
-        line_total: it.total,
+        unit_price: vendorUnitPrice,
+        buyer_unit_price: unitPrice,
+        per_unit_commission: perUnitComm,
+        line_total: vendorLineTotal,
+        buyer_line_total: lineTotal,
         vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
         vendor_phone: o.village_vendors?.phone || "",
         buyer: o.buyer_name,
@@ -214,8 +240,9 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                     <th className="p-2">Product</th>
                     <th className="p-2 text-right">Qty</th>
                     <th className="p-2">Unit</th>
-                    <th className="p-2 text-right">Price</th>
-                    <th className="p-2 text-right">Line</th>
+                    <th className="p-2 text-right">{isBuyerScope ? "Unit price" : "Vendor price"}</th>
+                    {!isBuyerScope && <th className="p-2 text-right">Comm/unit</th>}
+                    <th className="p-2 text-right">{isBuyerScope ? "Line" : "Vendor line"}</th>
                     {!scope.vendorId && !isBuyerScope && <th className="p-2">Vendor</th>}
                     {!isBuyerScope && <th className="p-2">Buyer</th>}
                     {showCommissionCol && <th className="p-2 text-right">Comm</th>}
@@ -232,14 +259,15 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
                       <td className={`p-2 ${r.refund > 0 ? "line-through" : ""}`}>{r.product}</td>
                       <td className="p-2 text-right">{r.quantity}</td>
                       <td className="p-2">{r.unit}</td>
-                      <td className="p-2 text-right">{r.unit_price}</td>
-                      <td className="p-2 text-right">{r.line_total}</td>
+                      <td className="p-2 text-right">{isBuyerScope ? r.buyer_unit_price : r.unit_price}</td>
+                      {!isBuyerScope && <td className="p-2 text-right text-muted-foreground">{r.per_unit_commission || ""}</td>}
+                      <td className="p-2 text-right">{isBuyerScope ? r.buyer_line_total : r.line_total}</td>
                       {!scope.vendorId && !isBuyerScope && <td className="p-2">{r.vendor}<div className="text-[10px] text-muted-foreground">{r.vendor_phone}</div></td>}
                       {!isBuyerScope && <td className="p-2">{r.buyer}<div className="text-[10px] text-muted-foreground">{r.buyer_phone}</div></td>}
                       {showCommissionCol && <td className="p-2 text-right">{r.commission || ""}</td>}
                       {isVendorScope && <td className="p-2 text-right text-primary font-medium">{r.sellerEarning}</td>}
                       <td className="p-2 text-right text-destructive">{r.refund || ""}</td>
-                      {isBuyerScope && <td className="p-2 text-right font-medium">{(r.line_total || 0) - (r.refund || 0)}</td>}
+                      {isBuyerScope && <td className="p-2 text-right font-medium">{(r.buyer_line_total || 0) - (r.refund || 0)}</td>}
                       <td className="p-2"><Badge variant={r.status === "refunded" || r.status === "unavailable" ? "destructive" : "secondary"}>{r.status}</Badge></td>
                     </tr>
                   ))}
