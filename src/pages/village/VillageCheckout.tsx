@@ -12,7 +12,7 @@ import { useVillageCart } from "@/contexts/VillageCartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVillageSettings } from "@/hooks/useVillageSettings";
 import { toast } from "sonner";
-import { computePricing, vendorPricingFromRow } from "@/lib/village-pricing";
+import { computePricing, vendorPricingFromRow, embeddedUnitMarkup } from "@/lib/village-pricing";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 
 const normalizePhone = (raw: string) => {
@@ -102,7 +102,28 @@ const VillageCheckout = () => {
   const transport = deliveryChoice === "self_pickup"
     ? 0
     : (pricing.transport || (pricingCfg.transport_mode === "negotiable" ? (area?.transport_cost || 0) : 0));
-  const commission = pricing.commission;
+  // For embedded mode, back-compute total commission from each item's markup so it
+  // works for fixed / tiered too (subtotal already contains the markup).
+  const commission = useMemo(() => {
+    if (pricingCfg.commission_payer !== "embedded") return pricing.commission;
+    return cart.items.reduce((s, it) => {
+      // unit_price = base + markup → derive base = unit_price - markupForUnitPrice is hard;
+      // markup is computed from the BASE; approximate by treating displayed unit_price as the embedded one.
+      // For percentage: markup = unit_price * pct/(100+pct); for fixed: fixed; for tiered: match by base.
+      const up = it.unit_price;
+      let perUnit = 0;
+      if (pricingCfg.commission_mode === "global_percentage") {
+        const p = Number(pricingCfg.commission_percent) || 0;
+        perUnit = Math.round((up * p) / (100 + p));
+      } else if (pricingCfg.commission_mode === "fixed") {
+        perUnit = Math.max(0, Number(pricingCfg.commission_fixed_amount) || 0);
+      } else {
+        // tiered — best-effort using embedded unit price
+        perUnit = embeddedUnitMarkup(pricingCfg, up);
+      }
+      return s + perUnit * it.quantity;
+    }, 0);
+  }, [pricingCfg, cart.items, pricing.commission]);
   // Embedded: commission is already inside subtotal, don't add again. Buyer/Shared add buyer share. Vendor: nothing extra.
   const buyerCommissionPart = pricingCfg.commission_payer === "buyer" ? commission
     : pricingCfg.commission_payer === "shared" ? Math.round((commission * (Number(pricingCfg.commission_buyer_share ?? 50)) ) / 100)
