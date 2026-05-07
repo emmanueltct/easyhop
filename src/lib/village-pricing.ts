@@ -242,17 +242,34 @@ export const COMMISSION_PAYER_LABELS: Record<CommissionPayer, string> = {
 
 /**
  * For embedded commission, return the buyer-visible unit price
- * (base price + per-unit commission markup). Only meaningfully marked-up for
- * global_percentage (where it can be applied per unit). For fixed / tiered the
- * markup happens at order level — base price is shown, embedded amount is added
- * to the cart subtotal at checkout.
+ * (base price + per-unit commission markup). Applies to all commission modes:
+ *  - global_percentage: marks up by the percent
+ *  - fixed: adds the fixed amount per unit
+ *  - tiered: finds the tier matching the unit price and applies its percent / fixed
  */
 export function embeddedDisplayPrice(cfg: VendorPricingConfig, basePrice: number): number {
   if (cfg.commission_payer !== "embedded") return basePrice;
-  if (cfg.commission_mode === "global_percentage") {
-    const pct = Number(cfg.commission_percent) || 0;
-    return Math.round(basePrice * (1 + pct / 100));
+  const markup = embeddedUnitMarkup(cfg, basePrice);
+  return Math.round(basePrice + markup);
+}
+
+/** Per-unit commission markup (in RWF) added to the base price under embedded mode. */
+export function embeddedUnitMarkup(cfg: VendorPricingConfig, basePrice: number): number {
+  if (cfg.commission_payer !== "embedded") return 0;
+  switch (cfg.commission_mode) {
+    case "global_percentage": {
+      const pct = Number(cfg.commission_percent) || 0;
+      return Math.round((basePrice * pct) / 100);
+    }
+    case "fixed":
+      return Math.max(0, Number(cfg.commission_fixed_amount) || 0);
+    case "tiered": {
+      const rules = (cfg.commission_rules || []) as CommissionTierRule[];
+      const match = rules.find((r) => basePrice >= r.min_amount && (r.max_amount == null || basePrice < r.max_amount));
+      if (!match) return 0;
+      if (match.percent != null) return Math.round((basePrice * (Number(match.percent) || 0)) / 100);
+      return Math.max(0, Math.round(Number(match.fixed) || 0));
+    }
   }
-  // For fixed / tiered embedded modes the markup applies at order subtotal level.
-  return basePrice;
+  return 0;
 }
