@@ -132,10 +132,14 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
       // Per-unit commission split (separate vendor unit price from commission portion)
       let perUnitComm = 0;
       if (s.payer === "embedded") {
-        // Buyer-displayed unit_price already includes the commission markup
-        perUnitComm = embeddedUnitMarkup(cfg, unitPrice / (1 + (Number(cfg.commission_percent) || 0) / 100));
-        // Fallback: derive from allocated total
-        if (!perUnitComm) perUnitComm = Math.round(itemComm / qty);
+        if (cfg.commission_mode === "global_percentage") {
+          const p = Number(cfg.commission_percent) || 0;
+          perUnitComm = Math.round((unitPrice * p) / (100 + p));
+        } else if (cfg.commission_mode === "fixed") {
+          perUnitComm = Math.max(0, Number(cfg.commission_fixed_amount) || 0);
+        } else {
+          perUnitComm = Math.round(itemComm / qty);
+        }
       } else {
         perUnitComm = Math.round(itemComm / qty);
       }
