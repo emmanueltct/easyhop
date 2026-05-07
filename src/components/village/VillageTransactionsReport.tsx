@@ -122,21 +122,42 @@ const VillageTransactionsReport = ({ scope, title = "Transaction Report" }: Prop
     const items = o.village_order_items || [];
     const sub = Number(o.subtotal) || 0;
     const itemComms = allocateItemCommission(items, s.totalCommission, sub);
+    const cfg: VendorPricingConfig = vendorPricingFromRow(o.pricing_snapshot?.config || {});
     return items.map((it: any, idx: number) => {
       const itemComm = itemComms[idx] || 0;
       const refund = Number(it.refund_amount) || 0;
-      // Seller earning per item: line - vendor's portion of commission - refund
+      const qty = Number(it.quantity) || 1;
+      const unitPrice = Number(it.unit_price) || 0;
+
+      // Per-unit commission split (separate vendor unit price from commission portion)
+      let perUnitComm = 0;
+      if (s.payer === "embedded") {
+        // Buyer-displayed unit_price already includes the commission markup
+        perUnitComm = embeddedUnitMarkup(cfg, unitPrice / (1 + (Number(cfg.commission_percent) || 0) / 100));
+        // Fallback: derive from allocated total
+        if (!perUnitComm) perUnitComm = Math.round(itemComm / qty);
+      } else {
+        perUnitComm = Math.round(itemComm / qty);
+      }
+      const vendorUnitPrice = s.payer === "embedded" ? unitPrice - perUnitComm : unitPrice;
+      const lineTotal = Number(it.total) || unitPrice * qty;
+      const vendorLineTotal = vendorUnitPrice * qty;
+
+      // Seller earning per item: vendor's net portion - refund
       const itemVendorComm = s.payer === "vendor" || s.payer === "embedded" ? itemComm
         : s.payer === "shared" ? itemComm - Math.round(itemComm * Number(o.pricing_snapshot?.config?.commission_buyer_share ?? 50) / 100)
         : 0;
-      const itemSellerEarning = (Number(it.total) || 0) - itemVendorComm - refund;
+      const itemSellerEarning = vendorLineTotal - (s.payer === "embedded" ? 0 : itemVendorComm) - refund;
       return {
         date: new Date(o.created_at).toLocaleString(),
         product: it.product_name,
-        quantity: Number(it.quantity),
+        quantity: qty,
         unit: it.unit,
-        unit_price: it.unit_price,
-        line_total: it.total,
+        unit_price: vendorUnitPrice,
+        buyer_unit_price: unitPrice,
+        per_unit_commission: perUnitComm,
+        line_total: vendorLineTotal,
+        buyer_line_total: lineTotal,
         vendor: o.village_vendors?.business_name || o.village_vendors?.name || "",
         vendor_phone: o.village_vendors?.phone || "",
         buyer: o.buyer_name,
