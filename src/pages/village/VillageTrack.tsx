@@ -9,6 +9,7 @@ import { Send, Search } from "lucide-react";
 import { toast } from "sonner";
 import VillageBuyerLayout from "@/components/village/VillageBuyerLayout";
 import VillageTransactionsReport from "@/components/village/VillageTransactionsReport";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const normalizePhone = (raw: string) => {
   let phone = (raw || "").replace(/\D/g, "");
@@ -172,46 +173,89 @@ const VillageTrack = () => {
         <p className="text-sm text-muted-foreground mb-4">Showing orders for <span className="font-mono">{knownPhone}</span>.</p>
       )}
 
-      <div className="space-y-3">
-        {orders.map((o) => (
-          <Card key={o.id} className="p-4">
-            <div className="flex justify-between items-start">
-              <div>
-                <div className="font-semibold">{o.vendor?.business_name || o.vendor?.name}</div>
-                <div className="text-sm text-muted-foreground">{new Date(o.created_at).toLocaleString()}</div>
-                <div className="text-xs text-muted-foreground mt-1">Code: <span className="font-mono">{o.tracking_code}</span></div>
-              </div>
-              <Badge>{o.status}</Badge>
-            </div>
-            <div className="mt-3 text-sm space-y-1">
-              {o.items?.map((it: any) => (
-                <div key={it.id} className={`flex justify-between ${it.unavailable ? "text-destructive line-through" : ""}`}>
-                  <span>{it.quantity} {it.unit} × {it.product_name}</span>
-                  <span>{it.total} RWF</span>
-                </div>
+      {token && knownPhone ? (
+        <Tabs defaultValue="orders" className="w-full">
+          <TabsList>
+            <TabsTrigger value="orders">Orders <Badge variant="secondary" className="ml-2">{orders.length}</Badge></TabsTrigger>
+            <TabsTrigger value="report">Report</TabsTrigger>
+          </TabsList>
+          <TabsContent value="orders">
+            <div className="space-y-3">
+              {orders.map((o) => (
+                <Card key={o.id} className="p-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <div className="font-semibold">{o.vendor?.business_name || o.vendor?.name}</div>
+                      <div className="text-sm text-muted-foreground">{new Date(o.created_at).toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground mt-1">Code: <span className="font-mono">{o.tracking_code}</span></div>
+                    </div>
+                    <Badge>{o.status}</Badge>
+                  </div>
+                  <div className="mt-3 text-sm space-y-1">
+                    {o.items?.map((it: any) => (
+                      <div key={it.id} className={`flex justify-between ${it.unavailable ? "text-destructive line-through" : ""}`}>
+                        <span>{it.quantity} {it.unit} × {it.product_name}</span>
+                        <span>{it.total} RWF</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 pt-3 border-t text-sm space-y-1">
+                    {o.delivery_location && <div><span className="text-muted-foreground">Deliver to:</span> {o.delivery_location}</div>}
+                    <div className="flex justify-between"><span>Subtotal</span><span>{o.subtotal} RWF</span></div>
+                    <div className="flex justify-between"><span>Transport</span><span>{o.transport} RWF</span></div>
+                    <div className="flex justify-between"><span>Commission</span><span>{o.commission} RWF</span></div>
+                    <div className="flex justify-between font-semibold border-t pt-1"><span>Total paid</span><span>{o.total_paid} RWF</span></div>
+                    {o.refund_amount > 0 && (
+                      <div className="flex justify-between text-destructive"><span>Refunded</span><span>{o.refund_amount} RWF</span></div>
+                    )}
+                  </div>
+                </Card>
               ))}
-            </div>
-            <div className="mt-3 pt-3 border-t text-sm space-y-1">
-              {o.delivery_location && <div><span className="text-muted-foreground">Deliver to:</span> {o.delivery_location}</div>}
-              <div className="flex justify-between"><span>Subtotal</span><span>{o.subtotal} RWF</span></div>
-              <div className="flex justify-between"><span>Transport</span><span>{o.transport} RWF</span></div>
-              <div className="flex justify-between"><span>Commission</span><span>{o.commission} RWF</span></div>
-              <div className="flex justify-between font-semibold border-t pt-1"><span>Total paid</span><span>{o.total_paid} RWF</span></div>
-              {o.refund_amount > 0 && (
-                <div className="flex justify-between text-destructive"><span>Refunded</span><span>{o.refund_amount} RWF</span></div>
+              {searched && orders.length === 0 && !loading && (
+                <p className="text-center text-muted-foreground py-8">No orders found.</p>
               )}
             </div>
-          </Card>
-        ))}
-        {searched && orders.length === 0 && !loading && (
-          <p className="text-center text-muted-foreground py-8">No orders found.</p>
-        )}
-      </div>
-
-      {token && knownPhone && (
-        <div className="mt-8">
-          <h2 className="text-lg font-semibold mb-3">Transaction report</h2>
-          <VillageTransactionsReport scope={{ buyerPhone: knownPhone }} title="My Orders" />
+          </TabsContent>
+          <TabsContent value="report">
+            <VillageTransactionsReport
+              scope={{ buyerPhone: knownPhone }}
+              title="My Purchase Report"
+              preloadedOrders={orders.map((o) => ({
+                ...o,
+                village_vendors: o.vendor,
+                village_order_items: o.items || [],
+              }))}
+            />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <div className="space-y-3">
+          {orders.map((o) => (
+            <Card key={o.id} className="p-4">
+              <div className="flex justify-between items-start">
+                <div>
+                  <div className="font-semibold">{o.vendor?.business_name || o.vendor?.name}</div>
+                  <div className="text-sm text-muted-foreground">{new Date(o.created_at).toLocaleString()}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Code: <span className="font-mono">{o.tracking_code}</span></div>
+                </div>
+                <Badge>{o.status}</Badge>
+              </div>
+              <div className="mt-3 text-sm space-y-1">
+                {o.items?.map((it: any) => (
+                  <div key={it.id} className={`flex justify-between ${it.unavailable ? "text-destructive line-through" : ""}`}>
+                    <span>{it.quantity} {it.unit} × {it.product_name}</span>
+                    <span>{it.total} RWF</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 pt-3 border-t text-sm space-y-1">
+                <div className="flex justify-between font-semibold border-t pt-1"><span>Total paid</span><span>{o.total_paid} RWF</span></div>
+              </div>
+            </Card>
+          ))}
+          {searched && orders.length === 0 && !loading && (
+            <p className="text-center text-muted-foreground py-8">No orders found.</p>
+          )}
         </div>
       )}
     </VillageBuyerLayout>
