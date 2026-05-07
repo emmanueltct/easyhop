@@ -10,6 +10,7 @@ import {
   exportVillageOrdersExcel, exportVillageOrdersPDF,
   exportVillageItemsExcel, exportVillageItemsPDF,
 } from "@/lib/village-export";
+import { embeddedUnitMarkup, vendorPricingFromRow, type VendorPricingConfig } from "@/lib/village-pricing";
 
 type Props = {
   /** Filter mode: vendor sees orders to their shop; buyer sees their own orders */
