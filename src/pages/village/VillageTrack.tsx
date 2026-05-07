@@ -217,7 +217,15 @@ const VillageTrack = () => {
             </div>
           </TabsContent>
           <TabsContent value="report">
-            <VillageTransactionsReport scope={{ buyerPhone: knownPhone }} title="My Purchase Report" />
+            <VillageTransactionsReport
+              scope={{ buyerPhone: knownPhone }}
+              title="My Purchase Report"
+              preloadedOrders={orders.map((o) => ({
+                ...o,
+                village_vendors: o.vendor,
+                village_order_items: o.items || [],
+              }))}
+            />
           </TabsContent>
         </Tabs>
       ) : (
