@@ -4,6 +4,7 @@ export interface NormalizedOrderItem {
   productId?: string;
   productName?: string;
   variationId?: string;
+  vendorProductId?: string | null;
   quantity: number;
   unit?: string;
   unitQuantity?: number;
@@ -32,17 +33,23 @@ function getRefundKey(item: any) {
 }
 
 function getItemMatchKeys(item: any) {
+  const id = item?.id || item?.order_item_status_id || "";
+  const vendorProduct = item?.vendorProductId || item?.vendor_product_id || "";
   const seller = item?.sellerId || item?.seller_id || "";
   const variation = item?.variationId || item?.variation_id || "";
   const product = item?.productId || item?.product_id || "";
   const name = item?.productName || item?.product_name || "";
+  const unit = item?.unit || "";
+  const price = item?.buyerPrice || item?.buyer_price || item?.unit_price || "";
+  const qty = item?.quantity || "";
   return [
-    `${seller}|${variation}|${product}|${name}`,
-    `${seller}||${product}|${name}`,
-    `${seller}|||${name}`,
-    `|${variation}||${name}`,
-    `||${product}|${name}`,
-  ];
+    buildRefundCompositeKey(item),
+    id ? `line:${id}` : "",
+    vendorProduct ? `vendor-product:${vendorProduct}` : "",
+    variation ? `variation:${seller}|${variation}` : "",
+    product && (unit || price) ? `package:${seller}|${product}|${name}|${unit}|${price}|${qty}` : "",
+    name && (unit || price) ? `name-package:${seller}|${name}|${unit}|${price}|${qty}` : "",
+  ].filter(Boolean);
 }
 
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
@@ -94,6 +101,7 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
       productId: cartItem.product_id,
       productName: cartItem.product_name,
       variationId: cartItem.variation_id,
+      vendorProductId: cartItem.vendor_product_id || snapshotItem.vendor_product_id || null,
       quantity,
       unit: cartItem.unit ?? snapshotItem.unit,
       unitQuantity: Number(cartItem.unit_quantity ?? snapshotItem.unit_quantity ?? 1),
@@ -135,17 +143,6 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
       }
       if (refundAmt > 0) break;
     }
-    // Loose fallback: match by seller_id + product_name only
-    if (refundAmt === 0) {
-      const sellerName = `${item.sellerId || ""}|||${item.productName || ""}`;
-      for (const [refundKey, amt] of refundMap.entries()) {
-        const parts = refundKey.split("|");
-        if (parts[0] === (item.sellerId || "") && parts[3] === (item.productName || "") && (item.sellerId || item.productName)) {
-          refundAmt = amt; break;
-        }
-      }
-    }
-
     return {
       ...item,
       isRefunded: refundAmt > 0,
