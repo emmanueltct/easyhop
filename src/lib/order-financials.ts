@@ -1,4 +1,4 @@
-import { buildRefundCompositeKey, buildRefundMatchKeys, normalizeRefundItems } from "@/lib/refund-utils";
+import { buildRefundMatchKeys, normalizeRefundItems } from "@/lib/refund-utils";
 
 export interface NormalizedOrderItem {
   productId?: string;
@@ -25,11 +25,6 @@ export interface NormalizedOrderItem {
   sellerNetEarning: number;
   /** Commission mode used for this item (from snapshot). Useful for downstream reports. */
   commissionMode: string;
-}
-
-/** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
-function getRefundKey(item: any) {
-  return buildRefundCompositeKey(item);
 }
 
 function getItemMatchKeys(item: any) {
@@ -112,9 +107,10 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
   const refundMap = new Map<string, number>();
 
   normalizeRefundItems(refundSources).forEach((refundItem) => {
-    const key = getRefundKey(refundItem);
-    if (!key) return;
-    refundMap.set(key, Math.max(refundMap.get(key) || 0, Number(refundItem.refund_amount || 0)));
+    const amount = Number(refundItem.refund_amount || 0);
+    buildRefundMatchKeys(refundItem).forEach((key) => {
+      refundMap.set(key, Math.max(refundMap.get(key) || 0, amount));
+    });
   });
 
   return getOrderSnapshotItems(order).map((item) => {
