@@ -49,7 +49,9 @@ export function buildRefundMatchKeys(item: any) {
     vendorProductId ? `vendor-product:${vendorProductId}` : "",
     variationId ? `variation:${sellerId}|${variationId}` : "",
     productId && (unit || unitPrice) ? `package:${sellerId}|${productId}|${productName}|${unit}|${unitPrice}|${quantity}` : "",
+    productId && unitPrice ? `product-price:${sellerId}|${productId}|${unitPrice}|${quantity}` : "",
     productName && (unit || unitPrice) ? `name-package:${sellerId}|${productName}|${unit}|${unitPrice}|${quantity}` : "",
+    productName && unitPrice ? `name-price:${sellerId}|${productName}|${unitPrice}|${quantity}` : "",
   ].filter(Boolean);
 }
 
