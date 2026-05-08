@@ -32,7 +32,7 @@ export function buildRefundCompositeKey(item: {
   return `${lineId}|${vendorProductId}|${sellerId}|${variationId}|${productId}|${productName}|${unit}|${unitPrice}|${quantity}`;
 }
 
-function buildStrictRefundKeys(item: any) {
+export function buildRefundMatchKeys(item: any) {
   const lineId = item?.order_item_status_id ?? item?.id ?? "";
   const vendorProductId = item?.vendor_product_id ?? item?.vendorProductId ?? "";
   const sellerId = item?.seller_id ?? item?.sellerId ?? "";
@@ -87,7 +87,7 @@ export function createRefundLookup(refunds: any[] = [], itemStatuses: any[] = []
   const statusesById = new Map((itemStatuses || []).map((item) => [item.id, item]));
 
   const addRefundKeys = (item: any, amount: number) => {
-    buildStrictRefundKeys(item).forEach((key) => {
+    buildRefundMatchKeys(item).forEach((key) => {
       refundAmountByKey.set(key, Math.max(refundAmountByKey.get(key) || 0, amount));
     });
   };
@@ -128,7 +128,7 @@ export function createRefundLookup(refunds: any[] = [], itemStatuses: any[] = []
   return {
     getRefundAmount(item: any) {
       if (item?.id && refundAmountByStatusId.has(item.id)) return refundAmountByStatusId.get(item.id) || 0;
-      for (const key of buildStrictRefundKeys(item)) {
+      for (const key of buildRefundMatchKeys(item)) {
         const amount = refundAmountByKey.get(key) || 0;
         if (amount > 0) return amount;
       }
