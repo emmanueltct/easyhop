@@ -105,32 +105,12 @@ const BuyerPurchaseReport = () => {
           }));
         const lookup = createRefundLookup(orderRefunds, orderStatuses);
 
-        // Fallback map: product_name -> not_available status row (handles
-        // mismatched seller_id between cart_snapshot and order_item_statuses)
-        const naByName = new Map<string, any>();
-        orderStatuses
-          .filter((s: any) => s.status === "not_available")
-          .forEach((s: any) => {
-            const key = (s.product_name || "").toLowerCase();
-            if (key && !naByName.has(key)) naByName.set(key, s);
-          });
-
         for (const rawItem of cart) {
           const item: any = rawItem;
           const qty = Number(item?.quantity || 0);
           const unit = Number(item?.unit_price || item?.price || 0);
           let refundAmt = lookup.getRefundAmount(item);
           let isRefunded = lookup.isRefunded(item);
-
-          // Fallback: match not_available item by product name within this order
-          if (!isRefunded) {
-            const itemName = (item?.product_name || item?.name || "").toLowerCase();
-            const naMatch = itemName ? naByName.get(itemName) : null;
-            if (naMatch) {
-              refundAmt = Number(naMatch.refund_amount || qty * unit);
-              isRefunded = true;
-            }
-          }
 
           let status: Row["status"] = "pending";
           if (o.status === "cancelled") status = "cancelled";

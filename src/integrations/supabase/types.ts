@@ -1331,6 +1331,7 @@ export type Database = {
           unavailable: boolean
           unit: string
           unit_price: number
+          vendor_product_id: string | null
         }
         Insert: {
           comment?: string | null
@@ -1345,6 +1346,7 @@ export type Database = {
           unavailable?: boolean
           unit: string
           unit_price: number
+          vendor_product_id?: string | null
         }
         Update: {
           comment?: string | null
@@ -1359,6 +1361,7 @@ export type Database = {
           unavailable?: boolean
           unit?: string
           unit_price?: number
+          vendor_product_id?: string | null
         }
         Relationships: [
           {
@@ -1373,6 +1376,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "village_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "village_order_items_vendor_product_id_fkey"
+            columns: ["vendor_product_id"]
+            isOneToOne: false
+            referencedRelation: "village_vendor_products"
             referencedColumns: ["id"]
           },
         ]

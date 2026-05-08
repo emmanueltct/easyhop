@@ -1,9 +1,10 @@
-import { buildRefundCompositeKey, normalizeRefundItems } from "@/lib/refund-utils";
+import { buildRefundMatchKeys, normalizeRefundItems } from "@/lib/refund-utils";
 
 export interface NormalizedOrderItem {
   productId?: string;
   productName?: string;
   variationId?: string;
+  vendorProductId?: string | null;
   quantity: number;
   unit?: string;
   unitQuantity?: number;
@@ -26,23 +27,8 @@ export interface NormalizedOrderItem {
   commissionMode: string;
 }
 
-/** Build composite key combining seller_id + variation_id + product_name to differentiate same product from different sellers */
-function getRefundKey(item: any) {
-  return buildRefundCompositeKey(item);
-}
-
 function getItemMatchKeys(item: any) {
-  const seller = item?.sellerId || item?.seller_id || "";
-  const variation = item?.variationId || item?.variation_id || "";
-  const product = item?.productId || item?.product_id || "";
-  const name = item?.productName || item?.product_name || "";
-  return [
-    `${seller}|${variation}|${product}|${name}`,
-    `${seller}||${product}|${name}`,
-    `${seller}|||${name}`,
-    `|${variation}||${name}`,
-    `||${product}|${name}`,
-  ];
+  return buildRefundMatchKeys(item);
 }
 
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
@@ -94,6 +80,7 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
       productId: cartItem.product_id,
       productName: cartItem.product_name,
       variationId: cartItem.variation_id,
+      vendorProductId: cartItem.vendor_product_id || snapshotItem.vendor_product_id || null,
       quantity,
       unit: cartItem.unit ?? snapshotItem.unit,
       unitQuantity: Number(cartItem.unit_quantity ?? snapshotItem.unit_quantity ?? 1),
@@ -120,9 +107,10 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
   const refundMap = new Map<string, number>();
 
   normalizeRefundItems(refundSources).forEach((refundItem) => {
-    const key = getRefundKey(refundItem);
-    if (!key) return;
-    refundMap.set(key, Math.max(refundMap.get(key) || 0, Number(refundItem.refund_amount || 0)));
+    const amount = Number(refundItem.refund_amount || 0);
+    buildRefundMatchKeys(refundItem).forEach((key) => {
+      refundMap.set(key, Math.max(refundMap.get(key) || 0, amount));
+    });
   });
 
   return getOrderSnapshotItems(order).map((item) => {
@@ -135,17 +123,6 @@ export function withRefundStatus(order: any, refundSources: any[] = []) {
       }
       if (refundAmt > 0) break;
     }
-    // Loose fallback: match by seller_id + product_name only
-    if (refundAmt === 0) {
-      const sellerName = `${item.sellerId || ""}|||${item.productName || ""}`;
-      for (const [refundKey, amt] of refundMap.entries()) {
-        const parts = refundKey.split("|");
-        if (parts[0] === (item.sellerId || "") && parts[3] === (item.productName || "") && (item.sellerId || item.productName)) {
-          refundAmt = amt; break;
-        }
-      }
-    }
-
     return {
       ...item,
       isRefunded: refundAmt > 0,
