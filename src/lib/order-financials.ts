@@ -1,4 +1,4 @@
-import { buildRefundCompositeKey, normalizeRefundItems } from "@/lib/refund-utils";
+import { buildRefundCompositeKey, buildRefundMatchKeys, normalizeRefundItems } from "@/lib/refund-utils";
 
 export interface NormalizedOrderItem {
   productId?: string;
@@ -33,23 +33,7 @@ function getRefundKey(item: any) {
 }
 
 function getItemMatchKeys(item: any) {
-  const id = item?.id || item?.order_item_status_id || "";
-  const vendorProduct = item?.vendorProductId || item?.vendor_product_id || "";
-  const seller = item?.sellerId || item?.seller_id || "";
-  const variation = item?.variationId || item?.variation_id || "";
-  const product = item?.productId || item?.product_id || "";
-  const name = item?.productName || item?.product_name || "";
-  const unit = item?.unit || "";
-  const price = item?.buyerPrice || item?.buyer_price || item?.unit_price || "";
-  const qty = item?.quantity || "";
-  return [
-    buildRefundCompositeKey(item),
-    id ? `line:${id}` : "",
-    vendorProduct ? `vendor-product:${vendorProduct}` : "",
-    variation ? `variation:${seller}|${variation}` : "",
-    product && (unit || price) ? `package:${seller}|${product}|${name}|${unit}|${price}|${qty}` : "",
-    name && (unit || price) ? `name-package:${seller}|${name}|${unit}|${price}|${qty}` : "",
-  ].filter(Boolean);
+  return buildRefundMatchKeys(item);
 }
 
 export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
