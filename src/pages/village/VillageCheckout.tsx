@@ -217,6 +217,7 @@ const VillageCheckout = () => {
       const items = cart.items.map((it) => ({
         order_id: order.id,
         product_id: it.product_id,
+        vendor_product_id: it.vendor_product_id || null,
         product_name: it.product_name,
         unit: it.unit,
         quantity: it.quantity,
