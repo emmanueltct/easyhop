@@ -40,17 +40,17 @@ const ContactSupport = () => {
             <div className="rounded-xl border bg-card p-5 text-center">
               <Mail className="mx-auto h-8 w-8 text-primary mb-2" />
               <p className="font-semibold text-foreground">Email</p>
-              <a href="mailto:hello@sokofresh.rw" className="text-sm text-primary hover:underline">hello@sokofresh.rw</a>
+              <a href="mailto:support@sokofresh.rw" className="text-sm text-primary hover:underline">support@sokofresh.rw</a>
             </div>
             <div className="rounded-xl border bg-card p-5 text-center">
               <Phone className="mx-auto h-8 w-8 text-primary mb-2" />
               <p className="font-semibold text-foreground">Phone</p>
-              <a href="tel:+250788000000" className="text-sm text-primary hover:underline">+250 788 000 000</a>
+              <a href="tel:+250787394116" className="text-sm text-primary hover:underline">+250 787394116</a>
             </div>
             <div className="rounded-xl border bg-card p-5 text-center">
               <MessageCircle className="mx-auto h-8 w-8 text-primary mb-2" />
               <p className="font-semibold text-foreground">WhatsApp</p>
-              <a href="https://wa.me/250788000000" target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Chat with us</a>
+              <a href="https://wa.me/250787394116" target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Chat with us</a>
             </div>
           </div>
 
