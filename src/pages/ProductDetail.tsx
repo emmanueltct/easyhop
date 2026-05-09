@@ -338,44 +338,46 @@ const ProductDetail = () => {
             viewport={{ once: true }}
           >
             <h2 className="text-xl font-bold text-foreground">Price Comparison Across Markets</h2>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="pb-3 text-left font-semibold text-foreground">Market</th>
-                    {isAdmin && <th className="pb-3 text-left font-semibold text-foreground">Seller</th>}
-                    <th className="pb-3 text-left font-semibold text-foreground">Status</th>
-                    <th className="pb-3 text-left font-semibold text-foreground">Options</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {product.marketPrices.map((mp) => {
-                    const m = markets.find((mk) => mk.id === mp.marketId);
-                    return (
-                      <tr key={mp.listingId} className="border-b">
-                        <td className="py-3 font-medium text-foreground">{m?.name || "—"}</td>
-                        {isAdmin && <td className="py-3 text-muted-foreground">{mp.sellerName}</td>}
-                        <td className="py-3">
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                            mp.status === "active" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"
-                          }`}>
-                            {mp.status}
-                          </span>
-                        </td>
-                        <td className="py-3">
-                          <div className="flex flex-wrap gap-2">
-                            {mp.variations.map((v) => (
-                              <span key={v.id} className="rounded-lg bg-muted px-3 py-1 text-xs">
-                                {v.quantity} {v.unit}: <strong>{applyCommission(v.price, mp.marketId).toLocaleString()} RWF</strong>
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <p className="mt-1 text-sm text-muted-foreground">Compare prices and packaging across vendors in different markets.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {product.marketPrices.map((mp, idx) => {
+                const m = markets.find((mk) => mk.id === mp.marketId);
+                const vendorLabel = `Vendor ${idx + 1}`;
+                return (
+                  <motion.div
+                    key={mp.listingId}
+                    initial={{ opacity: 0, y: 10 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: idx * 0.05 }}
+                    className="group rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          <span className="truncate">{m?.name || "—"}</span>
+                        </div>
+                        <h3 className="mt-1 truncate text-base font-semibold text-foreground">{vendorLabel}</h3>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        mp.status === "active" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"
+                      }`}>
+                        {mp.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-2">
+                      {mp.variations.map((v) => (
+                        <div key={v.id} className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
+                          <span className="text-muted-foreground">{v.quantity} {v.unit}</span>
+                          <span className="font-semibold text-foreground">{applyCommission(v.price, mp.marketId).toLocaleString()} RWF</span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                );
+              })}
             </div>
           </motion.div>
         )}
