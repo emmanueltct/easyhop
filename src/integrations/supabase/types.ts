@@ -147,28 +147,46 @@ export type Database = {
       }
       cms_pages: {
         Row: {
+          badge_label: string | null
+          contact_email: string | null
+          contact_phone: string | null
           content: string
           created_at: string
+          hero_image_url: string | null
           id: string
+          is_visible: boolean
           slug: string
+          subtitle: string | null
           title: string
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          badge_label?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
           content?: string
           created_at?: string
+          hero_image_url?: string | null
           id?: string
+          is_visible?: boolean
           slug: string
+          subtitle?: string | null
           title?: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          badge_label?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
           content?: string
           created_at?: string
+          hero_image_url?: string | null
           id?: string
+          is_visible?: boolean
           slug?: string
+          subtitle?: string | null
           title?: string
           updated_at?: string
           updated_by?: string | null
