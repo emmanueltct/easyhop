@@ -139,7 +139,7 @@ const ProfilePage = () => {
                 <div><Label>Full Name</Label><Input value={fullName} onChange={e => setFullName(e.target.value)} className="mt-1" /></div>
                 <div>
                   <Label>Phone {missingPhone && <span className="text-destructive">*</span>}</Label>
-                  <Input value={phone} onChange={e => setPhone(e.target.value)} className={`mt-1 ${missingPhone && !phone ? "border-destructive" : ""}`} placeholder="+250 788 000 000" />
+                  <Input value={phone} onChange={e => setPhone(e.target.value)} className={`mt-1 ${missingPhone && !phone ? "border-destructive" : ""}`} placeholder="+250 787394116" />
                 </div>
                 <div><Label>Email</Label><Input value={profile?.email || user.email || ""} disabled className="mt-1 bg-muted" /></div>
                 <div><Label>Auth Provider</Label><Input value={profile?.auth_provider || "manual"} disabled className="mt-1 bg-muted capitalize" /></div>

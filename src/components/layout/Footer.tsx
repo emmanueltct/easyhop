@@ -38,9 +38,9 @@ const Footer = () => (
         <div>
           <h4 className="mb-3 font-semibold">Contact</h4>
           <div className="flex flex-col gap-2 text-sm opacity-70">
-            <span className="flex items-center gap-2"><Phone className="h-4 w-4" /> +250 788 000 000</span>
-            <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> hello@sokofresh.rw</span>
-            <a href="https://wa.me/250788000000" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:opacity-100 transition-opacity">
+            <span className="flex items-center gap-2"><Phone className="h-4 w-4" /> +250 787394116</span>
+            <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> support@sokofresh.rw</span>
+            <a href="https://wa.me/250787394116" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:opacity-100 transition-opacity">
               <MessageCircle className="h-4 w-4" /> WhatsApp Support
             </a>
           </div>

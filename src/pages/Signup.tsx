@@ -218,7 +218,7 @@ const Signup = () => {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="+250 788 000 000"
+                  placeholder="+250 787394116"
                   className="h-12 pl-11 text-base rounded-xl border-border bg-muted/30 focus:bg-background transition-colors"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
