@@ -55,7 +55,7 @@ const HeroSection = () => (
               Browse Markets <ArrowRight className="ml-2 h-5 w-5" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="lg" className="rounded-xl border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10 text-base px-8">
+          <Button asChild variant="outline" size="lg" className="rounded-xl border-white/50 bg-white/90 text-black hover:bg-white hover:text-black font-semibold text-base px-8 shadow-sm">
             <Link to="/products">View Products</Link>
           </Button>
           <VillageShopCTA />
