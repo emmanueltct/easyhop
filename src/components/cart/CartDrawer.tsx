@@ -552,7 +552,7 @@ const CartDrawer = () => {
                             <p className="text-xs text-muted-foreground">
                               {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
                               <button
                                 onClick={() => {
                                   if (item.quantity <= 1) removeItem(item.id);
@@ -563,7 +563,21 @@ const CartDrawer = () => {
                               >
                                 <Minus className="h-4 w-4" />
                               </button>
-                              <span className="min-w-[1.5rem] text-center text-base font-semibold">{item.quantity}</span>
+                              <Input
+                                type="number"
+                                min={1}
+                                value={item.quantity}
+                                onChange={(e) => {
+                                  const v = parseInt(e.target.value, 10);
+                                  if (!isNaN(v) && v >= 1) updateQuantity(item.id, v);
+                                }}
+                                onBlur={(e) => {
+                                  const v = parseInt(e.target.value, 10);
+                                  if (isNaN(v) || v < 1) updateQuantity(item.id, 1);
+                                }}
+                                className="h-9 w-16 text-center text-base font-semibold px-1"
+                                aria-label="Quantity"
+                              />
                               <button
                                 onClick={() => updateQuantity(item.id, item.quantity + 1)}
                                 aria-label="Increase"
