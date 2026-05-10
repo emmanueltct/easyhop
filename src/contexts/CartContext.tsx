@@ -90,7 +90,22 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     productId: string; productName: string; variationId: string;
     marketId: string; unitPrice: number; unit: string; unitQuantity: number; quantity?: number;
   }) => {
-    if (!user) { toast.error("Please sign in to add items to cart"); return; }
+    if (!user) {
+      toast.error("⚠️ Sign in required to add items to cart", {
+        description: "Redirecting you to the login page…",
+        duration: 4000,
+        style: {
+          background: "hsl(var(--destructive))",
+          color: "hsl(var(--destructive-foreground))",
+          border: "1px solid hsl(var(--destructive))",
+        },
+      });
+      const returnTo = window.location.pathname + window.location.search;
+      setTimeout(() => {
+        window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
+      }, 1200);
+      return;
+    }
     const qty = params.quantity || 1;
 
     // If cart exists but different market, warn
