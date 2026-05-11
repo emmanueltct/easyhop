@@ -41,6 +41,15 @@ const Header = () => {
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
+  // Lock body scroll while mobile menu open
+  useEffect(() => {
+    if (mobileOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [mobileOpen]);
+
   const submitSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
     const q = searchQuery.trim();
