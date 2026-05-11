@@ -3,7 +3,7 @@ import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail } from "lucide-react";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail, CheckCircle2 } from "lucide-react";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
