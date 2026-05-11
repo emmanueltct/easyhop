@@ -154,6 +154,7 @@ const AdminDashboard = () => {
         {tab === "refunds" && <AdminRefundManagement />}
         {tab === "cms" && <AdminCMSPages />}
         {tab === "dynamic_sections" && <AdminDynamicSections />}
+        {tab === "shop_settings" && <AdminShopSettings />}
         {tab === "notifications" && <AdminNotificationsManagement />}
         {tab === "wallets" && <AdminWalletManagement />}
         {tab === "logs" && <AdminActivityLogs />}
