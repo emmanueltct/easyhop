@@ -569,6 +569,40 @@ export default function AdminOrderManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirm Payment Dialog */}
+      <Dialog open={!!payDialog} onOpenChange={(o) => !o && setPayDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Payment</DialogTitle>
+            <DialogDescription>
+              Verify the Mobile Money transaction for order #{payDialog?.id.slice(0, 8)}.
+              Total to receive: <strong>{payDialog?.total.toLocaleString()} RWF</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Transaction ID</label>
+              <Input value={payTxId} onChange={(e) => setPayTxId(e.target.value)} placeholder="MoMo transaction ID" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Amount Received (RWF)</label>
+              <Input type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="mt-1" />
+              {payDialog && Number(payAmount) !== payDialog.total && (
+                <p className="mt-1 text-xs text-destructive">
+                  Must equal order total: {payDialog.total.toLocaleString()} RWF
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
+            <Button onClick={handleConfirmPayment} disabled={confirming}>
+              <CheckCircle2 className="mr-2 h-4 w-4" /> {confirming ? "Confirming…" : "Confirm Payment"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
