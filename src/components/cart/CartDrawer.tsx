@@ -940,10 +940,6 @@ const CartDrawer = () => {
           </div>
         </DialogContent>
       </Dialog>
-            <Button className="w-full rounded-xl" onClick={() => setSuccessOpen(false)}>Done</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 };
