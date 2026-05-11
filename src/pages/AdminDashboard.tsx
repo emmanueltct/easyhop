@@ -87,6 +87,7 @@ const AdminDashboard = () => {
     { key: "refunds", label: "Refunds", icon: RotateCcw },
     { key: "cms", label: "CMS Pages", icon: FileText },
     { key: "dynamic_sections", label: "Sections", icon: LayoutGrid },
+    { key: "shop_settings", label: "Shop Hours", icon: Clock },
     { key: "notifications", label: "Notifications", icon: Bell },
     { key: "wallets", label: "Wallets", icon: Wallet },
     { key: "village", label: "Village Shop", icon: Home },
