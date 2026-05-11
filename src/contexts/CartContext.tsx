@@ -107,6 +107,14 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       }, 1200);
       return;
     }
+
+    // Block adds when shop is closed (working hours / emergency)
+    const status = await getShopStatus(true);
+    if (!status.open) {
+      toast.error("🚫 " + status.message, { duration: 5000 });
+      return;
+    }
+
     const qty = params.quantity || 1;
 
     // If cart exists but different market, warn
