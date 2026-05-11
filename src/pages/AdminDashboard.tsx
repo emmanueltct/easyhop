@@ -20,6 +20,7 @@ import AdminCategoryManagement from "@/components/admin/AdminCategoryManagement"
 import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
 import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
+import AdminShopSettings from "@/components/admin/AdminShopSettings";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
 import AdminNotificationsManagement from "@/components/admin/AdminNotificationsManagement";
