@@ -3,7 +3,7 @@ import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail } from "lucide-react";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail, CheckCircle2 } from "lucide-react";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
@@ -84,6 +84,50 @@ export default function AdminOrderManagement() {
   const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
   const [assignDialog, setAssignDialog] = useState<OrderRow | null>(null);
   const [selectedAgent, setSelectedAgent] = useState("");
+  const [payDialog, setPayDialog] = useState<OrderRow | null>(null);
+  const [payTxId, setPayTxId] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [confirming, setConfirming] = useState(false);
+
+  const openPayDialog = (o: OrderRow) => {
+    setPayDialog(o);
+    setPayTxId(o.payment_tx_id || "");
+    setPayAmount(String(o.payment_amount ?? o.total));
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!payDialog) return;
+    const amt = Number(payAmount);
+    if (!payTxId.trim()) { toast.error("Transaction ID is required"); return; }
+    if (!amt || amt <= 0) { toast.error("Amount is required"); return; }
+    if (amt !== payDialog.total) {
+      toast.error(`Amount must match order total: ${payDialog.total.toLocaleString()} RWF`);
+      return;
+    }
+    setConfirming(true);
+    const { error } = await supabase.from("orders").update({
+      status: "payment_confirmed",
+      payment_tx_id: payTxId.trim(),
+      payment_amount: amt,
+    }).eq("id", payDialog.id);
+    setConfirming(false);
+    if (error) { toast.error("Failed to confirm payment"); return; }
+
+    await logAction("payment_confirmed", payDialog.user_id, undefined, {
+      order_id: payDialog.id, tx_id: payTxId.trim(), amount: amt,
+    });
+    await notifyEvent({
+      event_key: "payment.confirmed",
+      user_ids: [payDialog.user_id],
+      variables: { amount: amt.toLocaleString(), order_short: shortOrderId(payDialog.id) },
+      dedup_key: `payment-confirmed-${payDialog.id}`,
+      url_override: "/my-orders",
+    });
+
+    toast.success("Payment confirmed");
+    setPayDialog(null);
+    fetchOrders();
+  };
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -330,6 +374,11 @@ export default function AdminOrderManagement() {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)} title="View">
                         <Eye className="h-4 w-4" />
                       </Button>
+                      {o.status === "pending_payment" && (
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600" onClick={() => openPayDialog(o)} title="Confirm Payment">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </Button>
+                      )}
                       {!o.assigned_agent_id && o.status === "payment_confirmed" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Assign Agent">
                           <UserCheck className="h-4 w-4" />
@@ -516,6 +565,40 @@ export default function AdminOrderManagement() {
             <Button variant="outline" onClick={() => setAssignDialog(null)}>Cancel</Button>
             <Button onClick={handleAssignAgent} disabled={!selectedAgent || agents.find(a => a.user_id === selectedAgent)?.has_active_order}>
               <UserCheck className="mr-2 h-4 w-4" /> Assign
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Payment Dialog */}
+      <Dialog open={!!payDialog} onOpenChange={(o) => !o && setPayDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Payment</DialogTitle>
+            <DialogDescription>
+              Verify the Mobile Money transaction for order #{payDialog?.id.slice(0, 8)}.
+              Total to receive: <strong>{payDialog?.total.toLocaleString()} RWF</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Transaction ID</label>
+              <Input value={payTxId} onChange={(e) => setPayTxId(e.target.value)} placeholder="MoMo transaction ID" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Amount Received (RWF)</label>
+              <Input type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="mt-1" />
+              {payDialog && Number(payAmount) !== payDialog.total && (
+                <p className="mt-1 text-xs text-destructive">
+                  Must equal order total: {payDialog.total.toLocaleString()} RWF
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
+            <Button onClick={handleConfirmPayment} disabled={confirming}>
+              <CheckCircle2 className="mr-2 h-4 w-4" /> {confirming ? "Confirming…" : "Confirm Payment"}
             </Button>
           </DialogFooter>
         </DialogContent>

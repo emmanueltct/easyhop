@@ -1,11 +1,23 @@
 import { motion } from "framer-motion";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin, Clock, AlertOctagon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import heroImage from "@/assets/hero-market.jpg";
 import VillageShopCTA from "./VillageShopCTA";
+import { useShopStatus } from "@/hooks/useShopStatus";
 
-const HeroSection = () => (
+const HeroSection = () => {
+  const { status } = useShopStatus();
+
+  const hoursLabel = status.settings
+    ? status.reason === "emergency"
+      ? "Temporarily closed"
+      : status.settings.is_open_24h
+      ? "Open 24/7"
+      : `${status.settings.opening_time.slice(0, 5)} – ${status.settings.closing_time.slice(0, 5)}`
+    : "";
+
+  return (
   <section className="relative overflow-hidden">
     {/* Background image */}
     <div className="absolute inset-0">
@@ -19,10 +31,23 @@ const HeroSection = () => (
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
+          className="flex flex-wrap items-center gap-2"
         >
-          <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent/20 px-4 py-1.5 text-sm font-medium text-accent">
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent/20 px-4 py-1.5 text-sm font-medium text-accent">
             <MapPin className="h-4 w-4" /> Fresh from local markets
           </span>
+          {hoursLabel && (
+            <span
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold backdrop-blur ${
+                status.open
+                  ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-300/40"
+                  : "bg-destructive/30 text-destructive-foreground ring-1 ring-destructive/50"
+              }`}
+            >
+              {status.open ? <Clock className="h-4 w-4" /> : <AlertOctagon className="h-4 w-4" />}
+              <span>{status.open ? `Open · ${hoursLabel}` : `Closed · ${hoursLabel}`}</span>
+            </span>
+          )}
         </motion.div>
 
         <motion.h1
@@ -63,6 +88,7 @@ const HeroSection = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 export default HeroSection;

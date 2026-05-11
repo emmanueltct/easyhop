@@ -5,6 +5,7 @@ import CategoriesSection from "@/components/home/CategoriesSection";
 import MarketsSection from "@/components/home/MarketsSection";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import HowItWorks from "@/components/home/HowItWorks";
+import DynamicSectionsRenderer from "@/components/home/DynamicSectionsRenderer";
 
 const Index = () => (
   <div className="min-h-screen bg-background">
@@ -14,6 +15,7 @@ const Index = () => (
       <CategoriesSection />
       <MarketsSection />
       <FeaturedProducts />
+      <DynamicSectionsRenderer />
       <HowItWorks />
     </main>
     <Footer />

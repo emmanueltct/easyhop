@@ -41,6 +41,15 @@ const Header = () => {
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
+  // Lock body scroll while mobile menu open
+  useEffect(() => {
+    if (mobileOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [mobileOpen]);
+
   const submitSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
     const q = searchQuery.trim();
@@ -381,21 +390,32 @@ const Header = () => {
       <AnimatePresence>
         {mobileOpen && (
           <>
-            {/* Backdrop */}
+            {/* Backdrop covers EVERYTHING incl. bottom nav */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 top-16 z-40 bg-black/40 md:hidden"
+              className="fixed inset-0 z-[100] bg-foreground/60 backdrop-blur-sm md:hidden"
             />
             <motion.div
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 280 }}
-              className="fixed right-0 top-16 z-50 flex h-[calc(100vh-4rem)] w-[85%] max-w-sm flex-col overflow-y-auto border-l bg-background shadow-2xl md:hidden"
+              className="fixed right-0 top-0 z-[101] flex h-[100dvh] w-[88%] max-w-sm flex-col overflow-y-auto border-l bg-background shadow-2xl md:hidden"
             >
+              {/* Close bar */}
+              <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur">
+                <span className="text-sm font-semibold text-foreground">Menu</span>
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close menu"
+                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
               {/* User block */}
               {user ? (
                 <div className="border-b bg-muted/30 p-4">

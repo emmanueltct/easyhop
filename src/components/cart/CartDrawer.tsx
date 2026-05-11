@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import { useShopStatus } from "@/hooks/useShopStatus";
 
 interface SavedAddress {
   id: string;
@@ -39,6 +40,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 const CartDrawer = () => {
   const navigate = useNavigate();
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
+  const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
@@ -345,7 +347,7 @@ const CartDrawer = () => {
       const { data: createdOrder, error } = await supabase.from("orders").insert({
         user_id: user.id,
         market_id: cart.market_id,
-        status: "payment_confirmed",
+        status: "pending_payment",
         total: finalGrand,
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
@@ -383,19 +385,12 @@ const CartDrawer = () => {
       const newOrderId = (createdOrder as any)?.id || "";
       const orderShort = newOrderId ? shortOrderId(newOrderId) : "NEW";
 
-      // Buyer: order created + payment confirmed
+      // Buyer: order created, payment awaiting admin verification
       await notifyEvent({
         event_key: "order.created",
         user_ids: [user.id],
         variables: { order_short: orderShort, total: finalGrand.toLocaleString() },
         dedup_key: `order-created-${newOrderId || Date.now()}`,
-      });
-      await notifyEvent({
-        event_key: "payment.confirmed",
-        user_ids: [user.id],
-        variables: { amount: finalGrand.toLocaleString(), order_short: orderShort },
-        dedup_key: `payment-confirmed-${newOrderId || Date.now()}`,
-        url_override: "/my-orders",
       });
 
       // Notify all admins of the new order
@@ -929,13 +924,18 @@ const CartDrawer = () => {
       <Dialog open={successOpen} onOpenChange={setSuccessOpen}>
         <DialogContent className="max-w-sm text-center">
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-              <CheckCircle2 className="h-8 w-8 text-primary" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
+              <CheckCircle2 className="h-8 w-8 text-amber-600" />
             </div>
             <h3 className="text-xl font-bold text-foreground">Order Placed!</h3>
             <p className="text-sm text-muted-foreground">
-              Your payment has been confirmed and your order has been placed. We'll start shopping for your items soon!
+              Your order is awaiting payment confirmation by our admin. You'll be notified once your payment is verified.
             </p>
+            {shopStatus.settings?.delivery_time_message && (
+              <div className="w-full rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
+                ⏱️ {shopStatus.settings.delivery_time_message}
+              </div>
+            )}
             <Button className="w-full rounded-xl" onClick={() => setSuccessOpen(false)}>Done</Button>
           </div>
         </DialogContent>

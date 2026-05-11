@@ -1240,6 +1240,45 @@ export type Database = {
         }
         Relationships: []
       }
+      shop_settings: {
+        Row: {
+          closed_message: string
+          closing_time: string
+          delivery_time_message: string
+          emergency_closed: boolean
+          emergency_message: string
+          id: number
+          is_open_24h: boolean
+          opening_time: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          closed_message?: string
+          closing_time?: string
+          delivery_time_message?: string
+          emergency_closed?: boolean
+          emergency_message?: string
+          id?: number
+          is_open_24h?: boolean
+          opening_time?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          closed_message?: string
+          closing_time?: string
+          delivery_time_message?: string
+          emergency_closed?: boolean
+          emergency_message?: string
+          id?: number
+          is_open_24h?: boolean
+          opening_time?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       transport_quantity_rules: {
         Row: {
           created_at: string
