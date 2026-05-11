@@ -383,19 +383,12 @@ const CartDrawer = () => {
       const newOrderId = (createdOrder as any)?.id || "";
       const orderShort = newOrderId ? shortOrderId(newOrderId) : "NEW";
 
-      // Buyer: order created + payment confirmed
+      // Buyer: order created, payment awaiting admin verification
       await notifyEvent({
         event_key: "order.created",
         user_ids: [user.id],
         variables: { order_short: orderShort, total: finalGrand.toLocaleString() },
         dedup_key: `order-created-${newOrderId || Date.now()}`,
-      });
-      await notifyEvent({
-        event_key: "payment.confirmed",
-        user_ids: [user.id],
-        variables: { amount: finalGrand.toLocaleString(), order_short: orderShort },
-        dedup_key: `payment-confirmed-${newOrderId || Date.now()}`,
-        url_override: "/my-orders",
       });
 
       // Notify all admins of the new order
