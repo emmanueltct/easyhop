@@ -345,7 +345,7 @@ const CartDrawer = () => {
       const { data: createdOrder, error } = await supabase.from("orders").insert({
         user_id: user.id,
         market_id: cart.market_id,
-        status: "payment_confirmed",
+        status: "pending_payment",
         total: finalGrand,
         payment_tx_id: paymentTxId.trim(),
         payment_amount: Number(paymentAmount),
