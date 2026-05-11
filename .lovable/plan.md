@@ -1,127 +1,71 @@
-## Village Community Shopping & Delivery — Implementation Plan
+## Scope
 
-A new module fully separate from the existing marketplace (separate tables, pages, admin sections). Orders are sent to vendors via WhatsApp deep-link.
+Six related changes to SokoFresh.
 
-### 1. Database (new tables, no FKs to existing marketplace data)
+### 1. Home: render Dynamic Sections (partners / happy clients / testimonials)
 
-- `village_districts` — id, name
-- `village_sectors` — id, district_id, name
-- `village_business_areas` — id, sector_id, name
-- `village_vendors` — id, business_area_id, name, business_name, phone, blocked (bool), created_at
-- `village_products` — id, name, default_unit, image_url (catalog defined by admin)
-- `village_vendor_products` — id, vendor_id, product_id, unit, price (vendor's offering)
-- `village_orders` — id, buyer_user_id (nullable for guests), buyer_name, buyer_phone, vendor_id, business_area_id, sector_id, district_id, subtotal, transport, commission, total_paid, refund_amount, status (`pending|confirmed|delivered|cancelled`), notes, created_at
-- `village_order_items` — id, order_id, product_id, product_name, unit, quantity, unit_price, total, unavailable (bool), refund_amount, comment
-- `village_settings` — singleton: `feature_enabled` (bool), `commission_percent`, `transport_default`, `whatsapp_template`
+- Add a new home component `DynamicSectionsRenderer.tsx` that fetches `dynamic_sections` where `active = true`, ordered by `sort_order`, and groups by `section_type`.
+- Renders three sections: Trusted Partners, Happy Clients, Testimonials.
+- **Mobile carousel**: 2 cards visible per slide, snap horizontal scroll, auto-advance every 4s, pause on touch, manual prev/next buttons.
+- **Desktop**: standard responsive grid.
+- Mounted in `src/pages/Index.tsx` between `FeaturedProducts` and `HowItWorks`.
 
-RLS:
-- Public read for `districts/sectors/business_areas/vendors (where not blocked)/products/vendor_products`
-- Admin full CRUD on all village_* tables
-- `village_orders` / `village_order_items`: insert allowed for anyone (anon allowed for guest checkout) or restrict to authenticated; buyers see own; admins see all; vendors (if linked to a user) optional later
-- `village_settings`: public read, admin update
+### 2. Market hours / shop closure system
 
-Refund hook: when order item flagged `unavailable` with refund_amount, and buyer_user_id is set, post a `refund_credit_locked` then `refund_credit` entry into existing `wallet_ledger` via a new SECURITY DEFINER function `village_post_refund(order_id)` (admin-triggered).
+New table `shop_settings` (single row, admin-managed):
 
-### 2. Frontend pages (new, under `/village/*`)
+```
+- is_open_24h boolean default false
+- opening_time time default '08:00'
+- closing_time time default '20:00'
+- closed_message text — shown when blocked by hours
+- emergency_closed boolean default false
+- emergency_message text — shown when admin force-closed
+- delivery_time_message text — e.g. "Your order will be delivered within 1-3 hours"
+- updated_at, updated_by
+```
 
-- `src/pages/village/VillageHome.tsx` — `/village` — landing with location selector
-- `src/pages/village/VillageVendors.tsx` — `/village/vendors?area=...`
-- `src/pages/village/VillageVendorShop.tsx` — `/village/vendors/:id` — product list + cart drawer (local state only, NOT existing CartContext)
-- `src/pages/village/VillageCheckout.tsx` — `/village/checkout` — totals validation + WhatsApp send
-- `src/pages/village/VillageMyOrders.tsx` — `/village/my-orders` — buyer's village orders
+RLS: anyone can `SELECT`; only admins `INSERT/UPDATE`.
 
-New context: `src/contexts/VillageCartContext.tsx` — isolated local cart (vendor-locked), persisted in localStorage.
+New admin tab `AdminShopSettings.tsx` (added to Admin dashboard sidebar) to edit all the above.
 
-### 3. Homepage entry button
+`isShopOpen()` helper in `src/lib/shop-status.ts`:
+- emergency_closed → closed
+- is_open_24h → open
+- else current time between opening_time and closing_time (handles overnight)
 
-- Add `<VillageShopCTA />` in `src/components/home/HeroSection.tsx` — a prominent "Shop in Your Village" button.
-- Visibility controlled by `village_settings.feature_enabled` (fetched on mount).
+`CartContext.addToCart` calls `isShopOpen()`; if closed, shows toast with the configured message and aborts. Same guard at `VillageCartContext.addToCart`.
 
-### 4. WhatsApp order delivery
+### 3. Hero section: display working hours
 
-On checkout submit:
-1. Validate `total_paid === subtotal + transport + commission` (block if mismatch).
-2. Insert `village_orders` + `village_order_items`.
-3. Build message from template:
-   ```
-   Order of {buyer_name} / {buyer_phone}
-   -----------------details----------------
-   1. {product} {qty}{unit} x {price} = {total}
-   ...
-   ----------------------
-   Subtotal: xxx
-   Transport: xxx
-   Commission: xxx
-   Total Paid: xxx
-   ```
-4. Open `https://wa.me/{vendor_phone}?text={encoded}` in new tab.
+Update `HeroSection.tsx` to show a small badge: clock icon + "Open today 08:00 – 20:00" (or "Open 24/7" / "Currently closed: <message>"). Reads `shop_settings`.
 
-### 5. Admin module
+### 4. Order placed confirmation message
 
-New `src/components/admin/village/` with sub-components, surfaced as a single new admin tab `village` that has inner tabs:
-- **Settings** — toggle feature on/off, commission %, default transport, WhatsApp template
-- **Locations** — districts, sectors, business areas (CRUD)
-- **Vendors** — CRUD, block/unblock, assign business area
-- **Products** — global product catalog CRUD
-- **Vendor Products** — assign products + unit + price per vendor
-- **Orders** — list with summary columns (buyer, seller, area/sector/district, date, total). Expandable row shows full markup-style block (subtotal, transport, commission, paid, refunds, payment name, seller). Status updates: confirm / delivered / cancelled. Per-item: mark unavailable + refund amount → triggers refund.
-- **Reports** — filter by date range, business area, vendor; aggregates total sales, total refunds, orders by area/vendor; export to **Excel** (using `xlsx` npm package) and **PDF** (using `jspdf` + `jspdf-autotable`).
+After successful order insert in `CartDrawer.tsx`, the success toast / inline message appends `delivery_time_message` from `shop_settings` (e.g. "Your order will be delivered within 1-3 hours").
 
-Add `village` to the `Tab` type and tabs array in `AdminDashboard.tsx`.
+### 5. Order default status = `pending_payment` + admin payment confirmation
 
-### 6. Routing (`src/App.tsx`)
+- Change `CartDrawer.tsx` insert: `status: "pending_payment"` (was `payment_confirmed`). Buyer still enters tx_id + amount as evidence (kept for admin to verify).
+- In `AdminOrderManagement.tsx`, for orders in `pending_payment`, add a **"Confirm Payment"** action: dialog asks for `payment_tx_id` and `payment_amount` (pre-filled from buyer submission), validates `payment_amount === order.total`, then updates to `status: 'payment_confirmed'` and writes a row in `order_activity_logs`.
+- After confirmation, existing assign-agent flow continues unchanged.
+- `MyOrders` already labels `pending_payment` correctly — no change needed.
 
-Add public routes:
-- `/village`
-- `/village/vendors`
-- `/village/vendors/:id`
-- `/village/checkout`
-- `/village/my-orders` (protected)
+### 6. Mobile nav overlay
 
-### 7. Refund → wallet integration
+In `Header.tsx` mobile menu:
+- Increase z-index to `z-[100]` and add a full-screen backdrop (`fixed inset-0 bg-background/95 backdrop-blur`).
+- Body scroll locked when open.
+- Panel slides over everything including `MobileNav` bottom bar.
 
-- DB function `village_approve_unavailable(item_id)` (SECURITY DEFINER, admin only): marks item unavailable, sets `refund_amount`, updates order `refund_amount` total, and if `buyer_user_id` is set, inserts a `refund_credit` entry directly into `wallet_ledger` via existing `post_wallet_entry` (unlocked, ready to withdraw).
-- Guest orders (no user): refund recorded in village_orders only; admin handles offline.
+## Technical notes
 
-### 8. Separation guarantees
+- Single migration creates `shop_settings` table + seeds one row.
+- `dynamic_sections` table already exists — no schema change needed.
+- All UI uses existing semantic tokens.
+- No changes to commission/refund logic.
 
-- New tables, all prefixed `village_*`
-- New context `VillageCartContext` (does not touch `CartContext`)
-- New pages under `/village/*`
-- New admin section, no edits to `AdminOrderManagement`, `AdminProductManagement`, etc.
-- Only shared touchpoints: `wallet_ledger` (for refunds to existing buyer wallets) and `AdminDashboard.tsx` (one new tab entry) and `HeroSection.tsx` (one new CTA).
+## Out of scope
 
-### 9. Files to create / edit
-
-**Create:**
-- Migration: `supabase/migrations/<ts>_village_module.sql` (tables, RLS, refund function)
-- `src/contexts/VillageCartContext.tsx`
-- `src/pages/village/VillageHome.tsx`
-- `src/pages/village/VillageVendors.tsx`
-- `src/pages/village/VillageVendorShop.tsx`
-- `src/pages/village/VillageCheckout.tsx`
-- `src/pages/village/VillageMyOrders.tsx`
-- `src/components/home/VillageShopCTA.tsx`
-- `src/components/admin/village/VillageAdminPanel.tsx` (with sub-tabs)
-- `src/components/admin/village/VillageSettings.tsx`
-- `src/components/admin/village/VillageLocations.tsx`
-- `src/components/admin/village/VillageVendors.tsx`
-- `src/components/admin/village/VillageProducts.tsx`
-- `src/components/admin/village/VillageVendorProducts.tsx`
-- `src/components/admin/village/VillageOrders.tsx`
-- `src/components/admin/village/VillageReports.tsx`
-- `src/lib/village-export.ts` (Excel + PDF helpers)
-- `src/hooks/useVillageSettings.ts`
-
-**Edit:**
-- `src/App.tsx` — add 5 routes + `VillageCartProvider`
-- `src/components/home/HeroSection.tsx` — add CTA
-- `src/pages/AdminDashboard.tsx` — add `village` tab
-
-**Dependencies:** add `xlsx`, `jspdf`, `jspdf-autotable` (PDF/Excel exports).
-
-### Open questions before implementation
-
-1. Should village checkout require login, or allow guest buyers (name + phone only)?
-2. For guest orders, refunds cannot go to a wallet — should we require login at checkout to enable refunds, or just record refunds in admin?
-3. Commission: fixed % from settings, or per-vendor configurable?
+- Editing `dynamic_sections` admin UI (already exists).
+- Changing the buyer-side checkout requirement to enter MoMo tx_id (kept as evidence).
