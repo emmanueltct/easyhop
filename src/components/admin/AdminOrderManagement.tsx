@@ -374,6 +374,11 @@ export default function AdminOrderManagement() {
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)} title="View">
                         <Eye className="h-4 w-4" />
                       </Button>
+                      {o.status === "pending_payment" && (
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600" onClick={() => openPayDialog(o)} title="Confirm Payment">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </Button>
+                      )}
                       {!o.assigned_agent_id && o.status === "payment_confirmed" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => { setAssignDialog(o); setSelectedAgent(""); }} title="Assign Agent">
                           <UserCheck className="h-4 w-4" />
