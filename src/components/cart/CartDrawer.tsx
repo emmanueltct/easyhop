@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
+import { useShopStatus } from "@/hooks/useShopStatus";
 
 interface SavedAddress {
   id: string;
