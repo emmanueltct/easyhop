@@ -27,7 +27,7 @@ import AdminNotificationsManagement from "@/components/admin/AdminNotificationsM
 import AdminWalletManagement from "@/components/admin/AdminWalletManagement";
 import VillageAdminPanel from "@/components/admin/village/VillageAdminPanel";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "logs" | "commission_reports" | "notifications" | "wallets" | "village";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "shop_settings" | "logs" | "commission_reports" | "notifications" | "wallets" | "village";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
