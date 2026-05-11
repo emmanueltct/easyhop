@@ -84,6 +84,50 @@ export default function AdminOrderManagement() {
   const [listingSellerMap, setListingSellerMap] = useState<Record<string, string>>({});
   const [assignDialog, setAssignDialog] = useState<OrderRow | null>(null);
   const [selectedAgent, setSelectedAgent] = useState("");
+  const [payDialog, setPayDialog] = useState<OrderRow | null>(null);
+  const [payTxId, setPayTxId] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [confirming, setConfirming] = useState(false);
+
+  const openPayDialog = (o: OrderRow) => {
+    setPayDialog(o);
+    setPayTxId(o.payment_tx_id || "");
+    setPayAmount(String(o.payment_amount ?? o.total));
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!payDialog) return;
+    const amt = Number(payAmount);
+    if (!payTxId.trim()) { toast.error("Transaction ID is required"); return; }
+    if (!amt || amt <= 0) { toast.error("Amount is required"); return; }
+    if (amt !== payDialog.total) {
+      toast.error(`Amount must match order total: ${payDialog.total.toLocaleString()} RWF`);
+      return;
+    }
+    setConfirming(true);
+    const { error } = await supabase.from("orders").update({
+      status: "payment_confirmed",
+      payment_tx_id: payTxId.trim(),
+      payment_amount: amt,
+    }).eq("id", payDialog.id);
+    setConfirming(false);
+    if (error) { toast.error("Failed to confirm payment"); return; }
+
+    await logAction("payment_confirmed", payDialog.user_id, undefined, {
+      order_id: payDialog.id, tx_id: payTxId.trim(), amount: amt,
+    });
+    await notifyEvent({
+      event_key: "payment.confirmed",
+      user_ids: [payDialog.user_id],
+      variables: { amount: amt.toLocaleString(), order_short: shortOrderId(payDialog.id) },
+      dedup_key: `payment-confirmed-${payDialog.id}`,
+      url_override: "/my-orders",
+    });
+
+    toast.success("Payment confirmed");
+    setPayDialog(null);
+    fetchOrders();
+  };
 
   const fetchOrders = async () => {
     setLoading(true);
