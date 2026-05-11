@@ -40,6 +40,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 const CartDrawer = () => {
   const navigate = useNavigate();
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
+  const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
