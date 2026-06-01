@@ -423,9 +423,28 @@ const ProductDetail = () => {
                           const isDisabled = mp.status !== "active";
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+                              {v.optionImage ? (
+                                <img
+                                  src={v.optionImage}
+                                  alt={v.optionTitle || `${v.quantity} ${v.unit}`}
+                                  className="h-10 w-10 shrink-0 rounded-md object-cover"
+                                />
+                              ) : product.image_url ? (
+                                <img
+                                  src={product.image_url}
+                                  alt={product.name}
+                                  className="h-10 w-10 shrink-0 rounded-md object-cover opacity-70"
+                                />
+                              ) : null}
                               <div className="min-w-0 flex-1">
+                                {v.optionTitle && (
+                                  <div className="truncate text-[13px] font-semibold text-foreground">{v.optionTitle}</div>
+                                )}
                                 <div className="text-xs text-muted-foreground">{v.quantity} {v.unit}</div>
                                 <div className="font-semibold text-foreground">{vPrice.toLocaleString()} RWF</div>
+                                {v.optionDescription && (
+                                  <div className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{v.optionDescription}</div>
+                                )}
                               </div>
                               <Button
                                 size="sm"
