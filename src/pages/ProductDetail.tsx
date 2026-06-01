@@ -109,6 +109,32 @@ const ProductDetail = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo
+        title={product.name}
+        description={product.description || `${product.name} — fresh from ${market?.name || "your local market"} on SokoFresh.`}
+        path={`/products/${product.id}`}
+        image={product.image_url || undefined}
+        type="product"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: product.name,
+          description: product.description,
+          image: product.image_url ? [product.image_url] : undefined,
+          category: product.category,
+          offers: variation
+            ? {
+                "@type": "Offer",
+                priceCurrency: "RWF",
+                price: variation.price,
+                availability:
+                  pricing?.status === "active"
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/OutOfStock",
+              }
+            : undefined,
+        }}
+      />
       <Header />
       <main className="container py-8">
         <div className="grid gap-8 md:grid-cols-2">
