@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import Seo from "@/components/seo/Seo";
 import { useProduct } from "@/hooks/useProducts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
