@@ -549,6 +549,11 @@ const CartDrawer = () => {
                             <p className="text-xs text-muted-foreground">
                               {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
+                            {item.note && (
+                              <p className="italic text-muted-foreground leading-snug" style={{ fontSize: 10 }}>
+                                Note: {item.note}
+                              </p>
+                            )}
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => {
@@ -582,6 +587,7 @@ const CartDrawer = () => {
                               >
                                 <Plus className="h-4 w-4" />
                               </button>
+                              <NoteButton itemId={item.id} initial={item.note || ""} onSave={updateNote} />
                             </div>
                           </div>
                           {/* Price + delete */}
