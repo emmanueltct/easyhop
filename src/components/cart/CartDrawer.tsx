@@ -10,7 +10,8 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -39,7 +40,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 
 const CartDrawer = () => {
   const navigate = useNavigate();
-  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
+  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
   const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
   const [fees, setFees] = useState<any>({
@@ -292,6 +293,7 @@ const CartDrawer = () => {
         unit: item.unit,
         unit_quantity: item.unit_quantity,
         seller_id: sellerMap[item.variation_id] || sellerMap[item.product_id] || null,
+        note: item.note || null,
       }));
 
       // For manual mode without GPS, use manual distance or estimate 5km
