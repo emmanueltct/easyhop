@@ -38,6 +38,43 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: string; onSave: (id: string, note: string) => Promise<void> }) => {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState(initial);
+  useEffect(() => { setVal(initial); }, [initial]);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          aria-label={initial ? "Edit note" : "Add note"}
+          className={`flex h-9 w-9 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted ${initial ? "border-primary/40 text-primary" : "border-border"}`}
+        >
+          <MessageSquarePlus className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3" align="end">
+        <Label className="text-xs font-semibold">Note for vendor</Label>
+        <Textarea
+          value={val}
+          onChange={(e) => setVal(e.target.value.slice(0, 300))}
+          placeholder="e.g. choose ripe ones, deliver in plastic bag…"
+          rows={3}
+          className="mt-1.5 text-sm"
+          maxLength={300}
+        />
+        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+          <span className="italic">Max 300 characters</span>
+          <span>{val.length}/300</span>
+        </div>
+        <div className="mt-2 flex justify-end gap-2">
+          <Button size="sm" variant="ghost" onClick={() => { setVal(initial); setOpen(false); }}>Cancel</Button>
+          <Button size="sm" onClick={async () => { await onSave(itemId, val); setOpen(false); }}>Save</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 const CartDrawer = () => {
   const navigate = useNavigate();
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
