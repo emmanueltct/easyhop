@@ -225,20 +225,38 @@ const ProductDetail = () => {
                     const vDiscountInfo = pricing.listingId
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
+                    const hasMeta = !!(v.optionTitle || v.optionDescription || v.optionImage);
                     return (
                       <button
                         key={v.id}
                         onClick={() => setSelectedVariation(i)}
-                        className={`rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                        className={`flex items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
                           selectedVariation === i
                             ? "border-accent bg-accent/10 text-accent-foreground"
                             : "border-border text-muted-foreground hover:border-accent/40"
                         }`}
                       >
-                        {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
-                        {vDiscountInfo.hasDiscount && (
-                          <span className="ml-1 text-xs text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                        {v.optionImage && (
+                          <img
+                            src={v.optionImage}
+                            alt={v.optionTitle || `${v.quantity} ${v.unit}`}
+                            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                          />
                         )}
+                        <div className="flex flex-col justify-center min-w-0">
+                          {v.optionTitle && (
+                            <span className="text-foreground text-[13px] font-semibold leading-tight">{v.optionTitle}</span>
+                          )}
+                          <span className={hasMeta ? "text-xs" : ""}>
+                            {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
+                            {vDiscountInfo.hasDiscount && (
+                              <span className="ml-1 text-[11px] text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                            )}
+                          </span>
+                          {v.optionDescription && (
+                            <span className="text-[11px] text-muted-foreground leading-snug line-clamp-2 mt-0.5">{v.optionDescription}</span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
