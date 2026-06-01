@@ -14,6 +14,7 @@ export interface CartItem {
   unit_price: number;
   unit: string;
   unit_quantity: number;
+  note?: string | null;
 }
 
 interface Cart {
@@ -39,6 +40,7 @@ interface CartContextType {
     quantity?: number;
   }) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
+  updateNote: (itemId: string, note: string) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   clearCart: () => Promise<void>;
   isOpen: boolean;
@@ -154,6 +156,14 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     await fetchCart();
   };
 
+  const updateNote = async (itemId: string, note: string) => {
+    const trimmed = (note || "").slice(0, 300);
+    await supabase.from("cart_items").update({ note: trimmed || null }).eq("id", itemId);
+    await fetchCart();
+  };
+
+
+
   const removeItem = async (itemId: string) => {
     await supabase.from("cart_items").delete().eq("id", itemId);
     await fetchCart();
@@ -173,7 +183,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <CartContext.Provider value={{ cart, loading, itemCount, total, addToCart, updateQuantity, removeItem, clearCart, isOpen, setIsOpen }}>
+    <CartContext.Provider value={{ cart, loading, itemCount, total, addToCart, updateQuantity, updateNote, removeItem, clearCart, isOpen, setIsOpen }}>
       {children}
     </CartContext.Provider>
   );

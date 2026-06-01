@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import Seo from "@/components/seo/Seo";
 import { useProduct } from "@/hooks/useProducts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
@@ -108,6 +109,32 @@ const ProductDetail = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo
+        title={product.name}
+        description={product.description || `${product.name} — fresh from ${market?.name || "your local market"} on SokoFresh.`}
+        path={`/products/${product.id}`}
+        image={product.image_url || undefined}
+        type="product"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: product.name,
+          description: product.description,
+          image: product.image_url ? [product.image_url] : undefined,
+          category: product.category,
+          offers: variation
+            ? {
+                "@type": "Offer",
+                priceCurrency: "RWF",
+                price: variation.price,
+                availability:
+                  pricing?.status === "active"
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/OutOfStock",
+              }
+            : undefined,
+        }}
+      />
       <Header />
       <main className="container py-8">
         <div className="grid gap-8 md:grid-cols-2">
@@ -198,20 +225,38 @@ const ProductDetail = () => {
                     const vDiscountInfo = pricing.listingId
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
+                    const hasMeta = !!(v.optionTitle || v.optionDescription || v.optionImage);
                     return (
                       <button
                         key={v.id}
                         onClick={() => setSelectedVariation(i)}
-                        className={`rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                        className={`flex items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
                           selectedVariation === i
                             ? "border-accent bg-accent/10 text-accent-foreground"
                             : "border-border text-muted-foreground hover:border-accent/40"
                         }`}
                       >
-                        {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
-                        {vDiscountInfo.hasDiscount && (
-                          <span className="ml-1 text-xs text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                        {v.optionImage && (
+                          <img
+                            src={v.optionImage}
+                            alt={v.optionTitle || `${v.quantity} ${v.unit}`}
+                            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                          />
                         )}
+                        <div className="flex flex-col justify-center min-w-0">
+                          {v.optionTitle && (
+                            <span className="text-foreground text-[13px] font-semibold leading-tight">{v.optionTitle}</span>
+                          )}
+                          <span className={hasMeta ? "text-xs" : ""}>
+                            {v.quantity} {v.unit} — {vDiscountInfo.finalPrice.toLocaleString()} RWF
+                            {vDiscountInfo.hasDiscount && (
+                              <span className="ml-1 text-[11px] text-muted-foreground line-through">{vDiscountInfo.originalPrice.toLocaleString()}</span>
+                            )}
+                          </span>
+                          {v.optionDescription && (
+                            <span className="text-[11px] text-muted-foreground leading-snug line-clamp-2 mt-0.5">{v.optionDescription}</span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
@@ -378,9 +423,28 @@ const ProductDetail = () => {
                           const isDisabled = mp.status !== "active";
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+                              {v.optionImage ? (
+                                <img
+                                  src={v.optionImage}
+                                  alt={v.optionTitle || `${v.quantity} ${v.unit}`}
+                                  className="h-10 w-10 shrink-0 rounded-md object-cover"
+                                />
+                              ) : product.image_url ? (
+                                <img
+                                  src={product.image_url}
+                                  alt={product.name}
+                                  className="h-10 w-10 shrink-0 rounded-md object-cover opacity-70"
+                                />
+                              ) : null}
                               <div className="min-w-0 flex-1">
+                                {v.optionTitle && (
+                                  <div className="truncate text-[13px] font-semibold text-foreground">{v.optionTitle}</div>
+                                )}
                                 <div className="text-xs text-muted-foreground">{v.quantity} {v.unit}</div>
                                 <div className="font-semibold text-foreground">{vPrice.toLocaleString()} RWF</div>
+                                {v.optionDescription && (
+                                  <div className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{v.optionDescription}</div>
+                                )}
                               </div>
                               <Button
                                 size="sm"

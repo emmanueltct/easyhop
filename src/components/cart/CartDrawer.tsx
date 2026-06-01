@@ -10,7 +10,8 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -37,9 +38,46 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: string; onSave: (id: string, note: string) => Promise<void> }) => {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState(initial);
+  useEffect(() => { setVal(initial); }, [initial]);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          aria-label={initial ? "Edit note" : "Add note"}
+          className={`flex h-9 w-9 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted ${initial ? "border-primary/40 text-primary" : "border-border"}`}
+        >
+          <MessageSquarePlus className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3" align="end">
+        <Label className="text-xs font-semibold">Note for vendor</Label>
+        <Textarea
+          value={val}
+          onChange={(e) => setVal(e.target.value.slice(0, 300))}
+          placeholder="e.g. choose ripe ones, deliver in plastic bag…"
+          rows={3}
+          className="mt-1.5 text-sm"
+          maxLength={300}
+        />
+        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+          <span className="italic">Max 300 characters</span>
+          <span>{val.length}/300</span>
+        </div>
+        <div className="mt-2 flex justify-end gap-2">
+          <Button size="sm" variant="ghost" onClick={() => { setVal(initial); setOpen(false); }}>Cancel</Button>
+          <Button size="sm" onClick={async () => { await onSave(itemId, val); setOpen(false); }}>Save</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 const CartDrawer = () => {
   const navigate = useNavigate();
-  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, removeItem, clearCart } = useCart();
+  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
   const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
   const [fees, setFees] = useState<any>({
@@ -292,6 +330,7 @@ const CartDrawer = () => {
         unit: item.unit,
         unit_quantity: item.unit_quantity,
         seller_id: sellerMap[item.variation_id] || sellerMap[item.product_id] || null,
+        note: item.note || null,
       }));
 
       // For manual mode without GPS, use manual distance or estimate 5km
@@ -547,6 +586,11 @@ const CartDrawer = () => {
                             <p className="text-xs text-muted-foreground">
                               {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
+                            {item.note && (
+                              <p className="italic text-muted-foreground leading-snug" style={{ fontSize: 10 }}>
+                                Note: {item.note}
+                              </p>
+                            )}
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => {
@@ -580,6 +624,7 @@ const CartDrawer = () => {
                               >
                                 <Plus className="h-4 w-4" />
                               </button>
+                              <NoteButton itemId={item.id} initial={item.note || ""} onSave={updateNote} />
                             </div>
                           </div>
                           {/* Price + delete */}

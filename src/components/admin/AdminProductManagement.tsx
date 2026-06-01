@@ -15,7 +15,7 @@ import { motion } from "framer-motion";
 
 interface Category { id: string; name: string; icon: string; }
 interface Market { id: string; name: string; }
-interface Variation { id?: string; unit: string; quantity: number; price: number; }
+interface Variation { id?: string; unit: string; quantity: number; price: number; option_title?: string; option_description?: string; option_image?: string; }
 interface Listing { id?: string; market_id: string; seller_id: string; status: string; variations: Variation[]; market_name?: string; seller_name?: string; }
 interface Product {
   id: string; name: string; description: string; category_id: string | null;
@@ -154,6 +154,9 @@ const AdminProductManagement = () => {
         if (v.price <= 0) continue;
         await supabase.from("product_variations").insert({
           listing_id: listingData.id, unit: v.unit, quantity: v.quantity, price: v.price,
+          option_title: v.option_title?.trim() || null,
+          option_description: v.option_description?.trim() || null,
+          option_image: v.option_image?.trim() || null,
         });
       }
     }
@@ -187,7 +190,12 @@ const AdminProductManagement = () => {
     setForm({ name: p.name, description: p.description, category_id: p.category_id || "", image_url: p.image_url || "", allow_amount_request: p.allow_amount_request });
     setListings(p.listings.map(l => ({
       id: l.id, market_id: l.market_id, seller_id: l.seller_id, status: l.status,
-      variations: l.variations.map(v => ({ id: v.id, unit: v.unit, quantity: v.quantity, price: v.price })),
+      variations: l.variations.map(v => ({
+        id: v.id, unit: v.unit, quantity: v.quantity, price: v.price,
+        option_title: (v as any).option_title || "",
+        option_description: (v as any).option_description || "",
+        option_image: (v as any).option_image || "",
+      })),
     })));
     setModalOpen(true);
   };
@@ -374,18 +382,42 @@ const AdminProductManagement = () => {
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeListing(li)}><X className="h-4 w-4" /></Button>
                   </div>
                   {/* Variations */}
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {listing.variations.map((v, vi) => (
-                      <div key={vi} className="flex items-center gap-2">
-                        <Select value={v.unit} onValueChange={val => updateVariation(li, vi, "unit", val)}>
-                          <SelectTrigger className="w-[100px]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {UNITS.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                        <Input type="number" step="any" placeholder="Qty" className="w-[80px]" value={v.quantity} onChange={e => updateVariation(li, vi, "quantity", parseFloat(e.target.value) || 0)} />
-                        <Input type="number" placeholder="Price (RWF)" className="w-[120px]" value={v.price || ""} onChange={e => updateVariation(li, vi, "price", parseInt(e.target.value) || 0)} />
-                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeVariation(li, vi)}><X className="h-3 w-3" /></Button>
+                      <div key={vi} className="rounded-md border bg-background/60 p-2 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Select value={v.unit} onValueChange={val => updateVariation(li, vi, "unit", val)}>
+                            <SelectTrigger className="w-[100px]"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {UNITS.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <Input type="number" step="any" placeholder="Qty" className="w-[80px]" value={v.quantity} onChange={e => updateVariation(li, vi, "quantity", parseFloat(e.target.value) || 0)} />
+                          <Input type="number" placeholder="Price (RWF)" className="w-[120px]" value={v.price || ""} onChange={e => updateVariation(li, vi, "price", parseInt(e.target.value) || 0)} />
+                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeVariation(li, vi)}><X className="h-3 w-3" /></Button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <Input
+                            placeholder="Option title (optional, short)"
+                            maxLength={60}
+                            value={v.option_title || ""}
+                            onChange={e => updateVariation(li, vi, "option_title", e.target.value)}
+                            className="text-xs h-8"
+                          />
+                          <Input
+                            placeholder="Image URL (optional)"
+                            value={v.option_image || ""}
+                            onChange={e => updateVariation(li, vi, "option_image", e.target.value)}
+                            className="text-xs h-8"
+                          />
+                          <Input
+                            placeholder="Short description (optional, few words)"
+                            maxLength={140}
+                            value={v.option_description || ""}
+                            onChange={e => updateVariation(li, vi, "option_description", e.target.value)}
+                            className="text-xs h-8 sm:col-span-2"
+                          />
+                        </div>
                       </div>
                     ))}
                     <Button size="sm" variant="ghost" onClick={() => addVariation(li)} className="text-xs"><Plus className="mr-1 h-3 w-3" /> Add Price Option</Button>

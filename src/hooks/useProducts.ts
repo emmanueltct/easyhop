@@ -6,6 +6,9 @@ export interface DbVariation {
   unit: string;
   quantity: number;
   price: number;
+  optionTitle?: string | null;
+  optionDescription?: string | null;
+  optionImage?: string | null;
 }
 
 export interface DbMarketPrice {
@@ -98,6 +101,7 @@ export const useProducts = (marketId?: string) => {
           status: l.status,
           variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
             id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
+            optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,
           })),
         }));
 
@@ -164,6 +168,7 @@ export const useProduct = (productId: string | undefined) => {
         status: l.status,
         variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
           id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
+          optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,
         })),
       }));
 
