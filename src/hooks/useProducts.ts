@@ -6,6 +6,9 @@ export interface DbVariation {
   unit: string;
   quantity: number;
   price: number;
+  optionTitle?: string | null;
+  optionDescription?: string | null;
+  optionImage?: string | null;
 }
 
 export interface DbMarketPrice {

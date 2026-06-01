@@ -6,9 +6,21 @@ import MarketsSection from "@/components/home/MarketsSection";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import HowItWorks from "@/components/home/HowItWorks";
 import DynamicSectionsRenderer from "@/components/home/DynamicSectionsRenderer";
+import Seo from "@/components/seo/Seo";
 
 const Index = () => (
   <div className="min-h-screen bg-background">
+    <Seo
+      title="SokoFresh — Fresh food from your local markets"
+      description="Shop fresh produce, meat and groceries from Kigali's local markets. Fast delivery, transparent prices and trusted vendors."
+      path="/"
+      jsonLd={{
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "SokoFresh",
+        url: "https://easyhop.lovable.app",
+      }}
+    />
     <Header />
     <main>
       <HeroSection />
