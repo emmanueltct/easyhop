@@ -479,6 +479,11 @@ export default function AdminOrderManagement() {
                                 {item.quantity || 1} × Seller: {item.sellerPrice?.toLocaleString()} RWF
                                 {item.buyerPrice !== item.sellerPrice && <> | Buyer: {item.buyerPrice?.toLocaleString()} RWF</>}
                               </p>
+                              {item.note && (
+                                <p className="italic text-muted-foreground leading-snug mt-0.5" style={{ fontSize: 10 }}>
+                                  Note: {item.note}
+                                </p>
+                              )}
                             </div>
                             <div className="text-right">
                               <span className={`font-semibold text-sm ${item.isRefunded ? "text-destructive line-through" : "text-foreground"}`}>{((item.quantity || 1) * item.sellerPrice).toLocaleString()} RWF</span>
