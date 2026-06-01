@@ -300,6 +300,7 @@ export default function AdminOrderManagement() {
         isRefunded: item.isRefunded,
         refundAmt: item.refundAmt,
         commissionTotal: item.commissionTotal,
+        note: item.note || item.raw?.note || null,
       });
       if (!item.isRefunded) {
         grouped[sellerId].sellerTotal += item.sellerLineTotal;
