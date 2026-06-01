@@ -49,6 +49,7 @@ export type Database = {
           cart_id: string
           created_at: string
           id: string
+          note: string | null
           product_id: string
           product_name: string
           quantity: number
@@ -61,6 +62,7 @@ export type Database = {
           cart_id: string
           created_at?: string
           id?: string
+          note?: string | null
           product_id: string
           product_name: string
           quantity?: number
@@ -73,6 +75,7 @@ export type Database = {
           cart_id?: string
           created_at?: string
           id?: string
+          note?: string | null
           product_id?: string
           product_name?: string
           quantity?: number
@@ -580,6 +583,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          note: string | null
           order_id: string
           product_name: string
           quantity: number
@@ -594,6 +598,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          note?: string | null
           order_id: string
           product_name: string
           quantity?: number
@@ -608,6 +613,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          note?: string | null
           order_id?: string
           product_name?: string
           quantity?: number
@@ -910,6 +916,9 @@ export type Database = {
           created_at: string
           id: string
           listing_id: string
+          option_description: string | null
+          option_image: string | null
+          option_title: string | null
           price: number
           quantity: number
           unit: string
@@ -918,6 +927,9 @@ export type Database = {
           created_at?: string
           id?: string
           listing_id: string
+          option_description?: string | null
+          option_image?: string | null
+          option_title?: string | null
           price: number
           quantity?: number
           unit: string
@@ -926,6 +938,9 @@ export type Database = {
           created_at?: string
           id?: string
           listing_id?: string
+          option_description?: string | null
+          option_image?: string | null
+          option_title?: string | null
           price?: number
           quantity?: number
           unit?: string
