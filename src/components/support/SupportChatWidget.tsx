@@ -11,6 +11,7 @@ interface Msg {
   from_admin: boolean;
   body: string;
   created_at: string;
+  read_at?: string | null;
 }
 
 const STORAGE_KEY = "sokofresh.support.btn.pos";
