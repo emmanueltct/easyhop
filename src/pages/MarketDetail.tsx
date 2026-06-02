@@ -3,6 +3,7 @@ import { useState } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
+import Seo from "@/components/seo/Seo";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
@@ -45,6 +46,24 @@ const MarketDetail = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo
+        title={market.name}
+        description={
+          market.description ||
+          `Shop fresh items from ${market.name} on SokoFresh — ${products.length} products from ${sellerIds.size} sellers.`
+        }
+        path={`/markets/${market.id}`}
+        image={market.image_url || undefined}
+        type="website"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Store",
+          name: market.name,
+          description: market.description || undefined,
+          image: market.image_url || undefined,
+          address: market.address || undefined,
+        }}
+      />
       <Header />
       <main>
         {/* Hero */}
