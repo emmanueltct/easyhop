@@ -111,6 +111,7 @@ const Wishlist = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title="Wishlist" description="Your saved SokoFresh items." path="/wishlist" noindex />
       <Header />
       <main className="container py-8">
         <div className="mb-8 flex items-center justify-between gap-3">
