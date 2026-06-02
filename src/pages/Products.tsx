@@ -1,6 +1,7 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
+import Seo from "@/components/seo/Seo";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
@@ -54,8 +55,16 @@ const Products = () => {
     );
   }
 
+  const activeCategory = categories.find((c) => c.id === selectedCategory);
+  const seoTitle = activeCategory ? `${activeCategory.name} — Products` : "All Products";
+  const seoDesc = activeCategory
+    ? `Browse ${activeCategory.name.toLowerCase()} from all local markets on SokoFresh.`
+    : "Browse all fresh products available from local markets on SokoFresh.";
+  const seoImage = (activeCategory as any)?.image_url || undefined;
+
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={seoTitle} description={seoDesc} path="/products" image={seoImage} />
       <Header />
       <main className="container py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

@@ -1,6 +1,7 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MarketCard from "@/components/home/MarketCard";
+import Seo from "@/components/seo/Seo";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
 
@@ -9,6 +10,17 @@ const Markets = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo
+        title="Local Markets"
+        description="Browse and shop fresh produce from your favourite local markets on SokoFresh."
+        path="/markets"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "Local Markets",
+          numberOfItems: markets.length,
+        }}
+      />
       <Header />
       <main className="container py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

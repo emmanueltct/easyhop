@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { lovable } from "@/integrations/lovable/index";
+import Seo from "@/components/seo/Seo";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -48,6 +49,12 @@ const Login = () => {
 
   return (
     <div className="flex min-h-screen">
+      <Seo
+        title="Sign in"
+        description="Sign in to SokoFresh to shop fresh produce from local markets."
+        path="/login"
+        noindex
+      />
       {/* Left panel — decorative */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden gradient-hero items-center justify-center p-12">
         <div className="absolute inset-0 opacity-10">

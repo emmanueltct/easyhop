@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { MessageCircle, Mail, Phone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import Seo from "@/components/seo/Seo";
 
 const ContactSupport = () => {
   const [name, setName] = useState("");
@@ -28,6 +29,7 @@ const ContactSupport = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title="Contact Support" description="Reach the SokoFresh team by form, email or WhatsApp." path="/contact" />
       <Header />
       <main className="container py-8 max-w-2xl">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
