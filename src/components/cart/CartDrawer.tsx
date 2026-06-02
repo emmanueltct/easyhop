@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { useShopStatus } from "@/hooks/useShopStatus";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 
 interface SavedAddress {
   id: string;
@@ -38,10 +39,15 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const MAX_WORDS = 300;
+const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
 const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: string; onSave: (id: string, note: string) => Promise<void> }) => {
   const [open, setOpen] = useState(false);
   const [val, setVal] = useState(initial);
   useEffect(() => { setVal(initial); }, [initial]);
+  const words = countWords(val);
+  const over = words > MAX_WORDS;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -52,23 +58,42 @@ const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: stri
           <MessageSquarePlus className="h-4 w-4" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="end">
-        <Label className="text-xs font-semibold">Note for vendor</Label>
+      <PopoverContent className="w-80 p-3" align="end">
+        <Label className="text-xs font-semibold">{initial ? "Edit note" : "Add note for vendor"}</Label>
+        <p className="text-[10px] text-muted-foreground mt-0.5">
+          Tell the seller anything specific about this item — max {MAX_WORDS} words.
+        </p>
         <Textarea
           value={val}
-          onChange={(e) => setVal(e.target.value.slice(0, 300))}
-          placeholder="e.g. choose ripe ones, deliver in plastic bag…"
-          rows={3}
-          className="mt-1.5 text-sm"
-          maxLength={300}
+          onChange={(e) => setVal(e.target.value.slice(0, 2400))}
+          placeholder="e.g. choose ripe ones, deliver in a plastic bag…"
+          rows={4}
+          className={`mt-2 text-sm ${over ? "border-destructive focus-visible:ring-destructive" : ""}`}
         />
-        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-          <span className="italic">Max 300 characters</span>
-          <span>{val.length}/300</span>
+        <div className="mt-1 flex items-center justify-between text-[10px]">
+          <span className="italic text-muted-foreground">Saved as italic 10px under the item</span>
+          <span className={over ? "text-destructive font-semibold" : "text-muted-foreground"}>
+            {words}/{MAX_WORDS} words
+          </span>
         </div>
         <div className="mt-2 flex justify-end gap-2">
+          {initial && (
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { await onSave(itemId, ""); setOpen(false); }}>
+              Remove
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => { setVal(initial); setOpen(false); }}>Cancel</Button>
-          <Button size="sm" onClick={async () => { await onSave(itemId, val); setOpen(false); }}>Save</Button>
+          <Button
+            size="sm"
+            disabled={over}
+            onClick={async () => {
+              if (over) { toast.error(`Notes must be ${MAX_WORDS} words or less`); return; }
+              await onSave(itemId, val.trim());
+              setOpen(false);
+            }}
+          >
+            Save note
+          </Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -586,11 +611,7 @@ const CartDrawer = () => {
                             <p className="text-xs text-muted-foreground">
                               {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
-                            {item.note && (
-                              <p className="italic text-muted-foreground leading-snug" style={{ fontSize: 10 }}>
-                                Note: {item.note}
-                              </p>
-                            )}
+                            <CartNoteDisplay note={item.note} />
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => {
