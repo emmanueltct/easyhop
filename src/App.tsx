@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import CartDrawer from "@/components/cart/CartDrawer";
 import EngagementPrompt from "@/components/layout/EngagementPrompt";
+import SupportChatWidget from "@/components/support/SupportChatWidget";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRedirect from "@/components/auth/RoleRedirect";
 import Index from "./pages/Index";
@@ -112,6 +113,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           <MobileNav />
+          <SupportChatWidget />
           </VillageCartProvider>
           </CartProvider>
         </AuthProvider>
