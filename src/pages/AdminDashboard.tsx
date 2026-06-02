@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet, Home, Clock } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet, Home, Clock, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,8 +26,9 @@ import TransactionsReport from "@/components/reports/TransactionsReport";
 import AdminNotificationsManagement from "@/components/admin/AdminNotificationsManagement";
 import AdminWalletManagement from "@/components/admin/AdminWalletManagement";
 import VillageAdminPanel from "@/components/admin/village/VillageAdminPanel";
+import AdminSupportChat from "@/components/admin/AdminSupportChat";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "shop_settings" | "logs" | "commission_reports" | "notifications" | "wallets" | "village";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "shop_settings" | "logs" | "commission_reports" | "notifications" | "wallets" | "village" | "support_chat";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -90,6 +91,7 @@ const AdminDashboard = () => {
     { key: "shop_settings", label: "Shop Hours", icon: Clock },
     { key: "notifications", label: "Notifications", icon: Bell },
     { key: "wallets", label: "Wallets", icon: Wallet },
+    { key: "support_chat", label: "Support Chat", icon: MessageCircle },
     { key: "village", label: "Village Shop", icon: Home },
     { key: "logs", label: "Activity Logs", icon: ClipboardList },
   ];
@@ -159,6 +161,7 @@ const AdminDashboard = () => {
         {tab === "wallets" && <AdminWalletManagement />}
         {tab === "logs" && <AdminActivityLogs />}
         {tab === "village" && <VillageAdminPanel />}
+        {tab === "support_chat" && <AdminSupportChat />}
       </main>
       <Footer />
     </div>
