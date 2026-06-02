@@ -1294,6 +1294,36 @@ export type Database = {
         }
         Relationships: []
       }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          from_admin: boolean
+          id: string
+          read_at: string | null
+          sender_id: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          from_admin?: boolean
+          id?: string
+          read_at?: string | null
+          sender_id: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          from_admin?: boolean
+          id?: string
+          read_at?: string | null
+          sender_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       transport_quantity_rules: {
         Row: {
           created_at: string
