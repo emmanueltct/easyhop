@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import Seo from "@/components/seo/Seo";
 
 const Wishlist = () => {
   const { user } = useAuth();

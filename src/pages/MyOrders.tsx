@@ -18,6 +18,8 @@ import DeliveryDetails from "@/components/orders/DeliveryDetails";
 import OrderRefundSummary from "@/components/orders/OrderRefundSummary";
 import { useOrderRefunds } from "@/hooks/useOrderRefunds";
 import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
+import Seo from "@/components/seo/Seo";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
@@ -162,6 +164,7 @@ const MyOrders = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <Seo title="My Orders" description="Track and confirm your SokoFresh orders." path="/my-orders" noindex />
       <Header />
       <main className="container flex-1 py-8">
         <div className="mb-8 flex items-center gap-3">
@@ -383,11 +386,7 @@ const MyOrders = () => {
                               <p className="text-xs text-muted-foreground">
                                 {item.quantity} × {item.unit_price?.toLocaleString()} RWF
                               </p>
-                              {item.note && (
-                                <p className="italic text-muted-foreground leading-snug mt-0.5" style={{ fontSize: 10 }}>
-                                  Note: {item.note}
-                                </p>
-                              )}
+                              <CartNoteDisplay note={item.note} />
                               {refunded && (
                                 <span className="mt-1 inline-block rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
                                   Refunded -{refundAmt.toLocaleString()} RWF
