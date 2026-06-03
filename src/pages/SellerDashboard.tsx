@@ -324,6 +324,7 @@ const SellerDashboard = () => {
                       <div>
                         <p className="font-medium text-foreground">{item.product_name}</p>
                         <p className="text-xs text-muted-foreground">Qty: {item.quantity} × {item.unit_price?.toLocaleString()} RWF / {item.unit_quantity || 1} {item.unit}</p>
+                        <CartNoteDisplay note={item.note} />
                       </div>
                       <span className="font-semibold text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
                     </div>

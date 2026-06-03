@@ -13,6 +13,7 @@ import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerReso
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
 import { cn } from "@/lib/utils";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 
 const PAGE_SIZE = 10;
 
