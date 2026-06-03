@@ -123,7 +123,19 @@ const SupportChatWidget = () => {
     if (open && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [open, msgs]);
+    if (open && user) {
+      const unreadIds = msgs.filter((m) => m.from_admin && !m.read_at).map((m) => m.id);
+      if (unreadIds.length) {
+        const nowIso = new Date().toISOString();
+        setMsgs((prev) => prev.map((m) => (unreadIds.includes(m.id) ? { ...m, read_at: nowIso } : m)));
+        supabase
+          .from("support_messages")
+          .update({ read_at: nowIso })
+          .in("id", unreadIds)
+          .then(() => {});
+      }
+    }
+  }, [open, msgs, user]);
 
   const send = async () => {
     if (!user) {
