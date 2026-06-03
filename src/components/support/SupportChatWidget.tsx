@@ -25,7 +25,10 @@ const SupportChatWidget = () => {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
     } catch {}
-    return { x: 20, y: 120 };
+    return {
+      x: window.innerWidth - BTN_SIZE - 20,
+      y: window.innerHeight - BTN_SIZE - 20,
+    };
   });
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
