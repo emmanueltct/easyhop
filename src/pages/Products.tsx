@@ -100,8 +100,8 @@ const Products = () => {
           <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
         </motion.div>
 
-        {/* Search */}
-        <div className="mt-6">
+        {/* Search + Sort */}
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             value={query}
@@ -109,6 +109,19 @@ const Products = () => {
             placeholder="Search products, markets or categories..."
             className="w-full rounded-xl border bg-muted/50 px-4 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
           />
+          <select
+            value={sortBy}
+            onChange={(e) => updateSort(e.target.value)}
+            aria-label="Sort products"
+            className="rounded-xl border bg-muted/50 px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background sm:w-56"
+          >
+            <option value="name-asc">Name (A–Z)</option>
+            <option value="name-desc">Name (Z–A)</option>
+            <option value="price-asc">Price (Low to High)</option>
+            <option value="price-desc">Price (High to Low)</option>
+            <option value="category">Category</option>
+            <option value="market">Market</option>
+          </select>
         </div>
 
         {/* Filters */}
