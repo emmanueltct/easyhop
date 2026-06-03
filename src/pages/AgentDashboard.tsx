@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
