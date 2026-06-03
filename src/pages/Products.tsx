@@ -13,6 +13,7 @@ const Products = () => {
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
   const [selectedMarket, setSelectedMarket] = useState("all");
   const [query, setQuery] = useState(searchParams.get("q") || "");
+  const [sortBy, setSortBy] = useState<string>(searchParams.get("sort") || "name-asc");
   const { products, loading: productsLoading } = useProducts(selectedMarket !== "all" ? selectedMarket : undefined);
   const { categories } = useCategories();
   const { markets } = useMarkets();
@@ -40,6 +41,13 @@ const Products = () => {
     setSearchParams(next, { replace: true });
   };
 
+  const updateSort = (v: string) => {
+    setSortBy(v);
+    const next = new URLSearchParams(searchParams);
+    if (v === "name-asc") next.delete("sort"); else next.set("sort", v);
+    setSearchParams(next, { replace: true });
+  };
+
   const q = query.trim().toLowerCase();
   const matchedCategoryIds = q ? categories.filter((c) => c.name.toLowerCase().includes(q)).map((c) => c.id) : [];
   const matchedMarketIds = q ? markets.filter((m) => m.name.toLowerCase().includes(q)).map((m) => m.id) : [];
@@ -54,6 +62,26 @@ const Products = () => {
       || (p.marketPrices || []).some((mp: any) => matchedMarketIds.includes(mp.marketId))
     );
   }
+
+  const minPrice = (p: any) => {
+    const prices = (p.marketPrices || []).flatMap((mp: any) => (mp.variations || []).map((v: any) => Number(v.price) || 0));
+    return prices.length ? Math.min(...prices) : Infinity;
+  };
+  const firstMarketName = (p: any) => {
+    const mid = p.marketPrices?.[0]?.marketId;
+    return markets.find((m) => m.id === mid)?.name || "";
+  };
+  filtered = [...filtered].sort((a, b) => {
+    switch (sortBy) {
+      case "name-desc": return b.name.localeCompare(a.name);
+      case "price-asc": return minPrice(a) - minPrice(b);
+      case "price-desc": return minPrice(b) - minPrice(a);
+      case "category": return (a.category || "").localeCompare(b.category || "");
+      case "market": return firstMarketName(a).localeCompare(firstMarketName(b));
+      case "name-asc":
+      default: return a.name.localeCompare(b.name);
+    }
+  });
 
   const activeCategory = categories.find((c) => c.id === selectedCategory);
   const seoTitle = activeCategory ? `${activeCategory.name} — Products` : "All Products";
@@ -72,8 +100,8 @@ const Products = () => {
           <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
         </motion.div>
 
-        {/* Search */}
-        <div className="mt-6">
+        {/* Search + Sort */}
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             value={query}
@@ -81,6 +109,19 @@ const Products = () => {
             placeholder="Search products, markets or categories..."
             className="w-full rounded-xl border bg-muted/50 px-4 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
           />
+          <select
+            value={sortBy}
+            onChange={(e) => updateSort(e.target.value)}
+            aria-label="Sort products"
+            className="rounded-xl border bg-muted/50 px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:bg-background sm:w-56"
+          >
+            <option value="name-asc">Name (A–Z)</option>
+            <option value="name-desc">Name (Z–A)</option>
+            <option value="price-asc">Price (Low to High)</option>
+            <option value="price-desc">Price (High to Low)</option>
+            <option value="category">Category</option>
+            <option value="market">Market</option>
+          </select>
         </div>
 
         {/* Filters */}

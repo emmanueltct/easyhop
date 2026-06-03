@@ -79,6 +79,7 @@ export function getOrderSnapshotItems(order: any): NormalizedOrderItem[] {
     return {
       productId: cartItem.product_id,
       productName: cartItem.product_name,
+      note: cartItem.note ?? snapshotItem.note ?? null,
       variationId: cartItem.variation_id,
       vendorProductId: cartItem.vendor_product_id || snapshotItem.vendor_product_id || null,
       quantity,

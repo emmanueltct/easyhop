@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
@@ -810,9 +811,12 @@ const AgentDashboard = () => {
 
                 <div className="space-y-2 mb-4">
                   {o.cart_snapshot.map((item: any, i: number) => (
-                    <div key={i} className="flex justify-between text-sm">
-                      <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                      <span className="font-medium text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                    <div key={i} className="text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-foreground">{item.product_name} × {item.quantity}</span>
+                        <span className="font-medium text-foreground">{((item.quantity || 1) * (item.unit_price || 0)).toLocaleString()} RWF</span>
+                      </div>
+                      <CartNoteDisplay note={item.note} />
                     </div>
                   ))}
                 </div>

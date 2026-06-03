@@ -13,6 +13,7 @@ import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerReso
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
 import { cn } from "@/lib/utils";
+import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 
 const PAGE_SIZE = 10;
 
@@ -308,6 +309,7 @@ export default function AdminOrderAnalysis() {
       }
       grouped[sellerId].items.push({
         product_name: item.productName,
+        note: item.note,
         quantity: item.quantity,
         sellerPrice: item.sellerPrice,
         buyerPrice: item.buyerPrice,
@@ -575,7 +577,7 @@ export default function AdminOrderAnalysis() {
                       <tbody>
                         {group.items.map((item: any, idx: number) => (
                           <tr key={idx} className={`border-b ${item.isRefunded ? "bg-destructive/5" : ""}`}>
-                            <td className="py-1.5">{item.product_name}</td>
+                            <td className="py-1.5">{item.product_name}<CartNoteDisplay note={item.note} /></td>
                             <td className="py-1.5 text-right">{item.quantity || 1}</td>
                             <td className="py-1.5 text-right">{item.sellerPrice.toLocaleString()}</td>
                             <td className="py-1.5 text-right">{item.buyerPrice.toLocaleString()}</td>
