@@ -379,8 +379,36 @@ const ProductDetail = () => {
                   >
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
-                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)}>
+                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
                     <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="rounded-xl"
+                    aria-label="Share product"
+                    onClick={async () => {
+                      const url = `https://easyhop.lovable.app/products/${product.id}`;
+                      const shareData = {
+                        title: product.name,
+                        text: product.description || `${product.name} on SokoFresh`,
+                        url,
+                      };
+                      try {
+                        if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
+                          await navigator.share(shareData);
+                          return;
+                        }
+                      } catch { /* fall through to copy */ }
+                      try {
+                        await navigator.clipboard.writeText(url);
+                        toast.success("Product link copied to clipboard");
+                      } catch {
+                        toast.error("Could not copy link");
+                      }
+                    }}
+                  >
+                    <Share2 className="h-5 w-5" />
                   </Button>
                 </div>
 
