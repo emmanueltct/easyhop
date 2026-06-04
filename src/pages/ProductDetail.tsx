@@ -111,22 +111,42 @@ const ProductDetail = () => {
     <div className="min-h-screen bg-background">
       <Seo
         title={product.name}
-        description={product.description || `${product.name} — fresh from ${market?.name || "your local market"} on SokoFresh.`}
+        description={
+          (product.description && product.description.trim().length > 0
+            ? product.description
+            : `${product.name} available on SokoFresh${market?.name ? ` from ${market.name}` : ""}. Order fresh, delivered to your door.`)
+        }
         path={`/products/${product.id}`}
         image={product.image_url || undefined}
+        imageAlt={product.name}
         type="product"
+        extraMeta={[
+          { property: "product:category", content: product.category },
+          ...(variation
+            ? [
+                { property: "product:price:amount", content: String(variation.price) },
+                { property: "product:price:currency", content: "RWF" },
+                {
+                  property: "product:availability",
+                  content: pricing?.status === "active" ? "in stock" : "out of stock",
+                },
+              ]
+            : []),
+        ]}
         jsonLd={{
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.name,
-          description: product.description,
+          description: product.description || `${product.name} on SokoFresh`,
           image: product.image_url ? [product.image_url] : undefined,
           category: product.category,
+          brand: { "@type": "Brand", name: market?.name || "SokoFresh" },
           offers: variation
             ? {
                 "@type": "Offer",
                 priceCurrency: "RWF",
                 price: variation.price,
+                url: `https://easyhop.lovable.app/products/${product.id}`,
                 availability:
                   pricing?.status === "active"
                     ? "https://schema.org/InStock"
