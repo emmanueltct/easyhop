@@ -388,7 +388,10 @@ const ProductDetail = () => {
                     className="rounded-xl"
                     aria-label="Share product"
                     onClick={async () => {
-                      const url = `https://easyhop.lovable.app/products/${product.id}`;
+                      // Share via the prerender endpoint so WhatsApp/Facebook/LinkedIn
+                      // fetch per-product OG tags and image. Humans get 302'd to the SPA.
+                      const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+                      const url = `https://${projectRef}.supabase.co/functions/v1/product-share?id=${product.id}`;
                       const shareData = {
                         title: product.name,
                         text: product.description || `${product.name} on SokoFresh`,
