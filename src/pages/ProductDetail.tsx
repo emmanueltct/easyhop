@@ -7,7 +7,7 @@ import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User } from "lucide-react";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
