@@ -280,14 +280,21 @@ const SellerDashboard = () => {
                     <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
                   </div>
                   {l.products?.allow_amount_request && (
-                    <p className="text-xs text-primary mt-1">💰 Buy by amount enabled</p>
+                    <p className="text-xs text-primary mt-1">
+                      💰 Buy by amount{(l.products?.min_request_amount || l.products?.max_request_amount)
+                        ? ` (${l.products?.min_request_amount?.toLocaleString() || 0}–${l.products?.max_request_amount?.toLocaleString() || "∞"} RWF)`
+                        : ""}
+                    </p>
                   )}
+                  <p className="text-[11px] text-muted-foreground mt-1">Your earning price (commission not included)</p>
                   <Button size="sm" variant="outline" className="mt-3 w-full" onClick={async () => {
                     const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
                     setEditListing({ ...l, variations: vars || [] });
                     setEditPrice(vars?.[0]?.price?.toString() || "");
                     setEditStatus(l.status);
                     setEditAllowAmount(l.products?.allow_amount_request || false);
+                    setEditMinAmount(l.products?.min_request_amount?.toString() || "");
+                    setEditMaxAmount(l.products?.max_request_amount?.toString() || "");
                   }}>
                     <Edit className="h-3 w-3 mr-1" /> Edit Price & Status
                   </Button>
