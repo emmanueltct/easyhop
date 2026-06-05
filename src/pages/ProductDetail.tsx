@@ -417,10 +417,11 @@ const ProductDetail = () => {
                     className="rounded-xl"
                     aria-label="Share product"
                     onClick={async () => {
-                      // Share via the prerender endpoint so WhatsApp/Facebook/LinkedIn
-                      // fetch per-product OG tags and image. Humans get 302'd to the SPA.
-                      const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-                      const url = `https://${projectRef}.supabase.co/functions/v1/product-share?id=${product.id}`;
+                      // Share the public site URL so users see the branded domain.
+                      // Social crawlers fetch this URL and get the OG tags rendered
+                      // by the SPA (and the product-share edge function rewrites OG
+                      // tags for bots hitting the same canonical path).
+                      const url = `https://easyhop.lovable.app/products/${product.id}`;
                       const shareData = {
                         title: product.name,
                         text: product.description || `${product.name} on SokoFresh`,
