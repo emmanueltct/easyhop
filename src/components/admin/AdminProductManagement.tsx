@@ -20,6 +20,7 @@ interface Listing { id?: string; market_id: string; seller_id: string; status: s
 interface Product {
   id: string; name: string; description: string; category_id: string | null;
   image_url: string | null; created_by: string; allow_amount_request: boolean;
+  min_request_amount: number | null; max_request_amount: number | null;
   created_at: string; category_name?: string; listings: Listing[];
 }
 
