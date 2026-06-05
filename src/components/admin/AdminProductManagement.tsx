@@ -124,10 +124,17 @@ const AdminProductManagement = () => {
 
     let productId: string;
 
+    const minAmt = form.allow_amount_request && form.min_request_amount !== "" ? Number(form.min_request_amount) : null;
+    const maxAmt = form.allow_amount_request && form.max_request_amount !== "" ? Number(form.max_request_amount) : null;
+    if (form.allow_amount_request && minAmt != null && maxAmt != null && minAmt > maxAmt) {
+      toast.error("Minimum amount cannot exceed maximum"); return;
+    }
+
     if (editingProduct) {
       const { error } = await supabase.from("products").update({
         name: form.name, description: form.description, category_id: form.category_id,
         image_url: form.image_url || null, allow_amount_request: form.allow_amount_request,
+        min_request_amount: minAmt, max_request_amount: maxAmt,
       }).eq("id", editingProduct.id);
       if (error) { toast.error(error.message); return; }
       productId = editingProduct.id;
@@ -138,6 +145,7 @@ const AdminProductManagement = () => {
       const { data, error } = await supabase.from("products").insert({
         name: form.name, description: form.description, category_id: form.category_id,
         image_url: form.image_url || null, created_by: user!.id, allow_amount_request: form.allow_amount_request,
+        min_request_amount: minAmt, max_request_amount: maxAmt,
       }).select().single();
       if (error || !data) { toast.error(error?.message || "Failed to create product"); return; }
       productId = data.id;
