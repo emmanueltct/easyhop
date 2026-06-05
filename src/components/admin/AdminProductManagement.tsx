@@ -20,6 +20,7 @@ interface Listing { id?: string; market_id: string; seller_id: string; status: s
 interface Product {
   id: string; name: string; description: string; category_id: string | null;
   image_url: string | null; created_by: string; allow_amount_request: boolean;
+  min_request_amount: number | null; max_request_amount: number | null;
   created_at: string; category_name?: string; listings: Listing[];
 }
 
@@ -40,7 +41,7 @@ const AdminProductManagement = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   // Form state
-  const [form, setForm] = useState({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false });
+  const [form, setForm] = useState({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false, min_request_amount: "" as string, max_request_amount: "" as string });
   const [listings, setListings] = useState<Listing[]>([]);
 
   const fetchAll = async () => {
@@ -123,10 +124,17 @@ const AdminProductManagement = () => {
 
     let productId: string;
 
+    const minAmt = form.allow_amount_request && form.min_request_amount !== "" ? Number(form.min_request_amount) : null;
+    const maxAmt = form.allow_amount_request && form.max_request_amount !== "" ? Number(form.max_request_amount) : null;
+    if (form.allow_amount_request && minAmt != null && maxAmt != null && minAmt > maxAmt) {
+      toast.error("Minimum amount cannot exceed maximum"); return;
+    }
+
     if (editingProduct) {
       const { error } = await supabase.from("products").update({
         name: form.name, description: form.description, category_id: form.category_id,
         image_url: form.image_url || null, allow_amount_request: form.allow_amount_request,
+        min_request_amount: minAmt, max_request_amount: maxAmt,
       }).eq("id", editingProduct.id);
       if (error) { toast.error(error.message); return; }
       productId = editingProduct.id;
@@ -137,6 +145,7 @@ const AdminProductManagement = () => {
       const { data, error } = await supabase.from("products").insert({
         name: form.name, description: form.description, category_id: form.category_id,
         image_url: form.image_url || null, created_by: user!.id, allow_amount_request: form.allow_amount_request,
+        min_request_amount: minAmt, max_request_amount: maxAmt,
       }).select().single();
       if (error || !data) { toast.error(error?.message || "Failed to create product"); return; }
       productId = data.id;
@@ -187,7 +196,7 @@ const AdminProductManagement = () => {
 
   const openEdit = (p: Product) => {
     setEditingProduct(p);
-    setForm({ name: p.name, description: p.description, category_id: p.category_id || "", image_url: p.image_url || "", allow_amount_request: p.allow_amount_request });
+    setForm({ name: p.name, description: p.description, category_id: p.category_id || "", image_url: p.image_url || "", allow_amount_request: p.allow_amount_request, min_request_amount: p.min_request_amount?.toString() || "", max_request_amount: p.max_request_amount?.toString() || "" });
     setListings(p.listings.map(l => ({
       id: l.id, market_id: l.market_id, seller_id: l.seller_id, status: l.status,
       variations: l.variations.map(v => ({
@@ -202,7 +211,7 @@ const AdminProductManagement = () => {
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false });
+    setForm({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false, min_request_amount: "", max_request_amount: "" });
     setListings([]);
     setModalOpen(true);
   };
@@ -346,6 +355,25 @@ const AdminProductManagement = () => {
               <Switch checked={form.allow_amount_request} onCheckedChange={v => setForm(f => ({ ...f, allow_amount_request: v }))} />
               <label className="text-sm font-medium text-foreground">Allow buyers to request by amount (e.g., "200 RWF worth")</label>
             </div>
+            {form.allow_amount_request && (
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <label className="text-xs font-medium text-foreground">Minimum amount (RWF)</label>
+                  <Input type="number" min={0} value={form.min_request_amount}
+                    onChange={e => setForm(f => ({ ...f, min_request_amount: e.target.value }))}
+                    placeholder="e.g. 500" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-foreground">Maximum amount (RWF)</label>
+                  <Input type="number" min={0} value={form.max_request_amount}
+                    onChange={e => setForm(f => ({ ...f, max_request_amount: e.target.value }))}
+                    placeholder="e.g. 50000" />
+                </div>
+                <p className="col-span-2 text-xs text-muted-foreground">
+                  Buyers can only request amounts in this range. Leave blank for no limit.
+                </p>
+              </div>
+            )}
 
             {/* Market Listings */}
             <div className="border-t pt-4">

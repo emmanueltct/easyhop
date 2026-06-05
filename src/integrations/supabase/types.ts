@@ -964,6 +964,8 @@ export type Database = {
           description: string
           id: string
           image_url: string | null
+          max_request_amount: number | null
+          min_request_amount: number | null
           name: string
           updated_at: string
         }
@@ -975,6 +977,8 @@ export type Database = {
           description?: string
           id?: string
           image_url?: string | null
+          max_request_amount?: number | null
+          min_request_amount?: number | null
           name: string
           updated_at?: string
         }
@@ -986,6 +990,8 @@ export type Database = {
           description?: string
           id?: string
           image_url?: string | null
+          max_request_amount?: number | null
+          min_request_amount?: number | null
           name?: string
           updated_at?: string
         }

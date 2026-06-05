@@ -28,6 +28,8 @@ export interface DbProduct {
   categoryId: string;
   image_url: string | null;
   allowAmountRequest: boolean;
+  minRequestAmount: number | null;
+  maxRequestAmount: number | null;
   createdBy: string;
   marketPrices: DbMarketPrice[];
 }
@@ -113,6 +115,8 @@ export const useProducts = (marketId?: string) => {
           categoryId: p.category_id || "",
           image_url: p.image_url,
           allowAmountRequest: p.allow_amount_request,
+          minRequestAmount: (p as any).min_request_amount ?? null,
+          maxRequestAmount: (p as any).max_request_amount ?? null,
           createdBy: p.created_by,
           marketPrices,
         };
@@ -177,6 +181,8 @@ export const useProduct = (productId: string | undefined) => {
         category: (p as any).categories?.name || "Uncategorized",
         categoryId: p.category_id || "",
         image_url: p.image_url, allowAmountRequest: p.allow_amount_request,
+        minRequestAmount: (p as any).min_request_amount ?? null,
+        maxRequestAmount: (p as any).max_request_amount ?? null,
         createdBy: p.created_by, marketPrices,
       });
       setLoading(false);

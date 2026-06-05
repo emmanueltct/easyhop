@@ -51,6 +51,8 @@ const SellerDashboard = () => {
   const [editPrice, setEditPrice] = useState("");
   const [editStatus, setEditStatus] = useState("");
   const [editAllowAmount, setEditAllowAmount] = useState(false);
+  const [editMinAmount, setEditMinAmount] = useState("");
+  const [editMaxAmount, setEditMaxAmount] = useState("");
 
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [search, setSearch] = useState("");
@@ -62,7 +64,7 @@ const SellerDashboard = () => {
     setLoading(true);
 
     const [{ data: myListings }, { data: ordersData }, { data: profiles }] = await Promise.all([
-      supabase.from("product_market_listings").select("*, products(id, name, image_url, allow_amount_request), markets(name)").eq("seller_id", user.id),
+      supabase.from("product_market_listings").select("*, products(id, name, image_url, allow_amount_request, min_request_amount, max_request_amount), markets(name)").eq("seller_id", user.id),
       supabase.from("orders").select("*").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id, full_name, email"),
     ]);
@@ -123,9 +125,18 @@ const SellerDashboard = () => {
       await supabase.from("product_variations").update({ price: Number(editPrice) }).eq("id", editListing.variations[0].id);
     }
 
-    // Update allow_amount_request on the product
+    // Update allow_amount_request + min/max on the product
     if (editListing.product_id) {
-      await supabase.from("products").update({ allow_amount_request: editAllowAmount }).eq("id", editListing.product_id);
+      const minAmt = editAllowAmount && editMinAmount !== "" ? Number(editMinAmount) : null;
+      const maxAmt = editAllowAmount && editMaxAmount !== "" ? Number(editMaxAmount) : null;
+      if (editAllowAmount && minAmt != null && maxAmt != null && minAmt > maxAmt) {
+        toast.error("Minimum amount cannot exceed maximum"); return;
+      }
+      await supabase.from("products").update({
+        allow_amount_request: editAllowAmount,
+        min_request_amount: minAmt,
+        max_request_amount: maxAmt,
+      }).eq("id", editListing.product_id);
     }
 
     toast.success("Product listing updated");
@@ -269,14 +280,21 @@ const SellerDashboard = () => {
                     <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
                   </div>
                   {l.products?.allow_amount_request && (
-                    <p className="text-xs text-primary mt-1">💰 Buy by amount enabled</p>
+                    <p className="text-xs text-primary mt-1">
+                      💰 Buy by amount{(l.products?.min_request_amount || l.products?.max_request_amount)
+                        ? ` (${l.products?.min_request_amount?.toLocaleString() || 0}–${l.products?.max_request_amount?.toLocaleString() || "∞"} RWF)`
+                        : ""}
+                    </p>
                   )}
+                  <p className="text-[11px] text-muted-foreground mt-1">Your earning price (commission not included)</p>
                   <Button size="sm" variant="outline" className="mt-3 w-full" onClick={async () => {
                     const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
                     setEditListing({ ...l, variations: vars || [] });
                     setEditPrice(vars?.[0]?.price?.toString() || "");
                     setEditStatus(l.status);
                     setEditAllowAmount(l.products?.allow_amount_request || false);
+                    setEditMinAmount(l.products?.min_request_amount?.toString() || "");
+                    setEditMaxAmount(l.products?.max_request_amount?.toString() || "");
                   }}>
                     <Edit className="h-3 w-3 mr-1" /> Edit Price & Status
                   </Button>
@@ -375,6 +393,23 @@ const SellerDashboard = () => {
               <Label>Allow Buy by Amount (e.g. "200 RWF worth")</Label>
               <Switch checked={editAllowAmount} onCheckedChange={setEditAllowAmount} />
             </div>
+            {editAllowAmount && (
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <Label className="text-xs">Min amount (RWF)</Label>
+                  <Input type="number" min={0} value={editMinAmount}
+                    onChange={e => setEditMinAmount(e.target.value)} placeholder="e.g. 500" className="mt-1" />
+                </div>
+                <div>
+                  <Label className="text-xs">Max amount (RWF)</Label>
+                  <Input type="number" min={0} value={editMaxAmount}
+                    onChange={e => setEditMaxAmount(e.target.value)} placeholder="e.g. 50000" className="mt-1" />
+                </div>
+                <p className="col-span-2 text-[11px] text-muted-foreground">
+                  Buyers will only be able to request amounts in this range. Leave blank for no limit.
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditListing(null)}>Cancel</Button>

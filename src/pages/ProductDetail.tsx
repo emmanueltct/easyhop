@@ -89,15 +89,21 @@ const ProductDetail = () => {
 
   const handleAddByAmount = () => {
     const amount = parseFloat(amountValue);
-    if (!amount || amount <= 0 || !variation || !pricing) { toast.error("Enter a valid amount"); return; }
-    const calcQty = Math.floor(amount / variation.price);
-    if (calcQty <= 0) { toast.error("Amount too low for this price"); return; }
+    if (!amount || amount <= 0 || !variation || !pricing || !rawVariation) { toast.error("Enter a valid amount"); return; }
+    const min = product.minRequestAmount;
+    const max = product.maxRequestAmount;
+    if (min != null && amount < min) { toast.error(`Minimum amount is ${min.toLocaleString()} RWF`); return; }
+    if (max != null && amount > max) { toast.error(`Maximum amount is ${max.toLocaleString()} RWF`); return; }
+    // The amount the buyer types is what the seller earns (net of platform commission).
+    // The buyer-facing total includes commission on top.
+    const buyerTotal = applyCommission(amount, selectedMarket);
+    const calcQty = Math.max(1, Math.round(amount / rawVariation.price));
     addToCart({
       productId: product.id,
-      productName: `${product.name} (~${amount} RWF worth)`,
+      productName: `${product.name} (~${amount.toLocaleString()} RWF worth)`,
       variationId: variation.id,
       marketId: selectedMarket,
-      unitPrice: variation.price,
+      unitPrice: Math.round(buyerTotal / calcQty),
       unit: variation.unit,
       unitQuantity: variation.quantity,
       quantity: calcQty,
@@ -295,21 +301,44 @@ const ProductDetail = () => {
                 >
                   <Banknote className="h-4 w-4" /> Buy by amount (e.g., 200 RWF worth)
                 </button>
-                {amountMode && (
-                  <div className="mt-2 flex items-center gap-2">
-                    <Input
-                      type="number"
-                      placeholder="Enter amount in RWF"
-                      value={amountValue}
-                      onChange={e => setAmountValue(e.target.value)}
-                      className="w-[200px]"
-                    />
-                    <span className="text-sm text-muted-foreground">RWF</span>
-                    <Button size="sm" onClick={handleAddByAmount}>
-                      <ShoppingCart className="mr-1 h-4 w-4" /> Add
-                    </Button>
-                  </div>
-                )}
+                {amountMode && (() => {
+                  const min = product.minRequestAmount;
+                  const max = product.maxRequestAmount;
+                  const entered = parseFloat(amountValue) || 0;
+                  const commission = entered > 0 ? getCommissionAmount(entered, selectedMarket) : 0;
+                  const buyerTotal = entered + commission;
+                  return (
+                    <div className="mt-2 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          min={min ?? undefined}
+                          max={max ?? undefined}
+                          placeholder={`Amount${min != null ? ` (min ${min.toLocaleString()})` : ""}${max != null ? ` (max ${max.toLocaleString()})` : ""}`}
+                          value={amountValue}
+                          onChange={e => setAmountValue(e.target.value)}
+                          className="w-[240px]"
+                        />
+                        <span className="text-sm text-muted-foreground">RWF</span>
+                        <Button size="sm" onClick={handleAddByAmount}>
+                          <ShoppingCart className="mr-1 h-4 w-4" /> Add
+                        </Button>
+                      </div>
+                      {(min != null || max != null) && (
+                        <p className="text-xs text-muted-foreground">
+                          Allowed range: {min?.toLocaleString() || 0} – {max?.toLocaleString() || "∞"} RWF
+                        </p>
+                      )}
+                      {entered > 0 && commission > 0 && (
+                        <div className="rounded-lg bg-muted/60 p-2 text-xs">
+                          <div className="flex justify-between"><span className="text-muted-foreground">Product amount</span><span>{entered.toLocaleString()} RWF</span></div>
+                          <div className="flex justify-between"><span className="text-muted-foreground">Service fee</span><span>+ {commission.toLocaleString()} RWF</span></div>
+                          <div className="flex justify-between font-semibold text-foreground"><span>You pay</span><span>{buyerTotal.toLocaleString()} RWF</span></div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -388,10 +417,11 @@ const ProductDetail = () => {
                     className="rounded-xl"
                     aria-label="Share product"
                     onClick={async () => {
-                      // Share via the prerender endpoint so WhatsApp/Facebook/LinkedIn
-                      // fetch per-product OG tags and image. Humans get 302'd to the SPA.
-                      const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-                      const url = `https://${projectRef}.supabase.co/functions/v1/product-share?id=${product.id}`;
+                      // Share the public site URL so users see the branded domain.
+                      // Social crawlers fetch this URL and get the OG tags rendered
+                      // by the SPA (and the product-share edge function rewrites OG
+                      // tags for bots hitting the same canonical path).
+                      const url = `https://easyhop.lovable.app/products/${product.id}`;
                       const shareData = {
                         title: product.name,
                         text: product.description || `${product.name} on SokoFresh`,
