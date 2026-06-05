@@ -125,9 +125,18 @@ const SellerDashboard = () => {
       await supabase.from("product_variations").update({ price: Number(editPrice) }).eq("id", editListing.variations[0].id);
     }
 
-    // Update allow_amount_request on the product
+    // Update allow_amount_request + min/max on the product
     if (editListing.product_id) {
-      await supabase.from("products").update({ allow_amount_request: editAllowAmount }).eq("id", editListing.product_id);
+      const minAmt = editAllowAmount && editMinAmount !== "" ? Number(editMinAmount) : null;
+      const maxAmt = editAllowAmount && editMaxAmount !== "" ? Number(editMaxAmount) : null;
+      if (editAllowAmount && minAmt != null && maxAmt != null && minAmt > maxAmt) {
+        toast.error("Minimum amount cannot exceed maximum"); return;
+      }
+      await supabase.from("products").update({
+        allow_amount_request: editAllowAmount,
+        min_request_amount: minAmt,
+        max_request_amount: maxAmt,
+      }).eq("id", editListing.product_id);
     }
 
     toast.success("Product listing updated");
