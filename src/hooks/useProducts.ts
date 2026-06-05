@@ -28,6 +28,8 @@ export interface DbProduct {
   categoryId: string;
   image_url: string | null;
   allowAmountRequest: boolean;
+  minRequestAmount: number | null;
+  maxRequestAmount: number | null;
   createdBy: string;
   marketPrices: DbMarketPrice[];
 }
