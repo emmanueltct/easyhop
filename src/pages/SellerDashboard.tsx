@@ -51,6 +51,8 @@ const SellerDashboard = () => {
   const [editPrice, setEditPrice] = useState("");
   const [editStatus, setEditStatus] = useState("");
   const [editAllowAmount, setEditAllowAmount] = useState(false);
+  const [editMinAmount, setEditMinAmount] = useState("");
+  const [editMaxAmount, setEditMaxAmount] = useState("");
 
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [search, setSearch] = useState("");
