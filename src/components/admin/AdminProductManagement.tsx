@@ -188,7 +188,7 @@ const AdminProductManagement = () => {
 
   const openEdit = (p: Product) => {
     setEditingProduct(p);
-    setForm({ name: p.name, description: p.description, category_id: p.category_id || "", image_url: p.image_url || "", allow_amount_request: p.allow_amount_request });
+    setForm({ name: p.name, description: p.description, category_id: p.category_id || "", image_url: p.image_url || "", allow_amount_request: p.allow_amount_request, min_request_amount: p.min_request_amount?.toString() || "", max_request_amount: p.max_request_amount?.toString() || "" });
     setListings(p.listings.map(l => ({
       id: l.id, market_id: l.market_id, seller_id: l.seller_id, status: l.status,
       variations: l.variations.map(v => ({
