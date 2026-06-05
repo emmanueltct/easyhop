@@ -89,15 +89,21 @@ const ProductDetail = () => {
 
   const handleAddByAmount = () => {
     const amount = parseFloat(amountValue);
-    if (!amount || amount <= 0 || !variation || !pricing) { toast.error("Enter a valid amount"); return; }
-    const calcQty = Math.floor(amount / variation.price);
-    if (calcQty <= 0) { toast.error("Amount too low for this price"); return; }
+    if (!amount || amount <= 0 || !variation || !pricing || !rawVariation) { toast.error("Enter a valid amount"); return; }
+    const min = product.minRequestAmount;
+    const max = product.maxRequestAmount;
+    if (min != null && amount < min) { toast.error(`Minimum amount is ${min.toLocaleString()} RWF`); return; }
+    if (max != null && amount > max) { toast.error(`Maximum amount is ${max.toLocaleString()} RWF`); return; }
+    // The amount the buyer types is what the seller earns (net of platform commission).
+    // The buyer-facing total includes commission on top.
+    const buyerTotal = applyCommission(amount, selectedMarket);
+    const calcQty = Math.max(1, Math.round(amount / rawVariation.price));
     addToCart({
       productId: product.id,
-      productName: `${product.name} (~${amount} RWF worth)`,
+      productName: `${product.name} (~${amount.toLocaleString()} RWF worth)`,
       variationId: variation.id,
       marketId: selectedMarket,
-      unitPrice: variation.price,
+      unitPrice: Math.round(buyerTotal / calcQty),
       unit: variation.unit,
       unitQuantity: variation.quantity,
       quantity: calcQty,
