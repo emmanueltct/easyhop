@@ -203,7 +203,7 @@ const AdminProductManagement = () => {
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false });
+    setForm({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false, min_request_amount: "", max_request_amount: "" });
     setListings([]);
     setModalOpen(true);
   };
