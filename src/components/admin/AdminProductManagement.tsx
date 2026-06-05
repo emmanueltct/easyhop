@@ -41,7 +41,7 @@ const AdminProductManagement = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   // Form state
-  const [form, setForm] = useState({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false });
+  const [form, setForm] = useState({ name: "", description: "", category_id: "", image_url: "", allow_amount_request: false, min_request_amount: "" as string, max_request_amount: "" as string });
   const [listings, setListings] = useState<Listing[]>([]);
 
   const fetchAll = async () => {
