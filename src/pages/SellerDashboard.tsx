@@ -64,7 +64,7 @@ const SellerDashboard = () => {
     setLoading(true);
 
     const [{ data: myListings }, { data: ordersData }, { data: profiles }] = await Promise.all([
-      supabase.from("product_market_listings").select("*, products(id, name, image_url, allow_amount_request), markets(name)").eq("seller_id", user.id),
+      supabase.from("product_market_listings").select("*, products(id, name, image_url, allow_amount_request, min_request_amount, max_request_amount), markets(name)").eq("seller_id", user.id),
       supabase.from("orders").select("*").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id, full_name, email"),
     ]);
