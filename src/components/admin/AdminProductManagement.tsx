@@ -355,6 +355,25 @@ const AdminProductManagement = () => {
               <Switch checked={form.allow_amount_request} onCheckedChange={v => setForm(f => ({ ...f, allow_amount_request: v }))} />
               <label className="text-sm font-medium text-foreground">Allow buyers to request by amount (e.g., "200 RWF worth")</label>
             </div>
+            {form.allow_amount_request && (
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <label className="text-xs font-medium text-foreground">Minimum amount (RWF)</label>
+                  <Input type="number" min={0} value={form.min_request_amount}
+                    onChange={e => setForm(f => ({ ...f, min_request_amount: e.target.value }))}
+                    placeholder="e.g. 500" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-foreground">Maximum amount (RWF)</label>
+                  <Input type="number" min={0} value={form.max_request_amount}
+                    onChange={e => setForm(f => ({ ...f, max_request_amount: e.target.value }))}
+                    placeholder="e.g. 50000" />
+                </div>
+                <p className="col-span-2 text-xs text-muted-foreground">
+                  Buyers can only request amounts in this range. Leave blank for no limit.
+                </p>
+              </div>
+            )}
 
             {/* Market Listings */}
             <div className="border-t pt-4">
