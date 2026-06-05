@@ -393,6 +393,23 @@ const SellerDashboard = () => {
               <Label>Allow Buy by Amount (e.g. "200 RWF worth")</Label>
               <Switch checked={editAllowAmount} onCheckedChange={setEditAllowAmount} />
             </div>
+            {editAllowAmount && (
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <Label className="text-xs">Min amount (RWF)</Label>
+                  <Input type="number" min={0} value={editMinAmount}
+                    onChange={e => setEditMinAmount(e.target.value)} placeholder="e.g. 500" className="mt-1" />
+                </div>
+                <div>
+                  <Label className="text-xs">Max amount (RWF)</Label>
+                  <Input type="number" min={0} value={editMaxAmount}
+                    onChange={e => setEditMaxAmount(e.target.value)} placeholder="e.g. 50000" className="mt-1" />
+                </div>
+                <p className="col-span-2 text-[11px] text-muted-foreground">
+                  Buyers will only be able to request amounts in this range. Leave blank for no limit.
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditListing(null)}>Cancel</Button>
