@@ -115,7 +115,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </div>
             )}
 
-            <div className="absolute left-2 right-12 top-9 flex flex-wrap gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100">
+            <div className="absolute left-2 right-12 top-9 flex flex-wrap gap-1">
               {currentMarketName && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm max-w-[60%] truncate">
                   <Store className="h-3 w-3 shrink-0" />
