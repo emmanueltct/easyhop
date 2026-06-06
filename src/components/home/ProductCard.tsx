@@ -1,3 +1,4 @@
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -24,11 +25,35 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const selectedMarket = marketId || product.marketPrices[0]?.marketId;
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
+
   const lowestVariation = activeVariations.length > 0
     ? activeVariations.reduce((min, v) => v.price < min.price ? v : min, activeVariations[0])
     : null;
-  const rawPrice = lowestVariation?.price || 0;
-  const lowestPrice = applyCommission(rawPrice, selectedMarket);
+
+  // Dedupe variations by unit+quantity for the selector
+  const uniqueVariations = useMemo(() => {
+    const seen = new Map<string, typeof activeVariations[number]>();
+    for (const v of activeVariations) {
+      const key = `${v.quantity} ${v.unit}`;
+      const existing = seen.get(key);
+      if (!existing || v.price < existing.price) seen.set(key, v);
+    }
+    return Array.from(seen.values());
+  }, [activeVariations]);
+
+  const [selectedVariationId, setSelectedVariationId] = useState<string | null>(
+    lowestVariation?.id ?? null
+  );
+
+  useEffect(() => {
+    setSelectedVariationId(lowestVariation?.id ?? null);
+  }, [lowestVariation?.id]);
+
+  const selectedVariation =
+    uniqueVariations.find((v) => v.id === selectedVariationId) || lowestVariation;
+
+  const rawPrice = selectedVariation?.price || 0;
+  const displayPrice = applyCommission(rawPrice, selectedMarket);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
 
@@ -37,31 +62,23 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   );
   const marketCount = availableMarketIds.length;
   const currentMarketName = markets.find((m) => m.id === selectedMarket)?.name;
-
-  const unitOptions = Array.from(
-    new Set(
-      product.marketPrices
-        .filter((mp) => mp.status === "active")
-        .flatMap((mp) => mp.variations.map((v) => `${v.quantity} ${v.unit}`))
-    )
-  );
-  const hasMultipleUnits = unitOptions.length > 1;
+  const hasMultipleSizes = uniqueVariations.length > 1;
 
   const discountInfo = pricing?.listingId
-    ? getDiscountedPrice(pricing.listingId, lowestPrice)
-    : { finalPrice: lowestPrice, hasDiscount: false, discountPercent: 0, originalPrice: lowestPrice };
+    ? getDiscountedPrice(pricing.listingId, displayPrice)
+    : { finalPrice: displayPrice, hasDiscount: false, discountPercent: 0, originalPrice: displayPrice };
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!lowestVariation || !pricing || !selectedMarket) return;
+    if (!selectedVariation || !pricing || !selectedMarket) return;
     addToCart({
       productId: product.id,
       productName: product.name,
-      variationId: lowestVariation.id,
+      variationId: selectedVariation.id,
       marketId: selectedMarket,
-      unitPrice: discountInfo.hasDiscount ? discountInfo.finalPrice : lowestPrice,
-      unit: lowestVariation.unit,
-      unitQuantity: lowestVariation.quantity,
+      unitPrice: discountInfo.hasDiscount ? discountInfo.finalPrice : displayPrice,
+      unit: selectedVariation.unit,
+      unitQuantity: selectedVariation.quantity,
     });
   };
 
@@ -92,7 +109,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <div className="flex h-full items-center justify-center text-5xl">🛒</div>
             )}
 
-            {(currentMarketName || marketCount > 1 || hasMultipleUnits) && (
+            {(currentMarketName || marketCount > 1 || hasMultipleSizes) && (
               <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
             )}
 
@@ -124,12 +141,12 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               )}
               {marketCount > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
-                  In {marketCount} markets
+                  Also in {marketCount - 1}+ market{marketCount - 1 > 1 ? "s" : ""}
                 </span>
               )}
-              {hasMultipleUnits && (
+              {hasMultipleSizes && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                  <Tag className="h-3 w-3" /> {unitOptions.length} sizes
+                  <Tag className="h-3 w-3" /> {uniqueVariations.length} sizes
                 </span>
               )}
             </div>
@@ -158,9 +175,34 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </h3>
             </div>
 
+            {hasMultipleSizes && (
+              <div className="flex flex-wrap gap-1">
+                {uniqueVariations.map((v) => {
+                  const active = v.id === (selectedVariation?.id ?? null);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setSelectedVariationId(v.id);
+                      }}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted text-muted-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      {v.quantity} {v.unit}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="flex items-end justify-between gap-2">
               <div className="min-w-0">
-                {lowestPrice > 0 ? (
+                {displayPrice > 0 && selectedVariation ? (
                   <>
                     {discountInfo.hasDiscount ? (
                       <>
@@ -174,23 +216,20 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                       </>
                     ) : (
                       <div className="text-base sm:text-lg font-extrabold text-foreground leading-none">
-                        {lowestPrice.toLocaleString()}
+                        {displayPrice.toLocaleString()}
                         <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
                       </div>
                     )}
-                    {activeVariations.length > 0 && (
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
-                        per {activeVariations[0].quantity} {activeVariations[0].unit}
-                        {marketCount > 1 && <span className="text-primary"> · from</span>}
-                      </div>
-                    )}
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      per {selectedVariation.quantity} {selectedVariation.unit}
+                    </div>
                   </>
                 ) : (
                   <span className="text-xs text-muted-foreground">No pricing yet</span>
                 )}
               </div>
 
-              {isAvailable && lowestVariation && (
+              {isAvailable && selectedVariation && (
                 <Button
                   size="sm"
                   className="rounded-xl h-9 w-9 p-0 shrink-0 shadow"
