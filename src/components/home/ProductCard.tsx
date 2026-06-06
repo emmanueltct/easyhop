@@ -1,30 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles, Layers } from "lucide-react";
-
-const CARD_SELECTION_KEY = "productCardSelections:v1";
-
-type StoredSelection = { marketId?: string; variationId?: string };
-
-const readSelections = (): Record<string, StoredSelection> => {
-  if (typeof window === "undefined") return {};
-  try {
-    return JSON.parse(sessionStorage.getItem(CARD_SELECTION_KEY) || "{}");
-  } catch {
-    return {};
-  }
-};
-
-const writeSelection = (productId: string, patch: StoredSelection) => {
-  if (typeof window === "undefined") return;
-  try {
-    const all = readSelections();
-    all[productId] = { ...all[productId], ...patch };
-    sessionStorage.setItem(CARD_SELECTION_KEY, JSON.stringify(all));
-  } catch {
-    /* ignore */
-  }
-};
+import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
