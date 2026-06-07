@@ -1,8 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles } from "lucide-react";
+import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useDiscounts } from "@/hooks/useDiscounts";
@@ -17,8 +22,9 @@ interface ProductCardProps {
 }
 
 const STORAGE_PREFIX = "pc-selection:";
+const GEO_KEY = "pc-user-geo";
 
-const readSelection = (productId: string): { marketId?: string; variationId?: string } => {
+const readSelection = (productId: string): { marketId?: string; variationId?: string; auto?: boolean } => {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + productId);
     return raw ? JSON.parse(raw) : {};
@@ -27,12 +33,58 @@ const readSelection = (productId: string): { marketId?: string; variationId?: st
   }
 };
 
-const writeSelection = (productId: string, sel: { marketId?: string; variationId?: string }) => {
+const writeSelection = (productId: string, sel: { marketId?: string; variationId?: string; auto?: boolean }) => {
   try {
     localStorage.setItem(STORAGE_PREFIX + productId, JSON.stringify(sel));
   } catch {
     /* ignore */
   }
+};
+
+const readCachedGeo = (): { lat: number; lng: number } | null => {
+  try {
+    const raw = localStorage.getItem(GEO_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.lat === "number" && typeof parsed?.lng === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const writeCachedGeo = (geo: { lat: number; lng: number }) => {
+  try { localStorage.setItem(GEO_KEY, JSON.stringify(geo)); } catch { /* ignore */ }
+};
+
+let geoRequestPromise: Promise<{ lat: number; lng: number } | null> | null = null;
+const requestGeo = (): Promise<{ lat: number; lng: number } | null> => {
+  const cached = readCachedGeo();
+  if (cached) return Promise.resolve(cached);
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+  if (geoRequestPromise) return geoRequestPromise;
+  geoRequestPromise = new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const g = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        writeCachedGeo(g);
+        resolve(g);
+      },
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
+    );
+  });
+  return geoRequestPromise;
+};
+
+const haversine = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
 };
 
 const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
@@ -54,6 +106,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     [product.marketPrices]
   );
 
+  // Initial market: explicit prop > persisted manual > persisted auto > first
   const initialMarket =
     marketId ||
     (persisted.marketId && availableMarketIds.includes(persisted.marketId)
@@ -62,10 +115,39 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     product.marketPrices[0]?.marketId;
 
   const [selectedMarket, setSelectedMarket] = useState<string | undefined>(initialMarket);
+  const [manualOverride, setManualOverride] = useState<boolean>(!!persisted.marketId && !persisted.auto);
+  const [autoApplied, setAutoApplied] = useState<boolean>(!!persisted.auto);
+  const [marketPickerOpen, setMarketPickerOpen] = useState(false);
 
   useEffect(() => {
-    setSelectedMarket(initialMarket);
-  }, [initialMarket]);
+    if (!selectedMarket) setSelectedMarket(initialMarket);
+  }, [initialMarket, selectedMarket]);
+
+  // Geolocation-based auto-select on first load (only when user hasn't overridden)
+  useEffect(() => {
+    if (manualOverride || marketId) return;
+    if (availableMarketIds.length <= 1) return;
+    if (!markets.length) return;
+    let cancelled = false;
+    requestGeo().then((geo) => {
+      if (cancelled || !geo) return;
+      const candidates = markets.filter(
+        (m) => availableMarketIds.includes(m.id) && typeof m.lat === "number" && typeof m.lng === "number"
+      );
+      if (!candidates.length) return;
+      const nearest = candidates.reduce((best, m) => {
+        const d = haversine(geo, { lat: m.lat, lng: m.lng });
+        return !best || d < best.d ? { id: m.id, d } : best;
+      }, null as { id: string; d: number } | null);
+      if (nearest && nearest.id !== selectedMarket) {
+        setSelectedMarket(nearest.id);
+        setAutoApplied(true);
+      } else if (nearest) {
+        setAutoApplied(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [markets, availableMarketIds, manualOverride, marketId, selectedMarket]);
 
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
   const activeVariations = pricing?.variations || [];
@@ -92,21 +174,24 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(initialVariationId);
 
   useEffect(() => {
-    setSelectedVariationId(initialVariationId);
-  }, [initialVariationId]);
+    setSelectedVariationId((prev) => {
+      if (prev && uniqueVariations.some((v) => v.id === prev)) return prev;
+      return lowestVariation?.id || null;
+    });
+  }, [lowestVariation?.id, uniqueVariations]);
 
   const selectedVariation =
     uniqueVariations.find((v) => v.id === selectedVariationId) || lowestVariation;
 
-  // Persist on change
   useEffect(() => {
     if (selectedMarket || selectedVariation?.id) {
       writeSelection(product.id, {
         marketId: selectedMarket,
         variationId: selectedVariation?.id,
+        auto: autoApplied && !manualOverride,
       });
     }
-  }, [product.id, selectedMarket, selectedVariation?.id]);
+  }, [product.id, selectedMarket, selectedVariation?.id, autoApplied, manualOverride]);
 
   const rawPrice = selectedVariation?.price || 0;
   const displayPrice = applyCommission(rawPrice, selectedMarket);
@@ -135,6 +220,16 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
       unitQuantity: selectedVariation.quantity,
     });
   };
+
+  const handlePickMarket = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    setSelectedMarket(id);
+    setManualOverride(true);
+    setAutoApplied(false);
+    setMarketPickerOpen(false);
+  };
+
+  const otherMarkets = markets.filter((m) => availableMarketIds.includes(m.id));
 
   return (
     <motion.div
@@ -247,22 +342,69 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           </div>
         </div>
 
-        {/* Footer: market + sizes — designed to attract */}
+        {/* Footer: market + sizes */}
         {(currentMarketName || hasMultipleSizes) && (
-          <div className="border-t bg-gradient-to-br from-muted/40 via-background to-primary/5 px-3 py-2.5 sm:px-4 space-y-2">
+          <div className="border-t border-border/60 bg-white px-3 py-2.5 sm:px-4 space-y-2.5 dark:bg-card">
             {currentMarketName && (
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                    <Store className="h-3 w-3" />
-                  </span>
-                  <span className="truncate text-[11px] font-semibold text-foreground">
-                    {currentMarketName}
-                  </span>
-                </div>
+                <Popover open={marketPickerOpen} onOpenChange={setMarketPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); if (hasMultipleMarkets) setMarketPickerOpen(true); }}
+                      className={`flex min-w-0 items-center gap-1.5 rounded-full bg-primary/5 px-2 py-1 ring-1 ring-primary/15 transition-colors ${
+                        hasMultipleMarkets ? "hover:bg-primary/10 cursor-pointer" : "cursor-default"
+                      }`}
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <Store className="h-2.5 w-2.5" />
+                      </span>
+                      <span className="truncate text-[11px] font-semibold text-foreground">
+                        {currentMarketName}
+                      </span>
+                      {autoApplied && !manualOverride && (
+                        <span title="Auto-selected nearest market" className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+                          <Navigation className="h-2 w-2" />
+                        </span>
+                      )}
+                    </button>
+                  </PopoverTrigger>
+                  {hasMultipleMarkets && (
+                    <PopoverContent
+                      className="w-56 p-1"
+                      align="start"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Choose market
+                      </div>
+                      <div className="max-h-56 overflow-auto">
+                        {otherMarkets.map((m) => {
+                          const active = m.id === selectedMarket;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={(e) => handlePickMarket(e, m.id)}
+                              className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                                active ? "bg-primary/10 text-foreground" : "hover:bg-muted text-foreground/80"
+                              }`}
+                            >
+                              <span className="flex items-center gap-1.5 truncate">
+                                <MapPin className="h-3 w-3 text-primary shrink-0" />
+                                <span className="truncate">{m.name}</span>
+                              </span>
+                              {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </PopoverContent>
+                  )}
+                </Popover>
                 {hasMultipleMarkets && (
-                  <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
-                    +{marketCount - 1} more
+                  <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+                    +{marketCount - 1}
                   </span>
                 )}
               </div>
