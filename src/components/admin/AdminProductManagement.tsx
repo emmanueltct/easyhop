@@ -65,32 +65,48 @@ const AdminProductManagement = () => {
     }
     setSellers(sellerIds.map((id: string) => ({ id, name: sellerMap[id] || "Unknown" })));
 
-    // Get listings and variations for each product
-    const productList: Product[] = [];
-    for (const prod of (prods || []) as any[]) {
-      const { data: listingsData } = await supabase.from("product_market_listings").select("*").eq("product_id", prod.id);
-      const listingsWithVars: Listing[] = [];
-      for (const l of (listingsData || []) as any[]) {
-        const [{ data: vars }, { data: discounts }] = await Promise.all([
-          supabase.from("product_variations").select("*").eq("listing_id", l.id),
-          supabase.from("product_discounts").select("*").eq("listing_id", l.id).eq("active", true).limit(1),
-        ]);
-        const market = (mkts as Market[] || []).find(m => m.id === l.market_id);
-        const activeDiscount = (discounts || [])[0] || null;
-        listingsWithVars.push({
-          ...l,
-          variations: (vars || []) as Variation[],
-          market_name: market?.name || "Unknown",
-          seller_name: sellerMap[l.seller_id] || "Unknown",
-          discount: activeDiscount,
-        });
-      }
-      const cat = (cats as Category[] || []).find(c => c.id === prod.category_id);
-      productList.push({ ...prod, category_name: cat?.name, listings: listingsWithVars });
+    // Batch fetch: all listings, all variations, all active discounts in 3 queries
+    const productIds = (prods || []).map((p: any) => p.id);
+    let allListings: any[] = [];
+    if (productIds.length > 0) {
+      const { data: ls } = await supabase.from("product_market_listings").select("*").in("product_id", productIds);
+      allListings = ls || [];
     }
+    const listingIds = allListings.map((l: any) => l.id);
+    let allVars: any[] = [];
+    let allDiscounts: any[] = [];
+    if (listingIds.length > 0) {
+      const [{ data: vs }, { data: ds }] = await Promise.all([
+        supabase.from("product_variations").select("*").in("listing_id", listingIds),
+        supabase.from("product_discounts").select("*").in("listing_id", listingIds).eq("active", true),
+      ]);
+      allVars = vs || [];
+      allDiscounts = ds || [];
+    }
+
+    const varsByListing: Record<string, any[]> = {};
+    allVars.forEach((v: any) => { (varsByListing[v.listing_id] ||= []).push(v); });
+    const discountByListing: Record<string, any> = {};
+    allDiscounts.forEach((d: any) => { if (!discountByListing[d.listing_id]) discountByListing[d.listing_id] = d; });
+    const listingsByProduct: Record<string, any[]> = {};
+    allListings.forEach((l: any) => { (listingsByProduct[l.product_id] ||= []).push(l); });
+    const marketMap = new Map(((mkts as Market[]) || []).map(m => [m.id, m.name]));
+    const catMap = new Map(((cats as Category[]) || []).map(c => [c.id, c.name]));
+
+    const productList: Product[] = ((prods || []) as any[]).map((prod: any) => {
+      const pListings = (listingsByProduct[prod.id] || []).map((l: any) => ({
+        ...l,
+        variations: (varsByListing[l.id] || []) as Variation[],
+        market_name: marketMap.get(l.market_id) || "Unknown",
+        seller_name: sellerMap[l.seller_id] || "Unknown",
+        discount: discountByListing[l.id] || null,
+      }));
+      return { ...prod, category_name: catMap.get(prod.category_id), listings: pListings };
+    });
     setProducts(productList);
     setLoading(false);
   };
+
 
   useEffect(() => { fetchAll(); }, []);
 
