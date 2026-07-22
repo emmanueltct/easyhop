@@ -793,7 +793,53 @@ const CartDrawer = () => {
               </div>
             </div>
 
-            {/* Delivery Address — hidden entirely when transport is paid on delivery */}
+            {/* Fulfillment options */}
+            <div className="space-y-2">
+              <h4 className="font-semibold text-foreground text-sm">How should we get this to you?</h4>
+              <RadioGroup value={fulfillmentType} onValueChange={(v: any) => setFulfillmentType(v)} className="grid gap-2">
+                {[
+                  { v: "deliver_self", title: "Deliver to me", desc: "I will receive the order at my address." },
+                  { v: "call_pickup", title: "Call me for pickup", desc: "We'll call to arrange when to pick it up." },
+                  { v: "deliver_other", title: "Deliver to someone else", desc: "Provide the recipient's details." },
+                  { v: "self_pickup", title: "I'll pick up from the market", desc: "No delivery needed." },
+                ].map((o) => (
+                  <label
+                    key={o.v}
+                    htmlFor={`ff-${o.v}`}
+                    className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer transition-colors ${fulfillmentType === o.v ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}
+                  >
+                    <RadioGroupItem value={o.v} id={`ff-${o.v}`} className="mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{o.title}</p>
+                      <p className="text-xs text-muted-foreground">{o.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </RadioGroup>
+              {(fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") && (
+                <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                  {fulfillmentType === "deliver_other" && (
+                    <div>
+                      <Label className="text-xs">Recipient full name</Label>
+                      <Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="e.g. Jane Uwase" className="mt-1" />
+                    </div>
+                  )}
+                  <div className={fulfillmentType === "call_pickup" ? "sm:col-span-2" : ""}>
+                    <Label className="text-xs">Phone to call</Label>
+                    <Input value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} placeholder="+250 78…" className="mt-1" />
+                  </div>
+                </div>
+              )}
+              {(fulfillmentType === "call_pickup" || fulfillmentType === "self_pickup") && (
+                <div>
+                  <Label className="text-xs">Notes (optional)</Label>
+                  <Textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Anything the vendor should know…" className="mt-1" />
+                </div>
+              )}
+            </div>
+
+            {/* Delivery Address — hidden when self-pickup / call-pickup */}
+            {(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") ? null : (
             {fees.delivery_mode === "negotiable" ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <div className="flex items-start gap-2">
