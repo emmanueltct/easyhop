@@ -327,6 +327,10 @@ const CartDrawer = () => {
     setNewAddressLabel("");
     setLocationError(null);
     setManualDistanceKm("");
+    setFulfillmentType("deliver_self");
+    setRecipientName("");
+    setRecipientPhone("");
+    setPickupNote("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -334,10 +338,19 @@ const CartDrawer = () => {
 
   const handleConfirmPayment = async () => {
     const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
-    // Address is optional when transport is paid on delivery
-    if (!transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
-    if (!transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
+    const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
+    // Address is optional when transport is paid on delivery, or when picking up
+    if (requiresAddress && !transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if (requiresAddress && !transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
       toast.error("Please provide a location description to help the driver find you");
+      return;
+    }
+    if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
+      toast.error("Please provide the recipient's name and phone");
+      return;
+    }
+    if (fulfillmentType === "call_pickup" && !recipientPhone.trim()) {
+      toast.error("Please provide a phone number to call for pickup");
       return;
     }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
