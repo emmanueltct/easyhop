@@ -460,7 +460,11 @@ const CartDrawer = () => {
         delivery_lat: finalLat,
         delivery_lng: finalLng,
         delivery_distance_km: finalDistance,
-      }).select().single();
+        fulfillment_type: fulfillmentType,
+        recipient_name: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientName.trim() || null : null,
+        recipient_phone: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientPhone.trim() || null : null,
+        pickup_note: pickupNote.trim() || null,
+      } as any).select().single();
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
 
