@@ -1022,7 +1022,7 @@ const CartDrawer = () => {
                 </div>
               )}
             </div>
-            )}
+            )
             )}
 
 
