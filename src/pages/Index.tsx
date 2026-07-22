@@ -6,6 +6,7 @@ import MarketsSection from "@/components/home/MarketsSection";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import HowItWorks from "@/components/home/HowItWorks";
 import DynamicSectionsRenderer from "@/components/home/DynamicSectionsRenderer";
+import PromotionsSection from "@/components/home/PromotionsSection";
 import Seo from "@/components/seo/Seo";
 
 const Index = () => (
@@ -25,6 +26,7 @@ const Index = () => (
     <main>
       <HeroSection />
       <CategoriesSection />
+      <PromotionsSection />
       <MarketsSection />
       <FeaturedProducts />
       <DynamicSectionsRenderer />

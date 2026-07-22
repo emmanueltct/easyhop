@@ -269,6 +269,11 @@ const CartDrawer = () => {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+  type FulfillmentType = "deliver_self" | "call_pickup" | "deliver_other" | "self_pickup";
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("deliver_self");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [pickupNote, setPickupNote] = useState("");
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
@@ -322,6 +327,10 @@ const CartDrawer = () => {
     setNewAddressLabel("");
     setLocationError(null);
     setManualDistanceKm("");
+    setFulfillmentType("deliver_self");
+    setRecipientName("");
+    setRecipientPhone("");
+    setPickupNote("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -329,10 +338,19 @@ const CartDrawer = () => {
 
   const handleConfirmPayment = async () => {
     const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
-    // Address is optional when transport is paid on delivery
-    if (!transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
-    if (!transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
+    const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
+    // Address is optional when transport is paid on delivery, or when picking up
+    if (requiresAddress && !transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if (requiresAddress && !transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
       toast.error("Please provide a location description to help the driver find you");
+      return;
+    }
+    if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
+      toast.error("Please provide the recipient's name and phone");
+      return;
+    }
+    if (fulfillmentType === "call_pickup" && !recipientPhone.trim()) {
+      toast.error("Please provide a phone number to call for pickup");
       return;
     }
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
@@ -442,7 +460,11 @@ const CartDrawer = () => {
         delivery_lat: finalLat,
         delivery_lng: finalLng,
         delivery_distance_km: finalDistance,
-      }).select().single();
+        fulfillment_type: fulfillmentType,
+        recipient_name: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientName.trim() || null : null,
+        recipient_phone: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientPhone.trim() || null : null,
+        pickup_note: pickupNote.trim() || null,
+      } as any).select().single();
 
       if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
 
@@ -771,8 +793,54 @@ const CartDrawer = () => {
               </div>
             </div>
 
-            {/* Delivery Address — hidden entirely when transport is paid on delivery */}
-            {fees.delivery_mode === "negotiable" ? (
+            {/* Fulfillment options */}
+            <div className="space-y-2">
+              <h4 className="font-semibold text-foreground text-sm">How should we get this to you?</h4>
+              <RadioGroup value={fulfillmentType} onValueChange={(v: any) => setFulfillmentType(v)} className="grid gap-2">
+                {[
+                  { v: "deliver_self", title: "Deliver to me", desc: "I will receive the order at my address." },
+                  { v: "call_pickup", title: "Call me for pickup", desc: "We'll call to arrange when to pick it up." },
+                  { v: "deliver_other", title: "Deliver to someone else", desc: "Provide the recipient's details." },
+                  { v: "self_pickup", title: "I'll pick up from the market", desc: "No delivery needed." },
+                ].map((o) => (
+                  <label
+                    key={o.v}
+                    htmlFor={`ff-${o.v}`}
+                    className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer transition-colors ${fulfillmentType === o.v ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}
+                  >
+                    <RadioGroupItem value={o.v} id={`ff-${o.v}`} className="mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{o.title}</p>
+                      <p className="text-xs text-muted-foreground">{o.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </RadioGroup>
+              {(fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") && (
+                <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                  {fulfillmentType === "deliver_other" && (
+                    <div>
+                      <Label className="text-xs">Recipient full name</Label>
+                      <Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="e.g. Jane Uwase" className="mt-1" />
+                    </div>
+                  )}
+                  <div className={fulfillmentType === "call_pickup" ? "sm:col-span-2" : ""}>
+                    <Label className="text-xs">Phone to call</Label>
+                    <Input value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} placeholder="+250 78…" className="mt-1" />
+                  </div>
+                </div>
+              )}
+              {(fulfillmentType === "call_pickup" || fulfillmentType === "self_pickup") && (
+                <div>
+                  <Label className="text-xs">Notes (optional)</Label>
+                  <Textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Anything the vendor should know…" className="mt-1" />
+                </div>
+              )}
+            </div>
+
+            {/* Delivery Address — hidden when self-pickup / call-pickup */}
+            {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
+            fees.delivery_mode === "negotiable" ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <div className="flex items-start gap-2">
                   <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
@@ -954,7 +1022,9 @@ const CartDrawer = () => {
                 </div>
               )}
             </div>
+            )
             )}
+
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
