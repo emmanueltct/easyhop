@@ -839,7 +839,8 @@ const CartDrawer = () => {
             </div>
 
             {/* Delivery Address — hidden when self-pickup / call-pickup */}
-            {(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") ? null : (
+            {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
+            (
             {fees.delivery_mode === "negotiable" ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <div className="flex items-start gap-2">
@@ -1023,6 +1024,8 @@ const CartDrawer = () => {
               )}
             </div>
             )}
+            )}
+
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
