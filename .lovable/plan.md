@@ -1,50 +1,90 @@
-# Customisation Plan
+# Plan: Delivery/Pickup, Promotions & EN/RW Multi-language
 
-Three independent additions. Existing features stay intact.
+Three independent features. Shipping them in order below.
 
-## 1. SEO metadata on every page (with product share preview)
+---
 
-- Install `react-helmet-async`, wrap `<App />` with `HelmetProvider` in `src/main.tsx`.
-- Create `src/components/seo/Seo.tsx` — a reusable component that sets `<title>`, `<meta description>`, canonical, Open Graph (`og:title`, `og:description`, `og:image`, `og:url`, `og:type`), Twitter Card (`summary_large_image`), and optional JSON-LD.
-- Drop `<Seo …>` into the main pages: `Index`, `Markets`, `MarketDetail`, `Products`, `ProductDetail`, `CMSPage`, `Login`, `Signup`, `Wishlist`, `MyOrders`, `ContactSupport`, `NotFound`.
-- For `ProductDetail`, populate `og:image` with the product's primary image and add `Product` JSON-LD (name, image, description, price) so shares on WhatsApp/Facebook show the product picture.
-- Keep the static defaults in `index.html`; Helmet overrides per route.
+## 1. Checkout delivery & recipient step
 
-## 2. Price option: optional title, description, image
+New required step on cart checkout with four modes:
 
-Admin (Market Listings & Pricing, per option row):
-- Add three optional inputs under the existing `unit / quantity / price` row of each price option:
-  - **Option title** (short, ~40 chars)
-  - **Short description** (~120 chars)
-  - **Image** — upload via existing product image bucket
-- Store on the existing `product_prices` row as new columns: `option_title text`, `option_description text`, `option_image text` (all nullable).
+- **Deliver to me** — pick a saved address or drop a GPS pin (existing `delivery_addresses` flow).
+- **Call me for pickup** — buyer's own phone from profile; agent calls when ready.
+- **Someone else will receive** — recipient name + phone + address/note (validated).
+- **Self pickup at market** — no delivery fee, no address; shows market pickup info.
 
-Product detail page:
-- In the price-options selector (already added with "image + Add to cart per option"), when an option has a title/description/image, show them inside the option card: image thumbnail on the left, title (bold) + small description below the price. If none provided, fall back to the current layout — no visual regression.
+### Data
+Add to `orders`:
+- `fulfillment_type` text: `deliver_self` | `call_pickup` | `deliver_other` | `self_pickup`
+- `recipient_name`, `recipient_phone`, `pickup_note` (nullable)
 
-Migration: `ALTER TABLE public.product_prices ADD COLUMN option_title text, ADD COLUMN option_description text, ADD COLUMN option_image text;`
+Delivery fee zeroed for `self_pickup` and `call_pickup`. Existing `delivery_address_id` / `delivery_distance_km` still used for delivery modes.
 
-## 3. Cart item note (per line)
+### UI
+- New `FulfillmentStep` component in checkout with 4 radio cards + conditional form.
+- Validation with zod (phone regex, name length, note ≤300 chars).
+- Order detail views (buyer/admin/agent/driver) show the fulfillment badge + recipient details when applicable.
 
-- Add `note text` column to `cart_items` and to `order_items` (nullable).
-- In `CartDrawer` row, add a small "Add note" icon-button next to the trash icon. Clicking opens a popover with a `<Textarea maxLength={300}>` + char counter + Save/Cancel. After saving, the note renders below the product name in **italic, 10px, muted** (`text-[10px] italic text-muted-foreground`). The button label switches to "Edit note".
-- On checkout, copy each cart item's `note` into the corresponding `order_items.note` row.
-- Display read-only note (same italic 10px style) in:
-  - `AdminOrderManagement` order details
-  - `MyOrders` order details
-  - `AgentDashboard` / order processing views where `order_items` are listed
-- Once order is placed, the note is read-only (no edit UI in order screens).
+---
 
-Migration: `ALTER TABLE public.cart_items ADD COLUMN note text; ALTER TABLE public.order_items ADD COLUMN note text;`
+## 2. Product promotions on home
 
-## Technical notes
+Fully automatic candidate detection, admin can unlist.
 
-- All new columns nullable → no backfill, no break.
-- No RLS changes needed (columns inherit existing table policies).
-- Helmet is purely client-side; existing static head in `index.html` remains the fallback for non-JS crawlers.
-- Cart note 300 limit is character-based (word counting is unreliable for mixed scripts); UI labelled "max 300 characters".
+### Data
+New table `product_promotions`:
+- `product_id`, `reason` (`discount` | `promotional` | `recommended` | `trending_today` | `trending_yesterday`)
+- `auto_generated` bool, `hidden` bool (admin unlisted), `score` int
+- Unique on `(product_id, reason)`
 
-## Out of scope
-- Re-styling the existing cart layout beyond the new note button + italic note line.
-- Rewriting admin Market Listings UI beyond adding the 3 optional fields.
-- Generating new social share images (uses existing product images).
+Nightly refresh via a Postgres function `refresh_product_promotions()` invoked by a scheduled edge function (or on-demand from admin). Rules:
+- `discount` → any product with active `product_discounts` row
+- `trending_today` / `trending_yesterday` → top N by order-item count in the last 24h / 24-48h
+- `promotional` / `recommended` → manually flagged (kept for admin curation later)
+
+### UI
+- New home section `PromotionsSection` between Categories and Markets: horizontal snap cards showing product + reason badge (color-coded).
+- New admin tab **Promotions**: list of active promotions, filter by reason, toggle `hidden`, "Refresh now" button.
+
+---
+
+## 3. Multi-language (EN default, RW switcher)
+
+Full coverage: UI strings + admin content (products, categories, markets, CMS).
+
+### Library
+- `i18next` + `react-i18next` + `i18next-browser-languagedetector`.
+- Two resource files: `src/i18n/en.json`, `src/i18n/rw.json`.
+- Language persisted in `localStorage`; switcher in header dropdown and mobile menu.
+
+### Schema additions (nullable, falls back to existing columns)
+- `products.name_rw`, `products.description_rw`
+- `categories.name_rw`
+- `markets.name_rw`, `markets.description_rw`
+- `cms_pages.title_rw`, `cms_pages.content_rw`, `cms_pages.subtitle_rw`
+- `village_products.name_rw`
+
+Existing columns remain the English source of truth. A tiny `t(row, field)` helper picks `<field>_rw` when the active language is `rw` and the value exists, else falls back.
+
+### Admin
+- Every admin form gets an optional RW field next to the EN field (product name, description, category name, market name, CMS content).
+- No migration of existing data — admins fill RW at their own pace.
+
+### UI strings
+- Migrate visible UI copy (buttons, nav, empty states, toasts) to `t('key')` in a phased sweep starting with high-traffic surfaces: Header, MobileNav, HeroSection, ProductCard, CartDrawer, Checkout, MyOrders, Login/Signup, Footer. Remaining pages migrated opportunistically.
+
+### Switcher
+- Globe icon in Header dropdown (desktop) and in mobile overlay menu.
+- Toggles between "English" and "Kinyarwanda", writes to localStorage, i18n reloads instantly.
+
+---
+
+## Order of implementation
+
+1. Migration for all three features in one call (orders columns, `product_promotions`, `_rw` columns, refresh function).
+2. i18n scaffolding + switcher + Header/MobileNav strings (foundation the other features will reuse).
+3. Checkout fulfillment step + order views.
+4. Promotions home section + admin tab + refresh function.
+5. Extend i18n coverage to remaining high-traffic pages and add RW inputs to admin forms.
+
+Not breaking existing behavior: all new columns nullable, existing flows default to `deliver_self` for legacy orders, home section only renders when promotions exist, UI stays English until admin adds RW text.
