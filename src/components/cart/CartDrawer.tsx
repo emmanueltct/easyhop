@@ -269,6 +269,11 @@ const CartDrawer = () => {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+  type FulfillmentType = "deliver_self" | "call_pickup" | "deliver_other" | "self_pickup";
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("deliver_self");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [pickupNote, setPickupNote] = useState("");
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
