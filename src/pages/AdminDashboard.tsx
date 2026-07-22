@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet, Home, Clock, MessageCircle } from "lucide-react";
+import { Shield, Users, ShoppingCart, ClipboardList, Store, BarChart3, Package, UserCheck, Tag, DollarSign, RotateCcw, FolderTree, FileText, LayoutGrid, PieChart, Percent, Receipt, Bell, Wallet, Home, Clock, MessageCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,8 +27,9 @@ import AdminNotificationsManagement from "@/components/admin/AdminNotificationsM
 import AdminWalletManagement from "@/components/admin/AdminWalletManagement";
 import VillageAdminPanel from "@/components/admin/village/VillageAdminPanel";
 import AdminSupportChat from "@/components/admin/AdminSupportChat";
+import AdminPromotions from "@/components/admin/AdminPromotions";
 
-type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "shop_settings" | "logs" | "commission_reports" | "notifications" | "wallets" | "village" | "support_chat";
+type Tab = "users" | "carts" | "orders" | "markets" | "products" | "fees" | "discounts" | "analytics" | "refunds" | "categories" | "order_analysis" | "transactions" | "cms" | "dynamic_sections" | "shop_settings" | "logs" | "commission_reports" | "notifications" | "wallets" | "village" | "support_chat" | "promotions";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -88,6 +89,7 @@ const AdminDashboard = () => {
     { key: "refunds", label: "Refunds", icon: RotateCcw },
     { key: "cms", label: "CMS Pages", icon: FileText },
     { key: "dynamic_sections", label: "Sections", icon: LayoutGrid },
+    { key: "promotions", label: "Promotions", icon: Sparkles },
     { key: "shop_settings", label: "Shop Hours", icon: Clock },
     { key: "notifications", label: "Notifications", icon: Bell },
     { key: "wallets", label: "Wallets", icon: Wallet },
@@ -157,6 +159,7 @@ const AdminDashboard = () => {
         {tab === "cms" && <AdminCMSPages />}
         {tab === "dynamic_sections" && <AdminDynamicSections />}
         {tab === "shop_settings" && <AdminShopSettings />}
+        {tab === "promotions" && <AdminPromotions />}
         {tab === "notifications" && <AdminNotificationsManagement />}
         {tab === "wallets" && <AdminWalletManagement />}
         {tab === "logs" && <AdminActivityLogs />}
