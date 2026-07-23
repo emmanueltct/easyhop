@@ -86,12 +86,16 @@ export function usePlatformFees() {
   }, []);
 
   /** Resolve the active commission rule for a given market (or global) */
-  function resolveRule(marketId?: string): CommissionRule | null {
-    if (marketId) {
-      const marketRule = rules.find(r => r.market_id === marketId);
-      if (marketRule) return marketRule;
+  function resolveRule(marketId?: string, sellerId?: string): CommissionRule | null {
+    if (marketId && sellerId) {
+      const r = rules.find(x => x.market_id === marketId && x.seller_id === sellerId);
+      if (r) return r;
     }
-    return rules.find(r => !r.market_id) || null;
+    if (marketId) {
+      const r = rules.find(x => x.market_id === marketId && !x.seller_id);
+      if (r) return r;
+    }
+    return rules.find(x => !x.market_id && !x.seller_id) || null;
   }
 
   /** Apply embedded commission markup to a product price using actual rules */

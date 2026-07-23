@@ -226,6 +226,7 @@ export default function AdminFeeConfiguration() {
     const currentRule: CommissionRule = {
       id: "preview",
       market_id: null,
+      seller_id: null,
       commission_mode: fees.commission_mode,
       rule_type: calcMethod,
       ranges: calcRanges,
