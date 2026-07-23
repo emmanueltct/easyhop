@@ -385,6 +385,9 @@ export default function AdminFeeConfiguration() {
             </Button>
           </div>
 
+          {/* Market & Seller Overrides */}
+          <CommissionScopedRules />
+
           {/* Commission Calculator Preview */}
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <div className="flex items-center gap-2">
