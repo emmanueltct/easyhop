@@ -42,11 +42,9 @@ export default function CommissionScopedRules() {
   const [ranges, setRanges] = useState<any[]>([{ percentage: 5 }]);
 
   const load = async () => {
-    const [{ data: r }, { data: m }, { data: s }] = await Promise.all([
-      supabase.from("commission_rules").select("*"),
-      supabase.from("markets").select("id, name").order("name"),
-      supabase.from("profiles").select("id, full_name, email").eq("role", "seller").order("full_name"),
-    ]);
+    const { data: r } = await supabase.from("commission_rules").select("*");
+    const { data: m } = await supabase.from("markets").select("id, name").order("name");
+    const { data: s } = await supabase.from("profiles").select("id, full_name, email").eq("role", "seller").order("full_name");
     setRules((r as CommissionRule[]) || []);
     setMarkets((m as Market[]) || []);
     setSellers((s as Seller[]) || []);
