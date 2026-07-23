@@ -89,8 +89,8 @@ export default function AdminFeeConfiguration() {
       setTransportRules((transData as any[]) || []);
       setMarkets((mkts as any[]) || []);
 
-      // Load global commission rule (market_id IS NULL) — use the first one
-      const globalRules = ((rulesData as CommissionRule[]) || []).filter(r => !r.market_id);
+      // Load global commission rule (market_id IS NULL AND seller_id IS NULL) — use the first one
+      const globalRules = ((rulesData as CommissionRule[]) || []).filter(r => !r.market_id && !r.seller_id);
       if (globalRules.length > 0) {
         const gr = globalRules[0];
         setGlobalRuleId(gr.id);
@@ -142,8 +142,8 @@ export default function AdminFeeConfiguration() {
       };
 
       if (globalRuleId) {
-        // First delete all old global rules, then insert fresh one
-        await supabase.from("commission_rules").delete().is("market_id", null);
+        // Delete previous global rule(s) — scoped to global (no market, no seller)
+        await supabase.from("commission_rules").delete().is("market_id", null).is("seller_id", null);
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
