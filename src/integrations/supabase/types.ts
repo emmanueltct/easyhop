@@ -247,13 +247,6 @@ export type Database = {
             referencedRelation: "markets"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "commission_rules_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
         ]
       }
       delivery_addresses: {
