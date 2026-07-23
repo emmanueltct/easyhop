@@ -10,7 +10,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
 import InstallAppButton from "@/components/layout/InstallAppButton";
-import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -325,7 +325,7 @@ const Header = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher compact />
+          
           <InstallAppButton />
           {user && <NotificationBell />}
           <Button variant="ghost" size="icon" className="relative" onClick={() => setIsOpen(true)}>
