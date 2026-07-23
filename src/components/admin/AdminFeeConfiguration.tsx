@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { computeCommission, commissionModeLabels, type CommissionRule, type PlatformFeesData } from "@/hooks/useCommissionCalculator";
+import CommissionScopedRules from "@/components/admin/CommissionScopedRules";
 
 interface TransportRule {
   id: string;
@@ -89,8 +90,8 @@ export default function AdminFeeConfiguration() {
       setTransportRules((transData as any[]) || []);
       setMarkets((mkts as any[]) || []);
 
-      // Load global commission rule (market_id IS NULL) — use the first one
-      const globalRules = ((rulesData as CommissionRule[]) || []).filter(r => !r.market_id);
+      // Load global commission rule (market_id IS NULL AND seller_id IS NULL) — use the first one
+      const globalRules = ((rulesData as CommissionRule[]) || []).filter(r => !r.market_id && !r.seller_id);
       if (globalRules.length > 0) {
         const gr = globalRules[0];
         setGlobalRuleId(gr.id);
@@ -142,8 +143,8 @@ export default function AdminFeeConfiguration() {
       };
 
       if (globalRuleId) {
-        // First delete all old global rules, then insert fresh one
-        await supabase.from("commission_rules").delete().is("market_id", null);
+        // Delete previous global rule(s) — scoped to global (no market, no seller)
+        await supabase.from("commission_rules").delete().is("market_id", null).is("seller_id", null);
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
@@ -226,6 +227,7 @@ export default function AdminFeeConfiguration() {
     const currentRule: CommissionRule = {
       id: "preview",
       market_id: null,
+      seller_id: null,
       commission_mode: fees.commission_mode,
       rule_type: calcMethod,
       ranges: calcRanges,
@@ -382,6 +384,9 @@ export default function AdminFeeConfiguration() {
               <Save className="mr-2 h-4 w-4" />{saving ? "Saving..." : "Save Commission Configuration"}
             </Button>
           </div>
+
+          {/* Market & Seller Overrides */}
+          <CommissionScopedRules />
 
           {/* Commission Calculator Preview */}
           <div className="rounded-xl border bg-card p-6 space-y-4">

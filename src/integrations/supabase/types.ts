@@ -216,6 +216,7 @@ export type Database = {
           market_id: string | null
           ranges: Json
           rule_type: string
+          seller_id: string | null
           updated_at: string
         }
         Insert: {
@@ -225,6 +226,7 @@ export type Database = {
           market_id?: string | null
           ranges?: Json
           rule_type?: string
+          seller_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -234,6 +236,7 @@ export type Database = {
           market_id?: string | null
           ranges?: Json
           rule_type?: string
+          seller_id?: string | null
           updated_at?: string
         }
         Relationships: [
