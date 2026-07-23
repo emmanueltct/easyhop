@@ -44,10 +44,20 @@ export default function CommissionScopedRules() {
   const load = async () => {
     const { data: r } = await supabase.from("commission_rules").select("*");
     const { data: m } = await supabase.from("markets").select("id, name").order("name");
-    const { data: s } = await supabase.from("profiles").select("id, full_name, email").eq("role", "seller").order("full_name");
+    const { data: sr } = await supabase.from("user_roles").select("user_id").eq("role", "seller");
+    const sellerIds = ((sr as any[]) || []).map(x => x.user_id);
+    let sellerRows: Seller[] = [];
+    if (sellerIds.length > 0) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("user_id, full_name, email")
+        .in("user_id", sellerIds);
+      sellerRows = ((profs as any[]) || []).map(p => ({ id: p.user_id, full_name: p.full_name, email: p.email }));
+      sellerRows.sort((a, b) => (a.full_name || a.email || "").localeCompare(b.full_name || b.email || ""));
+    }
     setRules((r as CommissionRule[]) || []);
     setMarkets((m as Market[]) || []);
-    setSellers((s as Seller[]) || []);
+    setSellers(sellerRows);
     setLoading(false);
   };
 
