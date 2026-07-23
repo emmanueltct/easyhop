@@ -4,10 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 export interface CommissionRule {
   id: string;
   market_id: string | null;
+  seller_id: string | null;
   commission_mode: string | null;
   rule_type: string;
   ranges: any;
 }
+
 
 export interface PlatformFeesData {
   commission_mode: string;
@@ -27,8 +29,10 @@ export interface PerItemData {
   unit?: string;
   unitQuantity?: number;
   sellerId?: string | null;
+  marketId?: string | null;
   priceIncludesCommission?: boolean;
 }
+
 
 export interface CommissionItemBreakdown {
   product_id?: string;
@@ -65,14 +69,18 @@ export interface CommissionResult {
   items: CommissionItemBreakdown[];
 }
 
-function resolveRule(rules: CommissionRule[], marketId?: string): CommissionRule | null {
-  if (marketId) {
-    const marketRule = rules.find((rule) => rule.market_id === marketId);
-    if (marketRule) return marketRule;
+function resolveRule(rules: CommissionRule[], marketId?: string | null, sellerId?: string | null): CommissionRule | null {
+  if (marketId && sellerId) {
+    const r = rules.find((x) => x.market_id === marketId && x.seller_id === sellerId);
+    if (r) return r;
   }
-
-  return rules.find((rule) => !rule.market_id) || null;
+  if (marketId) {
+    const r = rules.find((x) => x.market_id === marketId && !x.seller_id);
+    if (r) return r;
+  }
+  return rules.find((x) => !x.market_id && !x.seller_id) || null;
 }
+
 
 function calculateFromRule(ruleType: string, ranges: any, baseValue: number, fallbackPercent: number): number {
   if (ruleType === "global_percentage") {
