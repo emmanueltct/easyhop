@@ -216,6 +216,7 @@ export type Database = {
           market_id: string | null
           ranges: Json
           rule_type: string
+          seller_id: string | null
           updated_at: string
         }
         Insert: {
@@ -225,6 +226,7 @@ export type Database = {
           market_id?: string | null
           ranges?: Json
           rule_type?: string
+          seller_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -234,6 +236,7 @@ export type Database = {
           market_id?: string | null
           ranges?: Json
           rule_type?: string
+          seller_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -242,6 +245,13 @@ export type Database = {
             columns: ["market_id"]
             isOneToOne: false
             referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_rules_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
