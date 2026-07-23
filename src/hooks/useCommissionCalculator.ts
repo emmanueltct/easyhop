@@ -200,11 +200,23 @@ export function computeCommission(
   const buyerSharePct = Number(fees.commission_buyer_share || 0);
   const sellerSharePct = Number(fees.commission_seller_share || 0);
   const itemsInput = (perItemData || []).filter((item) => Number(item.quantity || 0) > 0);
-  const embeddedItemBreakdown = itemsInput.map((item) => {
+
+  // Per-item rule resolution — enables per-seller / per-market overrides.
+  const itemRules = itemsInput.map((item) => {
+    const r = resolveRule(rules, item.marketId ?? marketId, item.sellerId ?? null);
+    return {
+      method: r?.rule_type || method,
+      ranges: r?.ranges || ranges,
+    };
+  });
+
+  const embeddedItemBreakdown = itemsInput.map((item, i) => {
     const quantity = Number(item.quantity || 0);
+    const m = itemRules[i].method;
+    const rg = itemRules[i].ranges;
     if (mode === "embedded" && item.priceIncludesCommission) {
       const buyerPrice = Number(item.unitPrice || 0);
-      const inferred = inferEmbeddedUnitAmounts(method, ranges, buyerPrice, fallbackPct);
+      const inferred = inferEmbeddedUnitAmounts(m, rg, buyerPrice, fallbackPct);
       return {
         sellerPrice: inferred.sellerPrice,
         buyerPrice,
@@ -216,7 +228,7 @@ export function computeCommission(
 
     const sellerPrice = Number(item.unitPrice || 0);
     const commissionPerUnit = mode === "embedded"
-      ? calculateFromRule(method, ranges, sellerPrice, fallbackPct)
+      ? calculateFromRule(m, rg, sellerPrice, fallbackPct)
       : 0;
     return {
       sellerPrice,
@@ -239,11 +251,13 @@ export function computeCommission(
 
   if (itemsInput.length > 0) {
     if (mode === "embedded" || mode === "seller") {
-      itemCommissionTotals = itemsInput.map((item) => {
+      itemCommissionTotals = itemsInput.map((item, i) => {
+        const m = itemRules[i].method;
+        const rg = itemRules[i].ranges;
         if (mode === "embedded" && item.priceIncludesCommission) {
-          return inferEmbeddedUnitAmounts(method, ranges, Number(item.unitPrice || 0), fallbackPct).commission * Number(item.quantity || 0);
+          return inferEmbeddedUnitAmounts(m, rg, Number(item.unitPrice || 0), fallbackPct).commission * Number(item.quantity || 0);
         }
-        const commissionPerUnit = calculateFromRule(method, ranges, Number(item.unitPrice || 0), fallbackPct);
+        const commissionPerUnit = calculateFromRule(m, rg, Number(item.unitPrice || 0), fallbackPct);
         return commissionPerUnit * Number(item.quantity || 0);
       });
       totalCommission = itemCommissionTotals.reduce((sum, value) => sum + value, 0);
@@ -258,6 +272,7 @@ export function computeCommission(
     baseValue = orderAmount;
     totalCommission = calculateFromRule(method, ranges, baseValue, fallbackPct);
   }
+
 
   let buyerCommissionTotals = itemCommissionTotals.map(() => 0);
   let sellerCommissionTotals = itemCommissionTotals.map(() => 0);
