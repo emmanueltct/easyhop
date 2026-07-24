@@ -381,6 +381,41 @@ export function computeCommission(
   const buyerPays = sellerSubtotal + totalBuyerCommission;
   const sellerReceives = sellerSubtotal - totalSellerCommission;
 
+  // Aggregate applied rules by (marketId, sellerId) for the breakdown UI
+  const appliedMap = new Map<string, AppliedRuleSummary>();
+  itemsInput.forEach((item, idx) => {
+    const res = itemResolutions[idx];
+    const mId = item.marketId ?? marketId ?? null;
+    const sId = item.sellerId ?? null;
+    const key = `${mId || ""}|${sId || ""}`;
+    const existing = appliedMap.get(key);
+    const add = itemCommissionTotals[idx] || 0;
+    if (existing) {
+      existing.commissionTotal += add;
+    } else {
+      appliedMap.set(key, {
+        sellerId: sId,
+        marketId: mId,
+        scope: res.scope,
+        ruleId: res.rule?.id || null,
+        method: res.rule?.rule_type || method,
+        mode: res.rule?.commission_mode || mode,
+        commissionTotal: add,
+      });
+    }
+  });
+  if (appliedMap.size === 0) {
+    appliedMap.set("__order__", {
+      sellerId: null,
+      marketId: marketId || null,
+      scope: resolved.scope,
+      ruleId: rule?.id || null,
+      method,
+      mode,
+      commissionTotal: totalCommission,
+    });
+  }
+
   return {
     commissionMode: mode,
     calculationMethod: method,
@@ -394,6 +429,7 @@ export function computeCommission(
     buyerShare: mode === "shared" ? buyerSharePct : (mode === "buyer" || mode === "embedded" ? 100 : 0),
     sellerShare: mode === "shared" ? sellerSharePct : (mode === "seller" ? 100 : 0),
     items,
+    appliedRules: Array.from(appliedMap.values()),
   };
 }
 
