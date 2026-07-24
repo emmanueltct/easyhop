@@ -69,16 +69,53 @@ export interface CommissionResult {
   items: CommissionItemBreakdown[];
 }
 
-function resolveRule(rules: CommissionRule[], marketId?: string | null, sellerId?: string | null): CommissionRule | null {
+export type RuleScope = "seller-in-market" | "market" | "global" | "default";
+
+export interface ResolvedRule {
+  rule: CommissionRule | null;
+  scope: RuleScope;
+}
+
+export const scopeLabels: Record<RuleScope, string> = {
+  "seller-in-market": "Seller in Market",
+  market: "Market",
+  global: "Global",
+  default: "System Default",
+};
+
+export function resolveRuleWithScope(
+  rules: CommissionRule[],
+  marketId?: string | null,
+  sellerId?: string | null,
+  cache?: Map<string, ResolvedRule>,
+): ResolvedRule {
+  const key = `${marketId || ""}|${sellerId || ""}`;
+  if (cache?.has(key)) return cache.get(key)!;
+
+  let result: ResolvedRule = { rule: null, scope: "default" };
   if (marketId && sellerId) {
     const r = rules.find((x) => x.market_id === marketId && x.seller_id === sellerId);
-    if (r) return r;
+    if (r) result = { rule: r, scope: "seller-in-market" };
   }
-  if (marketId) {
+  if (!result.rule && marketId) {
     const r = rules.find((x) => x.market_id === marketId && !x.seller_id);
-    if (r) return r;
+    if (r) result = { rule: r, scope: "market" };
   }
-  return rules.find((x) => !x.market_id && !x.seller_id) || null;
+  if (!result.rule) {
+    const r = rules.find((x) => !x.market_id && !x.seller_id) || null;
+    if (r) result = { rule: r, scope: "global" };
+  }
+  cache?.set(key, result);
+  return result;
+}
+
+function resolveRule(
+  rules: CommissionRule[],
+  marketId?: string | null,
+  sellerId?: string | null,
+  cache?: Map<string, ResolvedRule>,
+): CommissionRule | null {
+  return resolveRuleWithScope(rules, marketId, sellerId, cache).rule;
 }
 
 
