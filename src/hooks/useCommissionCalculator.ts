@@ -433,35 +433,66 @@ export function computeCommission(
   };
 }
 
-export function useCommissionCalculator() {
-  const [fees, setFees] = useState<PlatformFeesData | null>(null);
-  const [rules, setRules] = useState<CommissionRule[]>([]);
-  const [loading, setLoading] = useState(true);
+// Module-level cache so re-mounted components don't re-fetch commission config on every navigation
+let _cachedFees: PlatformFeesData | null = null;
+let _cachedRules: CommissionRule[] | null = null;
+let _cachedAt = 0;
+let _inflight: Promise<{ fees: PlatformFeesData | null; rules: CommissionRule[] }> | null = null;
+const CACHE_TTL_MS = 60_000;
 
-  useEffect(() => {
-    const fetch = async () => {
-      const [{ data: feesData }, { data: rulesData }] = await Promise.all([
-        supabase.from("platform_fees").select("*").limit(1).single(),
-        supabase.from("commission_rules").select("*"),
-      ]);
+export function invalidateCommissionCache() {
+  _cachedFees = null;
+  _cachedRules = null;
+  _cachedAt = 0;
+}
 
-      if (feesData) {
-        setFees({
+async function loadCommissionConfig() {
+  const fresh = Date.now() - _cachedAt < CACHE_TTL_MS;
+  if (_cachedFees && _cachedRules && fresh) {
+    return { fees: _cachedFees, rules: _cachedRules };
+  }
+  if (_inflight) return _inflight;
+  _inflight = (async () => {
+    const [{ data: feesData }, { data: rulesData }] = await Promise.all([
+      supabase.from("platform_fees").select("*").limit(1).single(),
+      supabase.from("commission_rules").select("*"),
+    ]);
+    const fees: PlatformFeesData | null = feesData
+      ? {
           commission_mode: feesData.commission_mode || "buyer",
           client_fee_percent: Number(feesData.client_fee_percent),
           seller_fee_percent: Number(feesData.seller_fee_percent),
           agent_commission_percent: Number(feesData.agent_commission_percent),
           commission_buyer_share: Number(feesData.commission_buyer_share),
           commission_seller_share: Number(feesData.commission_seller_share),
-        });
-      }
+        }
+      : null;
+    const rules = (rulesData as CommissionRule[]) || [];
+    _cachedFees = fees;
+    _cachedRules = rules;
+    _cachedAt = Date.now();
+    _inflight = null;
+    return { fees, rules };
+  })();
+  return _inflight;
+}
 
-      setRules((rulesData as CommissionRule[]) || []);
+export function useCommissionCalculator() {
+  const [fees, setFees] = useState<PlatformFeesData | null>(_cachedFees);
+  const [rules, setRules] = useState<CommissionRule[]>(_cachedRules || []);
+  const [loading, setLoading] = useState(!_cachedFees);
+
+  useEffect(() => {
+    let mounted = true;
+    loadCommissionConfig().then(({ fees, rules }) => {
+      if (!mounted) return;
+      setFees(fees);
+      setRules(rules);
       setLoading(false);
-    };
-
-    fetch();
+    });
+    return () => { mounted = false; };
   }, []);
+
 
   const calculateCommission = (orderAmount: number, marketId?: string, perItemData?: PerItemData[]): CommissionResult => {
     if (!fees) {
