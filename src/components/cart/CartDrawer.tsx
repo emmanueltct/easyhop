@@ -729,6 +729,43 @@ const CartDrawer = () => {
                     </span>
                   </div>
                 </div>
+
+                {/* Live commission breakdown — shows which rule (seller-in-market / market / global) applied */}
+                {(commissionResult.appliedRules?.length || 0) > 0 && commissionResult.totalCommission > 0 && (
+                  <details className="rounded-2xl border bg-muted/20 px-3 py-2 text-xs group">
+                    <summary className="cursor-pointer list-none flex items-center justify-between text-muted-foreground font-medium">
+                      <span>Commission breakdown ({commissionResult.appliedRules!.length} rule{commissionResult.appliedRules!.length > 1 ? "s" : ""} applied)</span>
+                      <span className="text-primary group-open:rotate-180 transition-transform">▾</span>
+                    </summary>
+                    <div className="mt-2 space-y-2">
+                      {commissionResult.appliedRules!.map((r, i) => {
+                        const seller = r.sellerId ? sellerMap._names?.[r.sellerId] : null;
+                        return (
+                          <div key={i} className="rounded-lg bg-background border p-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  r.scope === "seller-in-market" ? "bg-primary/15 text-primary"
+                                  : r.scope === "market" ? "bg-accent/15 text-accent-foreground"
+                                  : "bg-muted text-muted-foreground"
+                                }`}>{scopeLabels[r.scope]}</span>
+                                {seller && <span className="text-foreground font-medium">{seller}</span>}
+                              </div>
+                              <span className="font-semibold text-foreground">{r.commissionTotal.toLocaleString()} RWF</span>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground mt-1">
+                              {commissionModeLabels[r.mode] || r.mode} · {getCalculationMethodLabel(r.method, r.mode)}
+                            </p>
+                          </div>
+                        );
+                      })}
+                      <p className="text-[10px] text-muted-foreground italic pt-1 border-t">
+                        Resolution order: seller-in-market → market → global.
+                      </p>
+                    </div>
+                  </details>
+                )}
+
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   By continuing, you agree to share your cart, profile name and phone number with the
                   business so it can confirm your order and total price, including any tax, fees and
