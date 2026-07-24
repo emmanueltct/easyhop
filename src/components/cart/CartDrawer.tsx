@@ -749,7 +749,7 @@ const CartDrawer = () => {
                                   : r.scope === "market" ? "bg-accent/15 text-accent-foreground"
                                   : "bg-muted text-muted-foreground"
                                 }`}>{scopeLabels[r.scope]}</span>
-                                {seller && <span className="text-foreground font-medium">{seller}</span>}
+                                {sellerShort && <span className="text-muted-foreground font-mono text-[10px]">seller {sellerShort}</span>}
                               </div>
                               <span className="font-semibold text-foreground">{r.commissionTotal.toLocaleString()} RWF</span>
                             </div>
