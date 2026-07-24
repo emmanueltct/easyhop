@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { computeCommission, commissionModeLabels, type CommissionRule, type PlatformFeesData } from "@/hooks/useCommissionCalculator";
 import CommissionScopedRules from "@/components/admin/CommissionScopedRules";
+import CommissionAuditHistory from "@/components/admin/CommissionAuditHistory";
+import { logCommissionRuleChange } from "@/lib/commission-audit";
 
 interface TransportRule {
   id: string;
