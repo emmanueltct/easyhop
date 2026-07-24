@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import type { CommissionRule } from "@/hooks/useCommissionCalculator";
+import { logCommissionRuleChange } from "@/lib/commission-audit";
 
 interface Market { id: string; name: string; }
 interface Seller { id: string; full_name: string | null; email?: string | null; }
