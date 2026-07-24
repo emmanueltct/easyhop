@@ -17,7 +17,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { useCommissionCalculator, commissionModeLabels } from "@/hooks/useCommissionCalculator";
+import { useCommissionCalculator, commissionModeLabels, scopeLabels, getCalculationMethodLabel } from "@/hooks/useCommissionCalculator";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { useShopStatus } from "@/hooks/useShopStatus";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
