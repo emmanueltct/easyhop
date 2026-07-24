@@ -67,6 +67,17 @@ export interface CommissionResult {
   buyerShare: number;
   sellerShare: number;
   items: CommissionItemBreakdown[];
+  appliedRules?: AppliedRuleSummary[];
+}
+
+export interface AppliedRuleSummary {
+  sellerId: string | null;
+  marketId: string | null;
+  scope: RuleScope;
+  ruleId: string | null;
+  method: string;
+  mode: string;
+  commissionTotal: number;
 }
 
 export type RuleScope = "seller-in-market" | "market" | "global" | "default";
