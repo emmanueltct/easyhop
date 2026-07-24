@@ -401,6 +401,10 @@ export default function AdminFeeConfiguration() {
           {/* Market & Seller Overrides */}
           <CommissionScopedRules />
 
+          {/* Audit history */}
+          <CommissionAuditHistory />
+
+
           {/* Commission Calculator Preview */}
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <div className="flex items-center gap-2">
