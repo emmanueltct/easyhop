@@ -239,7 +239,10 @@ export function computeCommission(
   marketId?: string,
   perItemData?: PerItemData[]
 ): CommissionResult {
-  const rule = resolveRule(rules, marketId);
+  // Resolve rules with a per-call cache — avoids repeated .find() scans on large carts
+  const ruleCache = new Map<string, ResolvedRule>();
+  const resolved = resolveRuleWithScope(rules, marketId, null, ruleCache);
+  const rule = resolved.rule;
   const mode = rule?.commission_mode || fees.commission_mode || "buyer";
   const method = rule?.rule_type || "global_percentage";
   const ranges = rule?.ranges || [];
@@ -250,13 +253,13 @@ export function computeCommission(
   const itemsInput = (perItemData || []).filter((item) => Number(item.quantity || 0) > 0);
 
   // Per-item rule resolution — enables per-seller / per-market overrides.
-  const itemRules = itemsInput.map((item) => {
-    const r = resolveRule(rules, item.marketId ?? marketId, item.sellerId ?? null);
-    return {
-      method: r?.rule_type || method,
-      ranges: r?.ranges || ranges,
-    };
-  });
+  const itemResolutions = itemsInput.map((item) =>
+    resolveRuleWithScope(rules, item.marketId ?? marketId, item.sellerId ?? null, ruleCache)
+  );
+  const itemRules = itemResolutions.map((r) => ({
+    method: r.rule?.rule_type || method,
+    ranges: r.rule?.ranges || ranges,
+  }));
 
   const embeddedItemBreakdown = itemsInput.map((item, i) => {
     const quantity = Number(item.quantity || 0);
