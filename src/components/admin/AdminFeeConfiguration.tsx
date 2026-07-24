@@ -144,16 +144,27 @@ export default function AdminFeeConfiguration() {
         ranges: calcRanges,
       };
 
+      const priorGlobal = globalRuleId ? { id: globalRuleId } : null;
       if (globalRuleId) {
         // Delete previous global rule(s) — scoped to global (no market, no seller)
         await supabase.from("commission_rules").delete().is("market_id", null).is("seller_id", null);
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
+        await logCommissionRuleChange({
+          action: "update", ruleId: newRule.id,
+          before: priorGlobal, after: newRule,
+          note: "Global commission rule updated via fee configuration",
+        });
       } else {
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
+        await logCommissionRuleChange({
+          action: "create", ruleId: newRule.id,
+          after: newRule,
+          note: "Initial global commission rule created",
+        });
       }
 
       await supabase.from("admin_activity_logs").insert({ admin_id: user!.id, action: "fee_configuration_update", reason: "Updated fees & commission config" });
