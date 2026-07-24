@@ -739,7 +739,7 @@ const CartDrawer = () => {
                     </summary>
                     <div className="mt-2 space-y-2">
                       {commissionResult.appliedRules!.map((r, i) => {
-                        const seller = r.sellerId ? sellerMap._names?.[r.sellerId] : null;
+                        const sellerShort = r.sellerId ? r.sellerId.slice(0, 6) : null;
                         return (
                           <div key={i} className="rounded-lg bg-background border p-2">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
