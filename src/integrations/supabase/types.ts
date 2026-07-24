@@ -208,6 +208,48 @@ export type Database = {
         }
         Relationships: []
       }
+      commission_rule_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          after: Json | null
+          before: Json | null
+          created_at: string
+          id: string
+          market_id: string | null
+          note: string | null
+          rule_id: string | null
+          seller_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          id?: string
+          market_id?: string | null
+          note?: string | null
+          rule_id?: string | null
+          seller_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          id?: string
+          market_id?: string | null
+          note?: string | null
+          rule_id?: string | null
+          seller_id?: string | null
+        }
+        Relationships: []
+      }
       commission_rules: {
         Row: {
           commission_mode: string | null

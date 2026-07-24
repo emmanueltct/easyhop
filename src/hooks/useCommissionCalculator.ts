@@ -67,18 +67,66 @@ export interface CommissionResult {
   buyerShare: number;
   sellerShare: number;
   items: CommissionItemBreakdown[];
+  appliedRules?: AppliedRuleSummary[];
 }
 
-function resolveRule(rules: CommissionRule[], marketId?: string | null, sellerId?: string | null): CommissionRule | null {
+export interface AppliedRuleSummary {
+  sellerId: string | null;
+  marketId: string | null;
+  scope: RuleScope;
+  ruleId: string | null;
+  method: string;
+  mode: string;
+  commissionTotal: number;
+}
+
+export type RuleScope = "seller-in-market" | "market" | "global" | "default";
+
+export interface ResolvedRule {
+  rule: CommissionRule | null;
+  scope: RuleScope;
+}
+
+export const scopeLabels: Record<RuleScope, string> = {
+  "seller-in-market": "Seller in Market",
+  market: "Market",
+  global: "Global",
+  default: "System Default",
+};
+
+export function resolveRuleWithScope(
+  rules: CommissionRule[],
+  marketId?: string | null,
+  sellerId?: string | null,
+  cache?: Map<string, ResolvedRule>,
+): ResolvedRule {
+  const key = `${marketId || ""}|${sellerId || ""}`;
+  if (cache?.has(key)) return cache.get(key)!;
+
+  let result: ResolvedRule = { rule: null, scope: "default" };
   if (marketId && sellerId) {
     const r = rules.find((x) => x.market_id === marketId && x.seller_id === sellerId);
-    if (r) return r;
+    if (r) result = { rule: r, scope: "seller-in-market" };
   }
-  if (marketId) {
+  if (!result.rule && marketId) {
     const r = rules.find((x) => x.market_id === marketId && !x.seller_id);
-    if (r) return r;
+    if (r) result = { rule: r, scope: "market" };
   }
-  return rules.find((x) => !x.market_id && !x.seller_id) || null;
+  if (!result.rule) {
+    const r = rules.find((x) => !x.market_id && !x.seller_id) || null;
+    if (r) result = { rule: r, scope: "global" };
+  }
+  cache?.set(key, result);
+  return result;
+}
+
+function resolveRule(
+  rules: CommissionRule[],
+  marketId?: string | null,
+  sellerId?: string | null,
+  cache?: Map<string, ResolvedRule>,
+): CommissionRule | null {
+  return resolveRuleWithScope(rules, marketId, sellerId, cache).rule;
 }
 
 
@@ -191,7 +239,10 @@ export function computeCommission(
   marketId?: string,
   perItemData?: PerItemData[]
 ): CommissionResult {
-  const rule = resolveRule(rules, marketId);
+  // Resolve rules with a per-call cache — avoids repeated .find() scans on large carts
+  const ruleCache = new Map<string, ResolvedRule>();
+  const resolved = resolveRuleWithScope(rules, marketId, null, ruleCache);
+  const rule = resolved.rule;
   const mode = rule?.commission_mode || fees.commission_mode || "buyer";
   const method = rule?.rule_type || "global_percentage";
   const ranges = rule?.ranges || [];
@@ -202,13 +253,13 @@ export function computeCommission(
   const itemsInput = (perItemData || []).filter((item) => Number(item.quantity || 0) > 0);
 
   // Per-item rule resolution — enables per-seller / per-market overrides.
-  const itemRules = itemsInput.map((item) => {
-    const r = resolveRule(rules, item.marketId ?? marketId, item.sellerId ?? null);
-    return {
-      method: r?.rule_type || method,
-      ranges: r?.ranges || ranges,
-    };
-  });
+  const itemResolutions = itemsInput.map((item) =>
+    resolveRuleWithScope(rules, item.marketId ?? marketId, item.sellerId ?? null, ruleCache)
+  );
+  const itemRules = itemResolutions.map((r) => ({
+    method: r.rule?.rule_type || method,
+    ranges: r.rule?.ranges || ranges,
+  }));
 
   const embeddedItemBreakdown = itemsInput.map((item, i) => {
     const quantity = Number(item.quantity || 0);
@@ -330,6 +381,41 @@ export function computeCommission(
   const buyerPays = sellerSubtotal + totalBuyerCommission;
   const sellerReceives = sellerSubtotal - totalSellerCommission;
 
+  // Aggregate applied rules by (marketId, sellerId) for the breakdown UI
+  const appliedMap = new Map<string, AppliedRuleSummary>();
+  itemsInput.forEach((item, idx) => {
+    const res = itemResolutions[idx];
+    const mId = item.marketId ?? marketId ?? null;
+    const sId = item.sellerId ?? null;
+    const key = `${mId || ""}|${sId || ""}`;
+    const existing = appliedMap.get(key);
+    const add = itemCommissionTotals[idx] || 0;
+    if (existing) {
+      existing.commissionTotal += add;
+    } else {
+      appliedMap.set(key, {
+        sellerId: sId,
+        marketId: mId,
+        scope: res.scope,
+        ruleId: res.rule?.id || null,
+        method: res.rule?.rule_type || method,
+        mode: res.rule?.commission_mode || mode,
+        commissionTotal: add,
+      });
+    }
+  });
+  if (appliedMap.size === 0) {
+    appliedMap.set("__order__", {
+      sellerId: null,
+      marketId: marketId || null,
+      scope: resolved.scope,
+      ruleId: rule?.id || null,
+      method,
+      mode,
+      commissionTotal: totalCommission,
+    });
+  }
+
   return {
     commissionMode: mode,
     calculationMethod: method,
@@ -343,38 +429,70 @@ export function computeCommission(
     buyerShare: mode === "shared" ? buyerSharePct : (mode === "buyer" || mode === "embedded" ? 100 : 0),
     sellerShare: mode === "shared" ? sellerSharePct : (mode === "seller" ? 100 : 0),
     items,
+    appliedRules: Array.from(appliedMap.values()),
   };
 }
 
-export function useCommissionCalculator() {
-  const [fees, setFees] = useState<PlatformFeesData | null>(null);
-  const [rules, setRules] = useState<CommissionRule[]>([]);
-  const [loading, setLoading] = useState(true);
+// Module-level cache so re-mounted components don't re-fetch commission config on every navigation
+let _cachedFees: PlatformFeesData | null = null;
+let _cachedRules: CommissionRule[] | null = null;
+let _cachedAt = 0;
+let _inflight: Promise<{ fees: PlatformFeesData | null; rules: CommissionRule[] }> | null = null;
+const CACHE_TTL_MS = 60_000;
 
-  useEffect(() => {
-    const fetch = async () => {
-      const [{ data: feesData }, { data: rulesData }] = await Promise.all([
-        supabase.from("platform_fees").select("*").limit(1).single(),
-        supabase.from("commission_rules").select("*"),
-      ]);
+export function invalidateCommissionCache() {
+  _cachedFees = null;
+  _cachedRules = null;
+  _cachedAt = 0;
+}
 
-      if (feesData) {
-        setFees({
+async function loadCommissionConfig() {
+  const fresh = Date.now() - _cachedAt < CACHE_TTL_MS;
+  if (_cachedFees && _cachedRules && fresh) {
+    return { fees: _cachedFees, rules: _cachedRules };
+  }
+  if (_inflight) return _inflight;
+  _inflight = (async () => {
+    const [{ data: feesData }, { data: rulesData }] = await Promise.all([
+      supabase.from("platform_fees").select("*").limit(1).single(),
+      supabase.from("commission_rules").select("*"),
+    ]);
+    const fees: PlatformFeesData | null = feesData
+      ? {
           commission_mode: feesData.commission_mode || "buyer",
           client_fee_percent: Number(feesData.client_fee_percent),
           seller_fee_percent: Number(feesData.seller_fee_percent),
           agent_commission_percent: Number(feesData.agent_commission_percent),
           commission_buyer_share: Number(feesData.commission_buyer_share),
           commission_seller_share: Number(feesData.commission_seller_share),
-        });
-      }
+        }
+      : null;
+    const rules = (rulesData as CommissionRule[]) || [];
+    _cachedFees = fees;
+    _cachedRules = rules;
+    _cachedAt = Date.now();
+    _inflight = null;
+    return { fees, rules };
+  })();
+  return _inflight;
+}
 
-      setRules((rulesData as CommissionRule[]) || []);
+export function useCommissionCalculator() {
+  const [fees, setFees] = useState<PlatformFeesData | null>(_cachedFees);
+  const [rules, setRules] = useState<CommissionRule[]>(_cachedRules || []);
+  const [loading, setLoading] = useState(!_cachedFees);
+
+  useEffect(() => {
+    let mounted = true;
+    loadCommissionConfig().then(({ fees, rules }) => {
+      if (!mounted) return;
+      setFees(fees);
+      setRules(rules);
       setLoading(false);
-    };
-
-    fetch();
+    });
+    return () => { mounted = false; };
   }, []);
+
 
   const calculateCommission = (orderAmount: number, marketId?: string, perItemData?: PerItemData[]): CommissionResult => {
     if (!fees) {

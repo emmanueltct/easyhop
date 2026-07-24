@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { computeCommission, commissionModeLabels, type CommissionRule, type PlatformFeesData } from "@/hooks/useCommissionCalculator";
 import CommissionScopedRules from "@/components/admin/CommissionScopedRules";
+import CommissionAuditHistory from "@/components/admin/CommissionAuditHistory";
+import { logCommissionRuleChange } from "@/lib/commission-audit";
 
 interface TransportRule {
   id: string;
@@ -142,16 +144,27 @@ export default function AdminFeeConfiguration() {
         ranges: calcRanges,
       };
 
+      const priorGlobal = globalRuleId ? { id: globalRuleId } : null;
       if (globalRuleId) {
         // Delete previous global rule(s) — scoped to global (no market, no seller)
         await supabase.from("commission_rules").delete().is("market_id", null).is("seller_id", null);
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
+        await logCommissionRuleChange({
+          action: "update", ruleId: newRule.id,
+          before: priorGlobal, after: newRule,
+          note: "Global commission rule updated via fee configuration",
+        });
       } else {
         const { data: newRule, error: ruleErr } = await supabase.from("commission_rules").insert(rulePayload).select().single();
         if (ruleErr) throw ruleErr;
         setGlobalRuleId(newRule.id);
+        await logCommissionRuleChange({
+          action: "create", ruleId: newRule.id,
+          after: newRule,
+          note: "Initial global commission rule created",
+        });
       }
 
       await supabase.from("admin_activity_logs").insert({ admin_id: user!.id, action: "fee_configuration_update", reason: "Updated fees & commission config" });
@@ -387,6 +400,10 @@ export default function AdminFeeConfiguration() {
 
           {/* Market & Seller Overrides */}
           <CommissionScopedRules />
+
+          {/* Audit history */}
+          <CommissionAuditHistory />
+
 
           {/* Commission Calculator Preview */}
           <div className="rounded-xl border bg-card p-6 space-y-4">
