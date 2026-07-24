@@ -116,12 +116,23 @@ export default function CommissionScopedRules() {
       ranges,
     };
     if (editId) {
+      const before = rules.find(r => r.id === editId) || null;
       const { error } = await supabase.from("commission_rules").update(payload).eq("id", editId);
       if (error) { toast.error(error.message); return; }
+      await logCommissionRuleChange({
+        action: "update", ruleId: editId,
+        marketId: payload.market_id, sellerId: payload.seller_id,
+        before, after: { id: editId, ...payload },
+      });
       toast.success("Rule updated");
     } else {
-      const { error } = await supabase.from("commission_rules").insert(payload);
+      const { data: created, error } = await supabase.from("commission_rules").insert(payload).select().single();
       if (error) { toast.error(error.message); return; }
+      await logCommissionRuleChange({
+        action: "create", ruleId: created?.id,
+        marketId: payload.market_id, sellerId: payload.seller_id,
+        after: created,
+      });
       toast.success("Rule created");
     }
     setOpen(false);
@@ -130,8 +141,14 @@ export default function CommissionScopedRules() {
 
   const remove = async (id: string) => {
     if (!confirm("Delete this commission rule?")) return;
+    const before = rules.find(r => r.id === id) || null;
     const { error } = await supabase.from("commission_rules").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
+    await logCommissionRuleChange({
+      action: "delete", ruleId: id,
+      marketId: before?.market_id, sellerId: before?.seller_id,
+      before,
+    });
     toast.success("Rule deleted");
     load();
   };
