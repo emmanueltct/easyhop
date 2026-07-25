@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
+import CommissionBreakdown from "@/components/admin/CommissionBreakdown";
 
 interface OrderRow {
   id: string;
