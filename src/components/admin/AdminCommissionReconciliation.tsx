@@ -59,7 +59,15 @@ export default function AdminCommissionReconciliation() {
         commission_buyer_share: Number((f as any).commission_buyer_share || 100),
         commission_seller_share: Number((f as any).commission_seller_share || 0),
       });
-      setOrders((o as OrderRow[]) || []);
+      const rows = ((o as any[]) || []) as OrderRow[];
+      const ids = Array.from(new Set(rows.map(r => r.user_id).filter(Boolean)));
+      if (ids.length) {
+        const { data: p } = await supabase.from("profiles").select("user_id,full_name,email").in("user_id", ids);
+        const map: Record<string, string> = {};
+        (p || []).forEach((x: any) => (map[x.user_id] = x.full_name || x.email || x.user_id.slice(0, 8)));
+        rows.forEach(r => { r.buyer_name = map[r.user_id] || r.user_id.slice(0, 8); });
+      }
+      setOrders(rows);
       setLoading(false);
     })();
   }, []);
