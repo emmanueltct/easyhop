@@ -68,7 +68,7 @@ const ProductDetail = () => {
   // The selected pricing (specific seller)
   const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
   const rawVariation = pricing?.variations[selectedVariation];
-  const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket) : 0;
+  const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket, pricing?.sellerId) : 0;
   const discountInfo = pricing?.listingId && rawVariation
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
     : { finalPrice: commissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: commissionPrice };
