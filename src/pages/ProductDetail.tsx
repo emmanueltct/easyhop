@@ -500,7 +500,7 @@ const ProductDetail = () => {
 
                       <div className="mt-3 space-y-2">
                         {mp.variations.map((v) => {
-                          const vPrice = applyCommission(v.price, mp.marketId);
+                          const vPrice = applyCommission(v.price, mp.marketId, mp.sellerId);
                           const isDisabled = mp.status !== "active";
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
