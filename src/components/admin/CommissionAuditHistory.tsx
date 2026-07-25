@@ -117,12 +117,45 @@ export default function CommissionAuditHistory() {
 
   return (
     <div className="rounded-xl border bg-card p-6 space-y-4">
-      <div>
-        <h3 className="font-medium text-foreground text-base flex items-center gap-2">
-          <History className="h-4 w-4 text-primary" /> Commission Rule History
-        </h3>
-        <p className="text-xs text-muted-foreground">Every commission rule change — who made it, when, and what changed.</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="font-medium text-foreground text-base flex items-center gap-2">
+            <History className="h-4 w-4 text-primary" /> Commission Rule History
+          </h3>
+          <p className="text-xs text-muted-foreground">Every commission rule change — who made it, when, and what changed.</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={exportCsv} disabled={!filtered.length}>
+          <Download className="mr-2 h-3.5 w-3.5" /> Export CSV
+        </Button>
       </div>
+
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div>
+          <label className="text-[10px] uppercase text-muted-foreground">From</label>
+          <Input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} />
+        </div>
+        <div>
+          <label className="text-[10px] uppercase text-muted-foreground">To</label>
+          <Input type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1); }} />
+        </div>
+        <div>
+          <label className="text-[10px] uppercase text-muted-foreground">Admin</label>
+          <Input placeholder="Search actor…" value={actor} onChange={e => { setActor(e.target.value); setPage(1); }} />
+        </div>
+        <div>
+          <label className="text-[10px] uppercase text-muted-foreground">Scope</label>
+          <Select value={scope} onValueChange={(v: any) => { setScope(v); setPage(1); }}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All scopes</SelectItem>
+              <SelectItem value="global">Global</SelectItem>
+              <SelectItem value="market">Market</SelectItem>
+              <SelectItem value="seller-in-market">Seller-in-Market</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
 
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
