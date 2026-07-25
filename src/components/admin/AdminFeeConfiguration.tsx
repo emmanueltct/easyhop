@@ -403,8 +403,16 @@ export default function AdminFeeConfiguration() {
           {/* Market & Seller Overrides */}
           <CommissionScopedRules />
 
+          {/* Rule simulator */}
+          <CommissionRuleSimulator />
+
+          {/* Reconciliation */}
+          <AdminCommissionReconciliation />
+
           {/* Audit history */}
           <CommissionAuditHistory />
+
+
 
 
           {/* Commission Calculator Preview */}
