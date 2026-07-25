@@ -96,7 +96,7 @@ const ProductDetail = () => {
     if (max != null && amount > max) { toast.error(`Maximum amount is ${max.toLocaleString()} RWF`); return; }
     // The amount the buyer types is what the seller earns (net of platform commission).
     // The buyer-facing total includes commission on top.
-    const buyerTotal = applyCommission(amount, selectedMarket);
+    const buyerTotal = applyCommission(amount, selectedMarket, pricing?.sellerId);
     const calcQty = Math.max(1, Math.round(amount / rawVariation.price));
     addToCart({
       productId: product.id,
