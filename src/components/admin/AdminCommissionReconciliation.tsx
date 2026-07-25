@@ -46,7 +46,7 @@ export default function AdminCommissionReconciliation() {
         supabase.from("platform_fees").select("*").limit(1).single(),
         supabase
           .from("orders")
-          .select("id,created_at,user_name,market_id,total,platform_fee,agent_commission,commission_snapshot,order_item_statuses(product_id,seller_id,unit_price,quantity)")
+          .select("id,created_at,user_id,market_id,total,platform_fee,agent_commission,commission_snapshot,order_item_statuses(product_id,seller_id,unit_price,quantity)")
           .order("created_at", { ascending: false })
           .limit(500),
       ]);
@@ -104,7 +104,7 @@ export default function AdminCommissionReconciliation() {
       results,
       [
         { header: "Order", accessor: r => r.order.id.slice(0, 8) },
-        { header: "Buyer", accessor: r => r.order.user_name || "—" },
+        { header: "Buyer", accessor: r => r.order.buyer_name || "—" },
         { header: "Date", accessor: r => new Date(r.order.created_at).toLocaleString() },
         { header: "Order Total", accessor: r => r.order.total },
         { header: "Stored Commission", accessor: r => r.storedCommission },
@@ -160,7 +160,7 @@ export default function AdminCommissionReconciliation() {
             {results.map(m => (
               <tr key={m.order.id} className="border-b hover:bg-muted/30">
                 <td className="px-3 py-2 font-mono text-xs">#{m.order.id.slice(0, 8)}</td>
-                <td className="px-3 py-2">{m.order.user_name || "—"}</td>
+                <td className="px-3 py-2">{m.order.buyer_name || "—"}</td>
                 <td className="px-3 py-2 text-right">{m.storedCommission.toLocaleString()}</td>
                 <td className="px-3 py-2 text-right">{m.recomputedCommission.toLocaleString()}</td>
                 <td className="px-3 py-2 text-right">
