@@ -10,12 +10,13 @@ import { exportToExcel } from "@/lib/report-export";
 interface OrderRow {
   id: string;
   created_at: string;
-  user_name: string | null;
+  user_id: string;
   market_id: string | null;
   total: number;
   platform_fee: number | null;
   agent_commission: number | null;
   commission_snapshot: any;
+  buyer_name?: string | null;
   order_item_statuses?: Array<{ product_id: string | null; seller_id: string | null; unit_price: number; quantity: number }>;
 }
 
