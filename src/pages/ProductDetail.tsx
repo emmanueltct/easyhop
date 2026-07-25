@@ -247,7 +247,7 @@ const ProductDetail = () => {
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
-                    const vCommissionPrice = applyCommission(v.price, selectedMarket);
+                    const vCommissionPrice = applyCommission(v.price, selectedMarket, pricing?.sellerId);
                     const vDiscountInfo = pricing.listingId
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
