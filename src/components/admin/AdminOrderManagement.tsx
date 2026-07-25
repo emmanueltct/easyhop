@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
+import CommissionBreakdown from "@/components/admin/CommissionBreakdown";
 
 interface OrderRow {
   id: string;
@@ -515,6 +516,15 @@ export default function AdminOrderManagement() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div>
+                  <h4 className="font-semibold text-foreground mb-2">Commission breakdown</h4>
+                  <CommissionBreakdown
+                    appliedRules={(detailOrder.commission_snapshot as any)?.applied_rules}
+                    fallbackMode={(detailOrder.commission_snapshot as any)?.commission_mode}
+                    fallbackMethod={(detailOrder.commission_snapshot as any)?.calculation_method}
+                  />
                 </div>
 
                 <div>

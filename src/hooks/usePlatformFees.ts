@@ -85,8 +85,8 @@ export function usePlatformFees() {
     fetch();
   }, []);
 
-  /** Resolve the active commission rule for a given market (or global) */
-  function resolveRule(marketId?: string, sellerId?: string): CommissionRule | null {
+  /** Resolve the active commission rule for a given market/seller scope */
+  function resolveRule(marketId?: string | null, sellerId?: string | null): CommissionRule | null {
     if (marketId && sellerId) {
       const r = rules.find(x => x.market_id === marketId && x.seller_id === sellerId);
       if (r) return r;
@@ -98,10 +98,17 @@ export function usePlatformFees() {
     return rules.find(x => !x.market_id && !x.seller_id) || null;
   }
 
-  /** Apply embedded commission markup to a product price using actual rules */
-  const applyCommission = (price: number, marketId?: string): number => {
-    if (!fees || fees.commission_mode !== "embedded") return price;
-    const rule = resolveRule(marketId);
+  /** Effective commission mode after resolving scoped overrides */
+  const effectiveMode = (marketId?: string | null, sellerId?: string | null): string => {
+    const rule = resolveRule(marketId, sellerId);
+    return rule?.commission_mode || fees?.commission_mode || "buyer";
+  };
+
+  /** Apply embedded commission markup to a product price using actual rules (scoped) */
+  const applyCommission = (price: number, marketId?: string | null, sellerId?: string | null): number => {
+    if (!fees) return price;
+    if (effectiveMode(marketId, sellerId) !== "embedded") return price;
+    const rule = resolveRule(marketId, sellerId);
     const method = rule?.rule_type || "global_percentage";
     const ranges = rule?.ranges || [];
     const fallbackPct = fees.client_fee_percent + fees.seller_fee_percent;
@@ -109,15 +116,15 @@ export function usePlatformFees() {
     return price + commission;
   };
 
-  /** Get commission amount from a price using actual rules */
-  const getCommissionAmount = (price: number, marketId?: string): number => {
+  /** Get commission amount from a price using actual rules (scoped) */
+  const getCommissionAmount = (price: number, marketId?: string | null, sellerId?: string | null): number => {
     if (!fees) return 0;
-    const rule = resolveRule(marketId);
+    const rule = resolveRule(marketId, sellerId);
     const method = rule?.rule_type || "global_percentage";
     const ranges = rule?.ranges || [];
     const fallbackPct = fees.client_fee_percent + fees.seller_fee_percent;
     return calculateFromRule(method, ranges, price, fallbackPct);
   };
 
-  return { fees, loading, applyCommission, getCommissionAmount };
+  return { fees, loading, applyCommission, getCommissionAmount, effectiveMode, resolveRule };
 }

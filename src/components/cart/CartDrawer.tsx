@@ -424,6 +424,7 @@ const CartDrawer = () => {
         buyer_share: commissionResult.buyerShare,
         seller_share: commissionResult.sellerShare,
         items: commissionResult.items as any,
+        applied_rules: commissionResult.appliedRules || [],
       };
 
       const { data: createdOrder, error } = await supabase.from("orders").insert({

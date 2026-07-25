@@ -14,6 +14,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { computeCommission, commissionModeLabels, type CommissionRule, type PlatformFeesData } from "@/hooks/useCommissionCalculator";
 import CommissionScopedRules from "@/components/admin/CommissionScopedRules";
 import CommissionAuditHistory from "@/components/admin/CommissionAuditHistory";
+import CommissionRuleSimulator from "@/components/admin/CommissionRuleSimulator";
+import AdminCommissionReconciliation from "@/components/admin/AdminCommissionReconciliation";
 import { logCommissionRuleChange } from "@/lib/commission-audit";
 
 interface TransportRule {
@@ -401,8 +403,16 @@ export default function AdminFeeConfiguration() {
           {/* Market & Seller Overrides */}
           <CommissionScopedRules />
 
+          {/* Rule simulator */}
+          <CommissionRuleSimulator />
+
+          {/* Reconciliation */}
+          <AdminCommissionReconciliation />
+
           {/* Audit history */}
           <CommissionAuditHistory />
+
+
 
 
           {/* Commission Calculator Preview */}

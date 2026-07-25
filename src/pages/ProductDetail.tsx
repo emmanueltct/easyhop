@@ -68,7 +68,7 @@ const ProductDetail = () => {
   // The selected pricing (specific seller)
   const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
   const rawVariation = pricing?.variations[selectedVariation];
-  const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket) : 0;
+  const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket, pricing?.sellerId) : 0;
   const discountInfo = pricing?.listingId && rawVariation
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
     : { finalPrice: commissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: commissionPrice };
@@ -96,7 +96,7 @@ const ProductDetail = () => {
     if (max != null && amount > max) { toast.error(`Maximum amount is ${max.toLocaleString()} RWF`); return; }
     // The amount the buyer types is what the seller earns (net of platform commission).
     // The buyer-facing total includes commission on top.
-    const buyerTotal = applyCommission(amount, selectedMarket);
+    const buyerTotal = applyCommission(amount, selectedMarket, pricing?.sellerId);
     const calcQty = Math.max(1, Math.round(amount / rawVariation.price));
     addToCart({
       productId: product.id,
@@ -247,7 +247,7 @@ const ProductDetail = () => {
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
-                    const vCommissionPrice = applyCommission(v.price, selectedMarket);
+                    const vCommissionPrice = applyCommission(v.price, selectedMarket, pricing?.sellerId);
                     const vDiscountInfo = pricing.listingId
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
@@ -500,7 +500,7 @@ const ProductDetail = () => {
 
                       <div className="mt-3 space-y-2">
                         {mp.variations.map((v) => {
-                          const vPrice = applyCommission(v.price, mp.marketId);
+                          const vPrice = applyCommission(v.price, mp.marketId, mp.sellerId);
                           const isDisabled = mp.status !== "active";
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
