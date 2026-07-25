@@ -194,7 +194,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   }, [product.id, selectedMarket, selectedVariation?.id, autoApplied, manualOverride]);
 
   const rawPrice = selectedVariation?.price || 0;
-  const displayPrice = applyCommission(rawPrice, selectedMarket);
+  const displayPrice = applyCommission(rawPrice, selectedMarket, pricing?.sellerId);
   const isAvailable = pricing?.status === "active";
   const wishlisted = isWishlisted(product.id);
 
