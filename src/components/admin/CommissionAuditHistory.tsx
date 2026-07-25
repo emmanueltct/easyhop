@@ -35,6 +35,10 @@ export default function CommissionAuditHistory() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [actor, setActor] = useState("");
+  const [scope, setScope] = useState<"all" | "global" | "market" | "seller-in-market">("all");
 
   useEffect(() => {
     (async () => {
@@ -42,7 +46,7 @@ export default function CommissionAuditHistory() {
         .from("commission_rule_audit_logs")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(500);
       const rows = (data as AuditLog[]) || [];
       setLogs(rows);
       const marketIds = Array.from(new Set(rows.map(r => r.market_id).filter(Boolean))) as string[];
@@ -63,13 +67,44 @@ export default function CommissionAuditHistory() {
     })();
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(logs.length / PAGE));
-  const paginated = logs.slice((page - 1) * PAGE, page * PAGE);
-
   const scopeLabel = (l: AuditLog) => {
     if (l.market_id && l.seller_id) return `${sellerNames[l.seller_id] || "Seller"} @ ${marketNames[l.market_id] || "Market"}`;
     if (l.market_id) return marketNames[l.market_id] || "Market";
     return "Global";
+  };
+
+  const scopeOf = (l: AuditLog): "global" | "market" | "seller-in-market" =>
+    l.market_id && l.seller_id ? "seller-in-market" : l.market_id ? "market" : "global";
+
+  const filtered = useMemo(() => {
+    return logs.filter(l => {
+      if (from && new Date(l.created_at) < new Date(from)) return false;
+      if (to && new Date(l.created_at) > new Date(to + "T23:59:59")) return false;
+      if (actor && !(l.actor_name || "").toLowerCase().includes(actor.toLowerCase())) return false;
+      if (scope !== "all" && scopeOf(l) !== scope) return false;
+      return true;
+    });
+  }, [logs, from, to, actor, scope]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const paginated = filtered.slice((page - 1) * PAGE, page * PAGE);
+
+  const exportCsv = () => {
+    exportToExcel(
+      filtered,
+      [
+        { header: "When", accessor: r => new Date(r.created_at).toLocaleString() },
+        { header: "Admin", accessor: r => r.actor_name || "" },
+        { header: "Action", accessor: r => r.action },
+        { header: "Scope", accessor: r => scopeOf(r) },
+        { header: "Market", accessor: r => (r.market_id ? marketNames[r.market_id] || r.market_id : "") },
+        { header: "Seller", accessor: r => (r.seller_id ? sellerNames[r.seller_id] || r.seller_id : "") },
+        { header: "Before", accessor: r => (r.before ? JSON.stringify(r.before) : "") },
+        { header: "After", accessor: r => (r.after ? JSON.stringify(r.after) : "") },
+        { header: "Note", accessor: r => r.note || "" },
+      ],
+      `commission-audit-${new Date().toISOString().slice(0, 10)}`,
+    );
   };
 
   if (loading) {
