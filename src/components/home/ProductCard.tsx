@@ -14,6 +14,7 @@ import { useDiscounts } from "@/hooks/useDiscounts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useMarkets } from "@/hooks/useMarkets";
 import type { DbProduct } from "@/hooks/useProducts";
+import { usePromotedProducts, PROMO_REASON_LABELS } from "@/hooks/usePromotedProducts";
 
 interface ProductCardProps {
   product: DbProduct;
@@ -93,6 +94,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const { getDiscountedPrice } = useDiscounts();
   const { applyCommission } = usePlatformFees();
   const { markets } = useMarkets();
+  const promoted = usePromotedProducts();
+  const promoReason = promoted[product.id];
 
   const persisted = useMemo(() => readSelection(product.id), [product.id]);
 
@@ -195,7 +198,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
   const rawPrice = selectedVariation?.price || 0;
   const displayPrice = applyCommission(rawPrice, selectedMarket, pricing?.sellerId);
-  const isAvailable = pricing?.status === "active";
+  const isClosed = !!pricing?.closed;
+  const isAvailable = pricing?.status === "active" && !isClosed;
   const wishlisted = isWishlisted(product.id);
 
   const marketCount = availableMarketIds.length;
@@ -260,7 +264,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           {pricing && !isAvailable && (
             <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
               <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
-                {pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
+                {isClosed ? "Seller closed" : pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
               </span>
             </div>
           )}
@@ -268,6 +272,11 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           {discountInfo.hasDiscount && (
             <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
               <Sparkles className="h-3 w-3" /> {discountInfo.discountPercent}% OFF
+            </div>
+          )}
+          {promoReason && (
+            <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-amber-500/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+              <Sparkles className="h-3 w-3" /> {PROMO_REASON_LABELS[promoReason] || "Promo"}
             </div>
           )}
           {product.allowAmountRequest && !discountInfo.hasDiscount && (

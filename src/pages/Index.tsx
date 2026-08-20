@@ -25,8 +25,8 @@ const Index = () => (
     <Header />
     <main>
       <HeroSection />
-      <CategoriesSection />
       <PromotionsSection />
+      <CategoriesSection />
       <MarketsSection />
       <FeaturedProducts />
       <DynamicSectionsRenderer />
