@@ -105,6 +105,8 @@ export const useProducts = (marketId?: string) => {
           sellerId: l.seller_id,
           sellerName: sellerMap[l.seller_id] || "Unknown",
           status: l.status,
+          closed: !!(l as any).closed,
+          closedNote: (l as any).closed_note ?? null,
           variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
             id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
             optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,
@@ -174,6 +176,8 @@ export const useProduct = (productId: string | undefined) => {
         sellerId: l.seller_id,
         sellerName: sellerMap[l.seller_id] || "Unknown",
         status: l.status,
+        closed: !!(l as any).closed,
+        closedNote: (l as any).closed_note ?? null,
         variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
           id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
           optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,
