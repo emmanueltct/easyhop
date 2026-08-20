@@ -17,8 +17,12 @@ export interface DbMarketPrice {
   sellerId: string;
   sellerName: string;
   status: string;
+  /** Seller temporarily closed this listing — no one can add it to a cart */
+  closed?: boolean;
+  closedNote?: string | null;
   variations: DbVariation[];
 }
+
 
 export interface DbProduct {
   id: string;
