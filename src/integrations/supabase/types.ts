@@ -791,6 +791,39 @@ export type Database = {
           },
         ]
       }
+      payment_settings: {
+        Row: {
+          allow_seller_direct: boolean
+          id: number
+          instructions: string
+          payout_mode: string
+          system_momo_name: string
+          system_momo_number: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          allow_seller_direct?: boolean
+          id?: number
+          instructions?: string
+          payout_mode?: string
+          system_momo_name?: string
+          system_momo_number?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allow_seller_direct?: boolean
+          id?: number
+          instructions?: string
+          payout_mode?: string
+          system_momo_name?: string
+          system_momo_number?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       platform_fees: {
         Row: {
           agent_commission_percent: number
@@ -909,6 +942,8 @@ export type Database = {
       }
       product_market_listings: {
         Row: {
+          closed: boolean
+          closed_note: string | null
           created_at: string
           id: string
           market_id: string
@@ -918,6 +953,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          closed?: boolean
+          closed_note?: string | null
           created_at?: string
           id?: string
           market_id: string
@@ -927,6 +964,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          closed?: boolean
+          closed_note?: string | null
           created_at?: string
           id?: string
           market_id?: string
@@ -1380,6 +1419,39 @@ export type Database = {
           processed_by?: string | null
           status?: string
           total_refund_amount?: number
+        }
+        Relationships: []
+      }
+      seller_payment_accounts: {
+        Row: {
+          approved: boolean
+          created_at: string
+          direct_payment_enabled: boolean
+          id: string
+          momo_name: string
+          momo_number: string
+          seller_id: string
+          updated_at: string
+        }
+        Insert: {
+          approved?: boolean
+          created_at?: string
+          direct_payment_enabled?: boolean
+          id?: string
+          momo_name?: string
+          momo_number?: string
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          approved?: boolean
+          created_at?: string
+          direct_payment_enabled?: boolean
+          id?: string
+          momo_name?: string
+          momo_number?: string
+          seller_id?: string
+          updated_at?: string
         }
         Relationships: []
       }
