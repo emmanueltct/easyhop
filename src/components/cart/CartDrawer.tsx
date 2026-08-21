@@ -346,7 +346,7 @@ const CartDrawer = () => {
     const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
     const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
     // Address is optional when transport is paid on delivery, or when picking up
-    if (requiresAddress && !transportPaidOnDelivery && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
+    if (requiresAddress && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
     if (requiresAddress && !transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
       toast.error("Please provide a location description to help the driver find you");
       return;
