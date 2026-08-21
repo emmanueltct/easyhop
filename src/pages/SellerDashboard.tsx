@@ -327,7 +327,34 @@ const SellerDashboard = () => {
                 </Button>
               </div>
             </div>
+            {listings.length > 0 && (
+              <div className="mb-4 rounded-xl border bg-card p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-foreground">Shop controls</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Lock all your products in one click (buyers can see them but can't add to cart), or hide them completely from the shop.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => bulkUpdate({ closed: true }, "All your products are locked")}>
+                      <Lock className="mr-1 h-3.5 w-3.5" /> Lock all
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => bulkUpdate({ closed: false }, "All your products are open")}>
+                      <Unlock className="mr-1 h-3.5 w-3.5" /> Unlock all
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => bulkUpdate({ status: "hidden" }, "All your products are hidden from the shop")}>
+                      <EyeOff className="mr-1 h-3.5 w-3.5" /> Hide all
+                    </Button>
+                    <Button size="sm" disabled={bulkBusy} onClick={() => bulkUpdate({ status: "active" }, "All your products are visible again")}>
+                      <Eye className="mr-1 h-3.5 w-3.5" /> Show all
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
               {listings.map(l => {
                 const basePrice = l.variations?.[0]?.price;
                 return (
