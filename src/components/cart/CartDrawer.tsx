@@ -21,6 +21,7 @@ import { useCommissionCalculator, commissionModeLabels, scopeLabels, getCalculat
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { useShopStatus } from "@/hooks/useShopStatus";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
+import { usePaymentSettings, useSellerPaymentAccounts, resolvePaymentTarget } from "@/hooks/usePaymentSettings";
 
 interface SavedAddress {
   id: string;
@@ -263,6 +264,11 @@ const CartDrawer = () => {
     : 0; // seller and embedded modes: buyer pays nothing extra (embedded is already in product price)
   const showCommissionToBuyer = commissionResult.commissionMode === "buyer" || commissionResult.commissionMode === "shared";
   const grandTotal = total + transportFee + buyerCommission;
+
+  const cartSellerIds = (cart?.items || []).map(i => sellerMap[i.variation_id] || sellerMap[i.product_id]).filter(Boolean) as string[];
+  const { settings: paymentSettings } = usePaymentSettings();
+  const sellerAccounts = useSellerPaymentAccounts(cartSellerIds);
+  const paymentTarget = resolvePaymentTarget(paymentSettings, sellerAccounts, cartSellerIds);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState("");
@@ -878,18 +884,21 @@ const CartDrawer = () => {
 
             {/* Delivery Address — hidden when self-pickup / call-pickup */}
             {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
-            fees.delivery_mode === "negotiable" ? (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                <div className="flex items-start gap-2">
-                  <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
-                  <div>
-                    <p className="font-semibold">Pay on Delivery</p>
-                    <p className="text-xs mt-0.5">No delivery address required here. The driver will coordinate the location with you when delivering.</p>
+            <div className="space-y-3">
+              {fees.delivery_mode === "negotiable" && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
+                    <div>
+                      <p className="font-semibold">Transport is paid on delivery</p>
+                      <p className="text-xs mt-0.5">
+                        We still need to know where to bring your order. Pick a saved address, use your current
+                        location, or describe a new one — the driver agrees the transport price with you on arrival.
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
-            <div className="space-y-3">
+              )}
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
               </h4>
@@ -1060,16 +1069,31 @@ const CartDrawer = () => {
                 </div>
               )}
             </div>
-            )
             )}
 
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
-              <p className="text-sm text-muted-foreground">Send payment to Mobile Money:</p>
-              <p className="text-2xl font-bold text-foreground tracking-wider">0788696436</p>
-              <p className="text-sm font-medium text-foreground">MUNEZERO Emmanuel</p>
+              <p className="text-sm text-muted-foreground">
+                {paymentTarget.direct ? "Send payment directly to the seller:" : "Send payment to Mobile Money:"}
+              </p>
+              {paymentTarget.number ? (
+                <>
+                  <p className="text-2xl font-bold text-foreground tracking-wider">{paymentTarget.number}</p>
+                  <p className="text-sm font-medium text-foreground">{paymentTarget.name}</p>
+                </>
+              ) : (
+                <p className="text-sm font-medium text-amber-700">
+                  No payment number configured yet — please contact support before paying.
+                </p>
+              )}
               <p className="text-lg font-bold text-primary">{grandTotal.toLocaleString()} RWF</p>
+              {paymentSettings.instructions && (
+                <p className="text-xs text-muted-foreground whitespace-pre-line">{paymentSettings.instructions}</p>
+              )}
+              {paymentTarget.direct && (
+                <p className="text-[11px] text-emerald-700">This seller collects payments on their own number.</p>
+              )}
             </div>
             <div>
               <Label className="text-sm font-medium text-foreground">Payment Transaction ID</Label>
