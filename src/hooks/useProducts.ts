@@ -77,7 +77,7 @@ export const useProducts = (marketId?: string) => {
       if (!prods) { setProducts([]); setLoading(false); return; }
 
       // Get all listings
-      let listingsQuery = supabase.from("product_market_listings").select("*");
+      let listingsQuery = supabase.from("product_market_listings").select("*").neq("status", "hidden");
       if (marketId) listingsQuery = listingsQuery.eq("market_id", marketId);
       const { data: allListings } = await listingsQuery;
 
