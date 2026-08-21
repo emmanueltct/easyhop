@@ -494,9 +494,9 @@ const ProductDetail = () => {
                         <div className="flex h-full w-full items-center justify-center text-5xl">🛒</div>
                       )}
                       <span className={`absolute right-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm ${
-                        mp.status === "active" ? "bg-primary/90 text-primary-foreground" : "bg-destructive/90 text-destructive-foreground"
+                        mp.status === "active" && !mp.closed ? "bg-primary/90 text-primary-foreground" : "bg-destructive/90 text-destructive-foreground"
                       }`}>
-                        {mp.status}
+                        {mp.closed ? "closed" : mp.status}
                       </span>
                     </div>
 
@@ -510,7 +510,7 @@ const ProductDetail = () => {
                       <div className="mt-3 space-y-2">
                         {mp.variations.map((v) => {
                           const vPrice = applyCommission(v.price, mp.marketId, mp.sellerId);
-                          const isDisabled = mp.status !== "active";
+                          const isDisabled = mp.status !== "active" || !!mp.closed;
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
                               {v.optionImage ? (
