@@ -134,7 +134,7 @@ const ProductDetail = () => {
                 { property: "product:price:currency", content: "RWF" },
                 {
                   property: "product:availability",
-                  content: pricing?.status === "active" ? "in stock" : "out of stock",
+                  content: pricing?.status === "active" && !pricing?.closed ? "in stock" : "out of stock",
                 },
               ]
             : []),
@@ -154,7 +154,7 @@ const ProductDetail = () => {
                 price: variation.price,
                 url: `https://easyhop.lovable.app/products/${product.id}`,
                 availability:
-                  pricing?.status === "active"
+                  pricing?.status === "active" && !pricing?.closed
                     ? "https://schema.org/InStock"
                     : "https://schema.org/OutOfStock",
               }
@@ -291,7 +291,7 @@ const ProductDetail = () => {
             )}
 
             {/* Amount request mode */}
-            {product.allowAmountRequest && pricing?.status === "active" && variation && (
+            {product.allowAmountRequest && pricing?.status === "active" && !pricing?.closed && variation && (
               <div className="mt-4">
                 <button
                   onClick={() => setAmountMode(!amountMode)}
@@ -387,11 +387,20 @@ const ProductDetail = () => {
                   </div>
                 </div>
 
+                {pricing?.closed && (
+                  <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p className="font-semibold">This vendor is temporarily closed</p>
+                    <p className="mt-0.5 text-xs">
+                      {pricing.closedNote || "The vendor has paused sales for this product. Try another vendor or market."}
+                    </p>
+                  </div>
+                )}
+
                 <div className="mt-4 flex gap-3">
                   <Button
                     className="flex-1 rounded-xl"
                     size="lg"
-                    disabled={pricing?.status !== "active"}
+                    disabled={pricing?.status !== "active" || !!pricing?.closed}
                     onClick={() => {
                       if (!variation) return;
                       addToCart({
