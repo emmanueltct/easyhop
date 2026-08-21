@@ -53,6 +53,12 @@ const SellerDashboard = () => {
   const [editAllowAmount, setEditAllowAmount] = useState(false);
   const [editMinAmount, setEditMinAmount] = useState("");
   const [editMaxAmount, setEditMaxAmount] = useState("");
+  const [editClosed, setEditClosed] = useState(false);
+  const [editClosedNote, setEditClosedNote] = useState("");
+
+  // Seller payment account
+  const [payAccount, setPayAccount] = useState<any>({ momo_number: "", momo_name: "", direct_payment_enabled: false, approved: false });
+  const [savingPay, setSavingPay] = useState(false);
 
   const [detailOrder, setDetailOrder] = useState<any>(null);
   const [search, setSearch] = useState("");
@@ -113,10 +119,35 @@ const SellerDashboard = () => {
 
   useEffect(() => { fetchData(); }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await (supabase as any)
+        .from("seller_payment_accounts").select("*").eq("seller_id", user.id).maybeSingle();
+      if (data) setPayAccount(data);
+    })();
+  }, [user]);
+
+  const savePaymentAccount = async () => {
+    if (!user) return;
+    setSavingPay(true);
+    const { error } = await (supabase as any).from("seller_payment_accounts").upsert({
+      seller_id: user.id,
+      momo_number: (payAccount.momo_number || "").trim(),
+      momo_name: (payAccount.momo_name || "").trim(),
+      direct_payment_enabled: !!payAccount.direct_payment_enabled,
+    }, { onConflict: "seller_id" });
+    setSavingPay(false);
+    if (error) { toast.error("Could not save payment details"); return; }
+    toast.success("Payment details saved");
+  };
+
   const handleUpdateListing = async () => {
     if (!editListing) return;
     const updates: any = {};
     if (editStatus) updates.status = editStatus;
+    updates.closed = editClosed;
+    updates.closed_note = editClosed ? (editClosedNote.trim() || null) : null;
 
     const { error } = await supabase.from("product_market_listings").update(updates).eq("id", editListing.id);
     if (error) { toast.error("Failed to update listing"); return; }
@@ -264,6 +295,38 @@ const SellerDashboard = () => {
 
         {tab === "products" && (
           <div>
+            <div className="mb-5 rounded-xl border bg-card p-5 shadow-sm">
+              <div className="mb-1 flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-primary" />
+                <h3 className="font-semibold text-foreground">My Mobile Money account</h3>
+                {payAccount.approved
+                  ? <Badge className="text-[10px]">Approved</Badge>
+                  : <Badge variant="secondary" className="text-[10px]">Awaiting admin approval</Badge>}
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">
+                If the admin allows direct payments, buyers ordering only your products will send money here.
+                Otherwise they pay the platform number and you are settled through your wallet.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label className="text-xs">MoMo number</Label>
+                  <Input value={payAccount.momo_number || ""} onChange={e => setPayAccount({ ...payAccount, momo_number: e.target.value })} placeholder="07…" className="mt-1" />
+                </div>
+                <div>
+                  <Label className="text-xs">Registered name</Label>
+                  <Input value={payAccount.momo_name || ""} onChange={e => setPayAccount({ ...payAccount, momo_name: e.target.value })} placeholder="Name on the MoMo account" className="mt-1" />
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Switch checked={!!payAccount.direct_payment_enabled} onCheckedChange={v => setPayAccount({ ...payAccount, direct_payment_enabled: v })} />
+                  <Label className="text-xs">Accept direct payments from buyers</Label>
+                </div>
+                <Button size="sm" onClick={savePaymentAccount} disabled={savingPay}>
+                  <Save className="mr-1 h-3.5 w-3.5" /> Save
+                </Button>
+              </div>
+            </div>
              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listings.map(l => {
                 const basePrice = l.variations?.[0]?.price;
@@ -277,7 +340,10 @@ const SellerDashboard = () => {
                         <p className="text-sm mt-1 text-foreground font-medium">{basePrice.toLocaleString()} RWF</p>
                       )}
                     </div>
-                    <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
+                      {l.closed && <Badge variant="destructive" className="text-[10px]">Closed</Badge>}
+                    </div>
                   </div>
                   {l.products?.allow_amount_request && (
                     <p className="text-xs text-primary mt-1">
@@ -287,7 +353,23 @@ const SellerDashboard = () => {
                     </p>
                   )}
                   <p className="text-[11px] text-muted-foreground mt-1">Your earning price (commission not included)</p>
-                  <Button size="sm" variant="outline" className="mt-3 w-full" onClick={async () => {
+                  <div className="mt-3 flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-foreground">Open for orders</p>
+                      <p className="text-[10px] text-muted-foreground">Turn off to stop buyers adding this to cart</p>
+                    </div>
+                    <Switch
+                      checked={!l.closed}
+                      onCheckedChange={async (open) => {
+                        const { error } = await supabase.from("product_market_listings")
+                          .update({ closed: !open } as any).eq("id", l.id);
+                        if (error) { toast.error("Could not update"); return; }
+                        toast.success(open ? "Listing opened" : "Listing closed");
+                        fetchData();
+                      }}
+                    />
+                  </div>
+                  <Button size="sm" variant="outline" className="mt-2 w-full" onClick={async () => {
                     const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
                     setEditListing({ ...l, variations: vars || [] });
                     setEditPrice(vars?.[0]?.price?.toString() || "");
@@ -295,6 +377,8 @@ const SellerDashboard = () => {
                     setEditAllowAmount(l.products?.allow_amount_request || false);
                     setEditMinAmount(l.products?.min_request_amount?.toString() || "");
                     setEditMaxAmount(l.products?.max_request_amount?.toString() || "");
+                    setEditClosed(!!l.closed);
+                    setEditClosedNote(l.closed_note || "");
                   }}>
                     <Edit className="h-3 w-3 mr-1" /> Edit Price & Status
                   </Button>
@@ -388,6 +472,19 @@ const SellerDashboard = () => {
                   <SelectItem value="expired">Expired</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Close this listing</Label>
+                  <p className="text-[11px] text-muted-foreground">Buyers cannot add it to cart even when the market is open.</p>
+                </div>
+                <Switch checked={editClosed} onCheckedChange={setEditClosed} />
+              </div>
+              {editClosed && (
+                <Input value={editClosedNote} onChange={e => setEditClosedNote(e.target.value)} maxLength={140}
+                  placeholder="Reason shown to buyers (optional)" className="mt-2" />
+              )}
             </div>
             <div className="flex items-center justify-between">
               <Label>Allow Buy by Amount (e.g. "200 RWF worth")</Label>

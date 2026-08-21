@@ -21,6 +21,7 @@ import AdminOrderAnalysis from "@/components/admin/AdminOrderAnalysis";
 import AdminCMSPages from "@/components/admin/AdminCMSPages";
 import AdminDynamicSections from "@/components/admin/AdminDynamicSections";
 import AdminShopSettings from "@/components/admin/AdminShopSettings";
+import AdminPaymentSettings from "@/components/admin/AdminPaymentSettings";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
 import AdminNotificationsManagement from "@/components/admin/AdminNotificationsManagement";
@@ -158,7 +159,12 @@ const AdminDashboard = () => {
         {tab === "refunds" && <AdminRefundManagement />}
         {tab === "cms" && <AdminCMSPages />}
         {tab === "dynamic_sections" && <AdminDynamicSections />}
-        {tab === "shop_settings" && <AdminShopSettings />}
+        {tab === "shop_settings" && (
+          <div className="space-y-6">
+            <AdminShopSettings />
+            <AdminPaymentSettings />
+          </div>
+        )}
         {tab === "promotions" && <AdminPromotions />}
         {tab === "notifications" && <AdminNotificationsManagement />}
         {tab === "wallets" && <AdminWalletManagement />}
