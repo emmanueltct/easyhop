@@ -55,6 +55,7 @@ const SellerDashboard = () => {
   const [editMaxAmount, setEditMaxAmount] = useState("");
   const [editClosed, setEditClosed] = useState(false);
   const [editClosedNote, setEditClosedNote] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Seller payment account
   const [payAccount, setPayAccount] = useState<any>({ momo_number: "", momo_name: "", direct_payment_enabled: false, approved: false });
