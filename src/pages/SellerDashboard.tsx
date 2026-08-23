@@ -142,6 +142,19 @@ const SellerDashboard = () => {
     toast.success("Payment details saved");
   };
 
+  const bulkUpdate = async (updates: Record<string, any>, successMsg: string) => {
+    if (!user || listings.length === 0) return;
+    setBulkBusy(true);
+    const { error } = await (supabase as any)
+      .from("product_market_listings")
+      .update(updates)
+      .eq("seller_id", user.id);
+    setBulkBusy(false);
+    if (error) { toast.error("Could not update your products"); return; }
+    toast.success(successMsg);
+    fetchData();
+  };
+
   const handleUpdateListing = async () => {
     if (!editListing) return;
     const updates: any = {};
