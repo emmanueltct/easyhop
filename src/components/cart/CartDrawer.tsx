@@ -357,28 +357,55 @@ const CartDrawer = () => {
     setRecipientName("");
     setRecipientPhone("");
     setPickupNote("");
+    setAddrDistrict("");
+    setAddrSector("");
+    setAddrCell("");
+    setAddrVillage("");
+    setAddrStreet("");
+    setCheckoutStep(1);
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
   };
 
-  const handleConfirmPayment = async () => {
+  /** Validates step 1 (delivery details). Returns an error message or null. */
+  const validateDelivery = (): string | null => {
     const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
     const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
-    // Address is optional when transport is paid on delivery, or when picking up
-    if (requiresAddress && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
-    if (requiresAddress && !transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
-      toast.error("Please provide a location description to help the driver find you");
-      return;
+    if (requiresAddress) {
+      if (needsStructuredAddress) {
+        if (!addrDistrict.trim()) return "Please enter your District";
+        if (!addrSector.trim()) return "Please enter your Sector";
+        if (!addrCell.trim()) return "Please enter your Cell";
+        if (!addrVillage.trim()) return "Please enter your Village";
+        if (!addrStreet.trim()) return "Please enter your street address or nearest landmark";
+        if (!deliveryDescription.trim()) return "Please describe the location to help the driver find you";
+      } else if (!deliveryAddress.trim()) {
+        return "Please set your delivery address";
+      }
+      if (!transportPaidOnDelivery && deliveryMode === "new" && !deliveryDescription.trim()) {
+        return "Please provide a location description to help the driver find you";
+      }
     }
     if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
-      toast.error("Please provide the recipient's name and phone");
-      return;
+      return "Please provide the recipient's name and phone";
     }
     if (fulfillmentType === "call_pickup" && !recipientPhone.trim()) {
-      toast.error("Please provide a phone number to call for pickup");
-      return;
+      return "Please provide a phone number to call for pickup";
     }
+    return null;
+  };
+
+  const goToPaymentStep = () => {
+    const err = validateDelivery();
+    if (err) { toast.error(err); return; }
+    setCheckoutStep(2);
+  };
+
+  const handleConfirmPayment = async () => {
+    const deliveryError = validateDelivery();
+    if (deliveryError) { setCheckoutStep(1); toast.error(deliveryError); return; }
+
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
     const paidAmount = Number(paymentAmount);
