@@ -280,6 +280,26 @@ const CartDrawer = () => {
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [pickupNote, setPickupNote] = useState("");
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  // Structured Rwandan address parts (used for "current location" and "different location")
+  const [addrDistrict, setAddrDistrict] = useState("");
+  const [addrSector, setAddrSector] = useState("");
+  const [addrCell, setAddrCell] = useState("");
+  const [addrVillage, setAddrVillage] = useState("");
+  const [addrStreet, setAddrStreet] = useState("");
+
+  const needsStructuredAddress =
+    (fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other") &&
+    (deliveryMode === "current" || deliveryMode === "new");
+
+  const structuredAddress = [addrStreet, addrVillage && `${addrVillage} village`, addrCell && `${addrCell} cell`, addrSector && `${addrSector} sector`, addrDistrict && `${addrDistrict} district`]
+    .filter(Boolean)
+    .join(", ");
+
+  const finalDeliveryAddress = needsStructuredAddress
+    ? [structuredAddress, deliveryAddress.trim() ? `(GPS: ${deliveryAddress.trim()})` : ""].filter(Boolean).join(" ")
+    : deliveryAddress.trim();
+
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
@@ -337,28 +357,55 @@ const CartDrawer = () => {
     setRecipientName("");
     setRecipientPhone("");
     setPickupNote("");
+    setAddrDistrict("");
+    setAddrSector("");
+    setAddrCell("");
+    setAddrVillage("");
+    setAddrStreet("");
+    setCheckoutStep(1);
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
   };
 
-  const handleConfirmPayment = async () => {
+  /** Validates step 1 (delivery details). Returns an error message or null. */
+  const validateDelivery = (): string | null => {
     const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
     const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
-    // Address is optional when transport is paid on delivery, or when picking up
-    if (requiresAddress && !deliveryAddress.trim()) { toast.error("Please set your delivery address"); return; }
-    if (requiresAddress && !transportPaidOnDelivery && (deliveryMode === "new" || (deliveryMode === "current" && locationError)) && !deliveryDescription.trim()) {
-      toast.error("Please provide a location description to help the driver find you");
-      return;
+    if (requiresAddress) {
+      if (needsStructuredAddress) {
+        if (!addrDistrict.trim()) return "Please enter your District";
+        if (!addrSector.trim()) return "Please enter your Sector";
+        if (!addrCell.trim()) return "Please enter your Cell";
+        if (!addrVillage.trim()) return "Please enter your Village";
+        if (!addrStreet.trim()) return "Please enter your street address or nearest landmark";
+        if (!deliveryDescription.trim()) return "Please describe the location to help the driver find you";
+      } else if (!deliveryAddress.trim()) {
+        return "Please set your delivery address";
+      }
+      if (!transportPaidOnDelivery && deliveryMode === "new" && !deliveryDescription.trim()) {
+        return "Please provide a location description to help the driver find you";
+      }
     }
     if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
-      toast.error("Please provide the recipient's name and phone");
-      return;
+      return "Please provide the recipient's name and phone";
     }
     if (fulfillmentType === "call_pickup" && !recipientPhone.trim()) {
-      toast.error("Please provide a phone number to call for pickup");
-      return;
+      return "Please provide a phone number to call for pickup";
     }
+    return null;
+  };
+
+  const goToPaymentStep = () => {
+    const err = validateDelivery();
+    if (err) { toast.error(err); return; }
+    setCheckoutStep(2);
+  };
+
+  const handleConfirmPayment = async () => {
+    const deliveryError = validateDelivery();
+    if (deliveryError) { setCheckoutStep(1); toast.error(deliveryError); return; }
+
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
     const paidAmount = Number(paymentAmount);
@@ -394,11 +441,11 @@ const CartDrawer = () => {
       }
 
       // Save new address if requested
-      if (deliveryMode === "new" && saveNewAddress && deliveryAddress.trim() && user) {
+      if (deliveryMode === "new" && saveNewAddress && finalDeliveryAddress && user) {
         await supabase.from("delivery_addresses").insert({
           user_id: user.id,
           label: newAddressLabel.trim() || "My Address",
-          address: deliveryAddress.trim(),
+          address: finalDeliveryAddress,
           description: deliveryDescription.trim(),
           lat: finalLat || 0,
           lng: finalLng || 0,
@@ -447,7 +494,7 @@ const CartDrawer = () => {
         distance_cost: finalDistanceCost,
         quantity_fee: finalQuantityFee,
         commission_snapshot: commissionSnapshot,
-        delivery_address: deliveryAddress,
+        delivery_address: finalDeliveryAddress,
         delivery_description: (() => {
           // Include label (e.g. "Home", "Office") so agent/driver can see address type
           let label = "";
@@ -549,6 +596,45 @@ const CartDrawer = () => {
       setProductImages(map);
     });
   }, [cart?.items.length]);
+
+  const addressFields = (
+    <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+      <p className="text-xs text-muted-foreground">
+        Tell us exactly where to bring your order. Fill in your administrative location, then add a landmark
+        description so the driver can find the door without calling.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label className="text-xs">District <span className="text-destructive">*</span></Label>
+          <Input value={addrDistrict} onChange={e => setAddrDistrict(e.target.value)} placeholder="e.g. Gasabo" className="mt-1" />
+        </div>
+        <div>
+          <Label className="text-xs">Sector <span className="text-destructive">*</span></Label>
+          <Input value={addrSector} onChange={e => setAddrSector(e.target.value)} placeholder="e.g. Kimironko" className="mt-1" />
+        </div>
+        <div>
+          <Label className="text-xs">Cell <span className="text-destructive">*</span></Label>
+          <Input value={addrCell} onChange={e => setAddrCell(e.target.value)} placeholder="e.g. Bibare" className="mt-1" />
+        </div>
+        <div>
+          <Label className="text-xs">Village <span className="text-destructive">*</span></Label>
+          <Input value={addrVillage} onChange={e => setAddrVillage(e.target.value)} placeholder="e.g. Nyagatovu" className="mt-1" />
+        </div>
+      </div>
+      <div>
+        <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+        <Input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
+      </div>
+      <div>
+        <Label className="text-xs">Description <span className="text-destructive">*</span></Label>
+        <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} rows={2} placeholder="e.g. Blue gate, third house after the pharmacy. Call when you reach the junction." className="mt-1" />
+      </div>
+      {structuredAddress && (
+        <p className="text-xs text-foreground"><MapPin className="inline h-3 w-3 mr-1 text-primary" />{structuredAddress}</p>
+      )}
+    </div>
+  );
+
 
   return (
     <>
@@ -808,34 +894,22 @@ const CartDrawer = () => {
               <Smartphone className="h-5 w-5 text-primary" />
               Checkout
             </DialogTitle>
-            <DialogDescription>Set delivery address and confirm payment</DialogDescription>
+            <DialogDescription>
+              {checkoutStep === 1 ? "Step 1 of 2 — Delivery details" : "Step 2 of 2 — Review summary & pay"}
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
-            {/* Order Summary */}
-            <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
-              <h4 className="font-semibold text-foreground text-sm">Order Summary</h4>
-              {cart?.items.map(item => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
-                </div>
-              ))}
-              <div className="border-t pt-2 mt-2 space-y-1 text-sm">
-                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                {showCommissionToBuyer && buyerCommission > 0 && (
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
-                    <span>{buyerCommission.toLocaleString()} RWF</span>
-                  </div>
-                )}
-                {fees.delivery_mode === "calculated" ? (
-                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
-                ) : (
-                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
-                )}
-                <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+          <div className="flex items-center gap-2 pb-1">
+            {[1, 2].map((n) => (
+              <div key={n} className="flex items-center gap-2 flex-1">
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${checkoutStep >= n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{n}</span>
+                <span className={`text-xs font-medium ${checkoutStep >= n ? "text-foreground" : "text-muted-foreground"}`}>{n === 1 ? "Delivery" : "Summary & payment"}</span>
+                {n === 1 && <div className={`h-px flex-1 ${checkoutStep > 1 ? "bg-primary" : "bg-border"}`} />}
               </div>
-            </div>
+            ))}
+          </div>
+          <div className="space-y-5">
+            {checkoutStep === 1 && (
+            <>
 
             {/* Fulfillment options */}
             <div className="space-y-2">
@@ -950,59 +1024,43 @@ const CartDrawer = () => {
               )}
 
               {deliveryMode === "current" && (
-                <div className="space-y-2">
-                  {deliveryAddress ? (
+                <div className="space-y-3">
+                  <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
+                    {gettingLocation ? (
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
+                    ) : (
+                      <Navigation className="h-4 w-4 mr-2" />
+                    )}
+                    {deliveryAddress ? "Refresh my location" : locationError ? "Retry location detection" : "Use my current location"}
+                  </Button>
+                  {deliveryAddress && (
                     <div className="rounded-lg border bg-primary/5 p-3 text-sm text-foreground">
                       <Navigation className="inline h-3 w-3 mr-1 text-primary" />
                       {deliveryAddress}
                     </div>
-                  ) : (
-                    <>
-                      <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
-                        {gettingLocation ? (
-                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
-                        ) : (
-                          <Navigation className="h-4 w-4 mr-2" />
-                        )}
-                        {locationError ? "Retry Location Detection" : "Get My Current Location"}
-                      </Button>
-                      {locationError && (
-                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2">
-                          <p className="text-xs text-destructive flex items-start gap-1.5">
-                            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                            {locationError}
-                          </p>
-                          <p className="text-xs text-muted-foreground">You can enter your address manually instead:</p>
-                          <Input
-                            value={deliveryAddress}
-                            onChange={e => setDeliveryAddress(e.target.value)}
-                            placeholder="Type your delivery address..."
-                            className="text-sm"
-                          />
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
-                            <Input
-                              type="number"
-                              value={manualDistanceKm}
-                              onChange={e => {
-                                setManualDistanceKm(e.target.value);
-                                const v = parseFloat(e.target.value);
-                                if (v > 0) setDistanceKm(v);
-                              }}
-                              placeholder="e.g. 3"
-                              className="mt-1 text-sm"
-                            />
-                          </div>
-                          <Textarea
-                            value={deliveryDescription}
-                            onChange={e => setDeliveryDescription(e.target.value)}
-                            placeholder="Location description for driver (e.g. Blue gate near school)"
-                            rows={2}
-                            className="text-sm"
-                          />
-                        </div>
-                      )}
-                    </>
+                  )}
+                  {locationError && (
+                    <p className="text-xs text-destructive flex items-start gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                      {locationError} — fill the address details below instead.
+                    </p>
+                  )}
+                  {addressFields}
+                  {fees.delivery_mode !== "negotiable" && !deliveryLat && (
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
+                      <Input
+                        type="number"
+                        value={manualDistanceKm}
+                        onChange={e => {
+                          setManualDistanceKm(e.target.value);
+                          const v = parseFloat(e.target.value);
+                          if (v > 0) setDistanceKm(v);
+                        }}
+                        placeholder="e.g. 3"
+                        className="mt-1 text-sm"
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -1035,14 +1093,7 @@ const CartDrawer = () => {
                       )}
                     </div>
                   )}
-                  <div>
-                    <Label className="text-xs">Street address {fees.delivery_mode !== "negotiable" && <span className="text-muted-foreground">(type manually if GPS failed)</span>}</Label>
-                    <Input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Type your delivery address..." className="mt-1" />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Location description {fees.delivery_mode !== "negotiable" && <span className="text-destructive">*</span>} (helps drivers find you)</Label>
-                    <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} placeholder="e.g. Blue gate near primary school, third house after the market" className="mt-1" rows={2} />
-                  </div>
+                  {addressFields}
                   {fees.delivery_mode !== "negotiable" && !deliveryLat && (
                     <div>
                       <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
@@ -1071,6 +1122,53 @@ const CartDrawer = () => {
             </div>
             )}
 
+
+            </>
+            )}
+
+            {checkoutStep === 2 && (
+            <>
+            {/* Order Summary */}
+            <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
+              <h4 className="font-semibold text-foreground text-sm">Order Summary</h4>
+              {cart?.items.map(item => (
+                <div key={item.id} className="flex justify-between text-sm">
+                  <span className="text-foreground">{item.product_name} × {item.quantity}</span>
+                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
+                </div>
+              ))}
+              <div className="border-t pt-2 mt-2 space-y-1 text-sm">
+                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
+                {showCommissionToBuyer && buyerCommission > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                {fees.delivery_mode === "calculated" ? (
+                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                ) : (
+                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
+                )}
+                <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+              </div>
+            </div>
+
+            {/* Delivery recap */}
+            <div className="rounded-xl border p-3 text-sm space-y-1">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-foreground text-sm">Delivery details</h4>
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCheckoutStep(1)}>Edit</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {fulfillmentType === "deliver_self" ? "Deliver to me"
+                  : fulfillmentType === "deliver_other" ? `Deliver to ${recipientName || "someone else"} (${recipientPhone})`
+                  : fulfillmentType === "call_pickup" ? `Call ${recipientPhone} for pickup`
+                  : "Self pickup from the market"}
+              </p>
+              {finalDeliveryAddress && <p className="text-xs text-foreground">{finalDeliveryAddress}</p>}
+              {deliveryDescription.trim() && <p className="text-xs text-muted-foreground italic">{deliveryDescription.trim()}</p>}
+            </div>
 
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
@@ -1103,10 +1201,19 @@ const CartDrawer = () => {
               <Label className="text-sm font-medium text-foreground">Amount Paid (RWF)</Label>
               <Input value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} type="number" placeholder="Amount..." className="mt-1" />
             </div>
+            </>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim() || (fees.delivery_mode !== "negotiable" && !deliveryAddress.trim())}>
+            {checkoutStep === 1 ? (
+              <>
+                <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
+                <Button onClick={goToPaymentStep}>Continue to summary & payment</Button>
+              </>
+            ) : (
+            <>
+            <Button variant="outline" onClick={() => setCheckoutStep(1)}>Back</Button>
+            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (
@@ -1114,6 +1221,8 @@ const CartDrawer = () => {
               )}
               Confirm Payment
             </Button>
+            </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
