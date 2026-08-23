@@ -410,6 +410,22 @@ const SellerDashboard = () => {
                       }}
                     />
                   </div>
+                  <div className="mt-2 flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-foreground">Visible in the shop</p>
+                      <p className="text-[10px] text-muted-foreground">Turn off to hide this product from buyers entirely</p>
+                    </div>
+                    <Switch
+                      checked={l.status !== "hidden"}
+                      onCheckedChange={async (visible) => {
+                        const { error } = await supabase.from("product_market_listings")
+                          .update({ status: visible ? "active" : "hidden" } as any).eq("id", l.id);
+                        if (error) { toast.error("Could not update"); return; }
+                        toast.success(visible ? "Listing visible" : "Listing hidden");
+                        fetchData();
+                      }}
+                    />
+                  </div>
                   <Button size="sm" variant="outline" className="mt-2 w-full" onClick={async () => {
                     const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
                     setEditListing({ ...l, variations: vars || [] });
