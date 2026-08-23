@@ -5,7 +5,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Store, Package, DollarSign, Truck, Eye, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
+import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
