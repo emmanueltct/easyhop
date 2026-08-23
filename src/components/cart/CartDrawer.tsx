@@ -280,6 +280,26 @@ const CartDrawer = () => {
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [pickupNote, setPickupNote] = useState("");
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  // Structured Rwandan address parts (used for "current location" and "different location")
+  const [addrDistrict, setAddrDistrict] = useState("");
+  const [addrSector, setAddrSector] = useState("");
+  const [addrCell, setAddrCell] = useState("");
+  const [addrVillage, setAddrVillage] = useState("");
+  const [addrStreet, setAddrStreet] = useState("");
+
+  const needsStructuredAddress =
+    (fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other") &&
+    (deliveryMode === "current" || deliveryMode === "new");
+
+  const structuredAddress = [addrStreet, addrVillage && `${addrVillage} village`, addrCell && `${addrCell} cell`, addrSector && `${addrSector} sector`, addrDistrict && `${addrDistrict} district`]
+    .filter(Boolean)
+    .join(", ");
+
+  const finalDeliveryAddress = needsStructuredAddress
+    ? [structuredAddress, deliveryAddress.trim() ? `(GPS: ${deliveryAddress.trim()})` : ""].filter(Boolean).join(" ")
+    : deliveryAddress.trim();
+
 
   const getCurrentLocation = async () => {
     setGettingLocation(true);
