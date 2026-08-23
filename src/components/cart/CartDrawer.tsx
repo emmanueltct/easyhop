@@ -441,11 +441,11 @@ const CartDrawer = () => {
       }
 
       // Save new address if requested
-      if (deliveryMode === "new" && saveNewAddress && deliveryAddress.trim() && user) {
+      if (deliveryMode === "new" && saveNewAddress && finalDeliveryAddress && user) {
         await supabase.from("delivery_addresses").insert({
           user_id: user.id,
           label: newAddressLabel.trim() || "My Address",
-          address: deliveryAddress.trim(),
+          address: finalDeliveryAddress,
           description: deliveryDescription.trim(),
           lat: finalLat || 0,
           lng: finalLng || 0,
@@ -494,7 +494,7 @@ const CartDrawer = () => {
         distance_cost: finalDistanceCost,
         quantity_fee: finalQuantityFee,
         commission_snapshot: commissionSnapshot,
-        delivery_address: deliveryAddress,
+        delivery_address: finalDeliveryAddress,
         delivery_description: (() => {
           // Include label (e.g. "Home", "Office") so agent/driver can see address type
           let label = "";
@@ -1153,7 +1153,7 @@ const CartDrawer = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim() || (fees.delivery_mode !== "negotiable" && !deliveryAddress.trim())}>
+            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (
