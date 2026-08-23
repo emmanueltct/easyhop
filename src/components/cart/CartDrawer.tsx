@@ -855,34 +855,22 @@ const CartDrawer = () => {
               <Smartphone className="h-5 w-5 text-primary" />
               Checkout
             </DialogTitle>
-            <DialogDescription>Set delivery address and confirm payment</DialogDescription>
+            <DialogDescription>
+              {checkoutStep === 1 ? "Step 1 of 2 — Delivery details" : "Step 2 of 2 — Review summary & pay"}
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
-            {/* Order Summary */}
-            <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
-              <h4 className="font-semibold text-foreground text-sm">Order Summary</h4>
-              {cart?.items.map(item => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
-                </div>
-              ))}
-              <div className="border-t pt-2 mt-2 space-y-1 text-sm">
-                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
-                {showCommissionToBuyer && buyerCommission > 0 && (
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
-                    <span>{buyerCommission.toLocaleString()} RWF</span>
-                  </div>
-                )}
-                {fees.delivery_mode === "calculated" ? (
-                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
-                ) : (
-                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
-                )}
-                <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+          <div className="flex items-center gap-2 pb-1">
+            {[1, 2].map((n) => (
+              <div key={n} className="flex items-center gap-2 flex-1">
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${checkoutStep >= n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{n}</span>
+                <span className={`text-xs font-medium ${checkoutStep >= n ? "text-foreground" : "text-muted-foreground"}`}>{n === 1 ? "Delivery" : "Summary & payment"}</span>
+                {n === 1 && <div className={`h-px flex-1 ${checkoutStep > 1 ? "bg-primary" : "bg-border"}`} />}
               </div>
-            </div>
+            ))}
+          </div>
+          <div className="space-y-5">
+            {checkoutStep === 1 && (
+            <>
 
             {/* Fulfillment options */}
             <div className="space-y-2">
@@ -1119,6 +1107,53 @@ const CartDrawer = () => {
             )}
 
 
+            </>
+            )}
+
+            {checkoutStep === 2 && (
+            <>
+            {/* Order Summary */}
+            <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
+              <h4 className="font-semibold text-foreground text-sm">Order Summary</h4>
+              {cart?.items.map(item => (
+                <div key={item.id} className="flex justify-between text-sm">
+                  <span className="text-foreground">{item.product_name} × {item.quantity}</span>
+                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
+                </div>
+              ))}
+              <div className="border-t pt-2 mt-2 space-y-1 text-sm">
+                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
+                {showCommissionToBuyer && buyerCommission > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
+                    <span>{buyerCommission.toLocaleString()} RWF</span>
+                  </div>
+                )}
+                {fees.delivery_mode === "calculated" ? (
+                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                ) : (
+                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
+                )}
+                <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+              </div>
+            </div>
+
+            {/* Delivery recap */}
+            <div className="rounded-xl border p-3 text-sm space-y-1">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-foreground text-sm">Delivery details</h4>
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCheckoutStep(1)}>Edit</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {fulfillmentType === "deliver_self" ? "Deliver to me"
+                  : fulfillmentType === "deliver_other" ? `Deliver to ${recipientName || "someone else"} (${recipientPhone})`
+                  : fulfillmentType === "call_pickup" ? `Call ${recipientPhone} for pickup`
+                  : "Self pickup from the market"}
+              </p>
+              {finalDeliveryAddress && <p className="text-xs text-foreground">{finalDeliveryAddress}</p>}
+              {deliveryDescription.trim() && <p className="text-xs text-muted-foreground italic">{deliveryDescription.trim()}</p>}
+            </div>
+
             {/* Payment */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
               <p className="text-sm text-muted-foreground">
@@ -1150,9 +1185,18 @@ const CartDrawer = () => {
               <Label className="text-sm font-medium text-foreground">Amount Paid (RWF)</Label>
               <Input value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} type="number" placeholder="Amount..." className="mt-1" />
             </div>
+            </>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
+            {checkoutStep === 1 ? (
+              <>
+                <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
+                <Button onClick={goToPaymentStep}>Continue to summary & payment</Button>
+              </>
+            ) : (
+            <>
+            <Button variant="outline" onClick={() => setCheckoutStep(1)}>Back</Button>
             <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
@@ -1161,6 +1205,8 @@ const CartDrawer = () => {
               )}
               Confirm Payment
             </Button>
+            </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
