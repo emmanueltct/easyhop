@@ -5,7 +5,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Store, Package, DollarSign, Truck, Eye, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
+import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -55,6 +55,7 @@ const SellerDashboard = () => {
   const [editMaxAmount, setEditMaxAmount] = useState("");
   const [editClosed, setEditClosed] = useState(false);
   const [editClosedNote, setEditClosedNote] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Seller payment account
   const [payAccount, setPayAccount] = useState<any>({ momo_number: "", momo_name: "", direct_payment_enabled: false, approved: false });
@@ -140,6 +141,19 @@ const SellerDashboard = () => {
     setSavingPay(false);
     if (error) { toast.error("Could not save payment details"); return; }
     toast.success("Payment details saved");
+  };
+
+  const bulkUpdate = async (updates: Record<string, any>, successMsg: string) => {
+    if (!user || listings.length === 0) return;
+    setBulkBusy(true);
+    const { error } = await (supabase as any)
+      .from("product_market_listings")
+      .update(updates)
+      .eq("seller_id", user.id);
+    setBulkBusy(false);
+    if (error) { toast.error("Could not update your products"); return; }
+    toast.success(successMsg);
+    fetchData();
   };
 
   const handleUpdateListing = async () => {
@@ -392,6 +406,22 @@ const SellerDashboard = () => {
                           .update({ closed: !open } as any).eq("id", l.id);
                         if (error) { toast.error("Could not update"); return; }
                         toast.success(open ? "Listing opened" : "Listing closed");
+                        fetchData();
+                      }}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-foreground">Visible in the shop</p>
+                      <p className="text-[10px] text-muted-foreground">Turn off to hide this product from buyers entirely</p>
+                    </div>
+                    <Switch
+                      checked={l.status !== "hidden"}
+                      onCheckedChange={async (visible) => {
+                        const { error } = await supabase.from("product_market_listings")
+                          .update({ status: visible ? "active" : "hidden" } as any).eq("id", l.id);
+                        if (error) { toast.error("Could not update"); return; }
+                        toast.success(visible ? "Listing visible" : "Listing hidden");
                         fetchData();
                       }}
                     />
