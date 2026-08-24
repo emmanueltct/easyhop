@@ -387,8 +387,8 @@ const CartDrawer = () => {
       if (needsStructuredAddress) {
         if (!addrDistrict.trim()) return "Please enter your District";
         if (!addrSector.trim()) return "Please enter your Sector";
-        if (!addrCell.trim()) return "Please enter your Cell";
-        if (!addrVillage.trim()) return "Please enter your Village";
+        // Cell and Village are optional
+
         if (!addrStreet.trim()) return "Please enter your street address or nearest landmark";
         if (!deliveryDescription.trim()) return "Please describe the location to help the driver find you";
       } else if (!deliveryAddress.trim()) {
