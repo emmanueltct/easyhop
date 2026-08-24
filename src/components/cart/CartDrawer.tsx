@@ -318,13 +318,24 @@ const CartDrawer = () => {
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&addressdetails=1`);
         const data = await res.json();
         setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
+        const a = data?.address || {};
+        const district = a.county || a.city_district || a.city || a.state_district || "";
+        const sector = a.suburb || a.town || a.municipality || a.city || "";
+        const cell = a.neighbourhood || a.quarter || a.village || "";
+        const street = a.road || a.pedestrian || a.footway || (data.display_name ? String(data.display_name).split(",")[0] : "");
+        // Auto-fill only empty fields so manual edits are never overwritten
+        setAddrDistrict(prev => prev.trim() ? prev : district);
+        setAddrSector(prev => prev.trim() ? prev : sector);
+        setAddrCell(prev => prev.trim() ? prev : cell);
+        setAddrStreet(prev => prev.trim() ? prev : street);
       } catch {
         setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
       }
       setLocationError(null);
+
     } catch (err: any) {
       let message = "Could not get your location.";
       if (err?.code === 1) message = "Location permission denied. Please allow location access in your browser settings.";
