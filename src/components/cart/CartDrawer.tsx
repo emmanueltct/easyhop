@@ -982,20 +982,8 @@ const CartDrawer = () => {
             {/* Delivery Address — hidden when self-pickup / call-pickup */}
             {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
             <div className="space-y-3">
-              {fees.delivery_mode === "negotiable" && (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
-                    <div>
-                      <p className="font-semibold">Transport is paid on delivery</p>
-                      <p className="text-xs mt-0.5">
-                        We still need to know where to bring your order. Pick a saved address, use your current
-                        location, or describe a new one — the driver agrees the transport price with you on arrival.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
+
+
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
               </h4>
