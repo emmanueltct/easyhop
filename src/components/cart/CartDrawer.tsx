@@ -318,13 +318,24 @@ const CartDrawer = () => {
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&addressdetails=1`);
         const data = await res.json();
         setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
+        const a = data?.address || {};
+        const district = a.county || a.city_district || a.city || a.state_district || "";
+        const sector = a.suburb || a.town || a.municipality || a.city || "";
+        const cell = a.neighbourhood || a.quarter || a.village || "";
+        const street = a.road || a.pedestrian || a.footway || (data.display_name ? String(data.display_name).split(",")[0] : "");
+        // Auto-fill only empty fields so manual edits are never overwritten
+        setAddrDistrict(prev => prev.trim() ? prev : district);
+        setAddrSector(prev => prev.trim() ? prev : sector);
+        setAddrCell(prev => prev.trim() ? prev : cell);
+        setAddrStreet(prev => prev.trim() ? prev : street);
       } catch {
         setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
       }
       setLocationError(null);
+
     } catch (err: any) {
       let message = "Could not get your location.";
       if (err?.code === 1) message = "Location permission denied. Please allow location access in your browser settings.";
@@ -376,8 +387,8 @@ const CartDrawer = () => {
       if (needsStructuredAddress) {
         if (!addrDistrict.trim()) return "Please enter your District";
         if (!addrSector.trim()) return "Please enter your Sector";
-        if (!addrCell.trim()) return "Please enter your Cell";
-        if (!addrVillage.trim()) return "Please enter your Village";
+        // Cell and Village are optional
+
         if (!addrStreet.trim()) return "Please enter your street address or nearest landmark";
         if (!deliveryDescription.trim()) return "Please describe the location to help the driver find you";
       } else if (!deliveryAddress.trim()) {
@@ -613,18 +624,30 @@ const CartDrawer = () => {
           <Input value={addrSector} onChange={e => setAddrSector(e.target.value)} placeholder="e.g. Kimironko" className="mt-1" />
         </div>
         <div>
-          <Label className="text-xs">Cell <span className="text-destructive">*</span></Label>
+          <Label className="text-xs">Cell <span className="text-muted-foreground">(optional)</span></Label>
           <Input value={addrCell} onChange={e => setAddrCell(e.target.value)} placeholder="e.g. Bibare" className="mt-1" />
         </div>
         <div>
-          <Label className="text-xs">Village <span className="text-destructive">*</span></Label>
+          <Label className="text-xs">Village <span className="text-muted-foreground">(optional)</span></Label>
           <Input value={addrVillage} onChange={e => setAddrVillage(e.target.value)} placeholder="e.g. Nyagatovu" className="mt-1" />
         </div>
       </div>
       <div>
-        <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+          <Button type="button" variant="ghost" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="h-6 px-2 text-[11px] text-primary">
+            {gettingLocation ? (
+              <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent mr-1" />
+            ) : (
+              <Navigation className="h-3 w-3 mr-1" />
+            )}
+            Use current location
+          </Button>
+        </div>
         <Input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
+        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from GPS when available — you can always edit or type it manually.</p>
       </div>
+
       <div>
         <Label className="text-xs">Description <span className="text-destructive">*</span></Label>
         <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} rows={2} placeholder="e.g. Blue gate, third house after the pharmacy. Call when you reach the junction." className="mt-1" />
@@ -910,8 +933,23 @@ const CartDrawer = () => {
           <div className="space-y-5">
             {checkoutStep === 1 && (
             <>
+            {fees.delivery_mode === "negotiable" && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <div className="flex items-start gap-2">
+                  <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
+                  <div>
+                    <p className="font-semibold">Transport is paid on delivery</p>
+                    <p className="text-xs mt-0.5">
+                      We still need to know where to bring your order. Pick a saved address, use your current
+                      location, or describe a new one — the driver agrees the transport price with you on arrival.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Fulfillment options */}
+
             <div className="space-y-2">
               <h4 className="font-semibold text-foreground text-sm">How should we get this to you?</h4>
               <RadioGroup value={fulfillmentType} onValueChange={(v: any) => setFulfillmentType(v)} className="grid gap-2">
@@ -959,20 +997,8 @@ const CartDrawer = () => {
             {/* Delivery Address — hidden when self-pickup / call-pickup */}
             {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
             <div className="space-y-3">
-              {fees.delivery_mode === "negotiable" && (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
-                    <div>
-                      <p className="font-semibold">Transport is paid on delivery</p>
-                      <p className="text-xs mt-0.5">
-                        We still need to know where to bring your order. Pick a saved address, use your current
-                        location, or describe a new one — the driver agrees the transport price with you on arrival.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
+
+
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
               </h4>
