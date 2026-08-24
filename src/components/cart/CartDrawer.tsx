@@ -624,18 +624,30 @@ const CartDrawer = () => {
           <Input value={addrSector} onChange={e => setAddrSector(e.target.value)} placeholder="e.g. Kimironko" className="mt-1" />
         </div>
         <div>
-          <Label className="text-xs">Cell <span className="text-destructive">*</span></Label>
+          <Label className="text-xs">Cell <span className="text-muted-foreground">(optional)</span></Label>
           <Input value={addrCell} onChange={e => setAddrCell(e.target.value)} placeholder="e.g. Bibare" className="mt-1" />
         </div>
         <div>
-          <Label className="text-xs">Village <span className="text-destructive">*</span></Label>
+          <Label className="text-xs">Village <span className="text-muted-foreground">(optional)</span></Label>
           <Input value={addrVillage} onChange={e => setAddrVillage(e.target.value)} placeholder="e.g. Nyagatovu" className="mt-1" />
         </div>
       </div>
       <div>
-        <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+          <Button type="button" variant="ghost" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="h-6 px-2 text-[11px] text-primary">
+            {gettingLocation ? (
+              <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent mr-1" />
+            ) : (
+              <Navigation className="h-3 w-3 mr-1" />
+            )}
+            Use current location
+          </Button>
+        </div>
         <Input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
+        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from GPS when available — you can always edit or type it manually.</p>
       </div>
+
       <div>
         <Label className="text-xs">Description <span className="text-destructive">*</span></Label>
         <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} rows={2} placeholder="e.g. Blue gate, third house after the pharmacy. Call when you reach the junction." className="mt-1" />
