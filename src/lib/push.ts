@@ -24,7 +24,9 @@ export function pushSupported(): boolean {
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!pushSupported()) return null;
   try {
-    const reg = await navigator.serviceWorker.register("/sw.js");
+    // In production this is the Workbox SW, which importScripts('/push-sw.js')
+    // so push handlers live in the same single worker at scope "/".
+    const reg = await navigator.serviceWorker.register(PUSH_SW_PATH, { scope: "/" });
     await navigator.serviceWorker.ready;
     return reg;
   } catch (e) {
@@ -32,6 +34,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null;
   }
 }
+
 
 export async function subscribeToPush(
   reg: ServiceWorkerRegistration
