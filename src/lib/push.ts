@@ -1,7 +1,10 @@
 // Public VAPID key for Web Push (safe to expose).
 // Must match the VAPID_PUBLIC_KEY secret used by the send-push edge function.
+import { PUSH_SW_PATH } from "@/lib/pwa";
+
 export const VAPID_PUBLIC_KEY =
   "BKXUuTjs8ISxuJKOW0ATBV86_zeBEUYLxOKEcMq_fdrw05Z_-x3mq7cVxZMsECKW8-R98v0oVCGb3kEFnfXUB4g";
+
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
