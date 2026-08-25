@@ -30,14 +30,12 @@ export default defineConfig(({ mode }) => ({
         importScripts: ["/push-sw.js"],
         globPatterns: ["**/*.{js,css,html,woff,woff2,svg,png,ico}"],
         cleanupOutdatedCaches: true,
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         clientsClaim: true,
         skipWaiting: true,
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [
-          /^\/~oauth/,
-          /^\/functions\//,
-          /^\/auth\/callback/,
-        ],
+        // No precache NavigationRoute: HTML is served NetworkFirst below so a
+        // deploy never leaves users on stale markup pointing at deleted chunks.
+        navigateFallback: null,
         runtimeCaching: [
           {
             // HTML navigations: always try the network first.
