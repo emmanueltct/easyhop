@@ -32,6 +32,8 @@ import ContactSupport from "./pages/ContactSupport";
 import WalletPage from "./pages/WalletPage";
 import NotFound from "./pages/NotFound";
 import FcmInit from "./components/layout/FcmInit";
+import OfflineBanner from "./components/layout/OfflineBanner";
+
 import RequirePhone from "./components/auth/RequirePhone";
 import MobileNav from "./components/layout/MobileNav";
 import { VillageCartProvider } from "@/contexts/VillageCartContext";
