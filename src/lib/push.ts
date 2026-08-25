@@ -1,7 +1,10 @@
 // Public VAPID key for Web Push (safe to expose).
 // Must match the VAPID_PUBLIC_KEY secret used by the send-push edge function.
+import { PUSH_SW_PATH } from "@/lib/pwa";
+
 export const VAPID_PUBLIC_KEY =
   "BKXUuTjs8ISxuJKOW0ATBV86_zeBEUYLxOKEcMq_fdrw05Z_-x3mq7cVxZMsECKW8-R98v0oVCGb3kEFnfXUB4g";
+
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -24,7 +27,9 @@ export function pushSupported(): boolean {
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!pushSupported()) return null;
   try {
-    const reg = await navigator.serviceWorker.register("/sw.js");
+    // In production this is the Workbox SW, which importScripts('/push-sw.js')
+    // so push handlers live in the same single worker at scope "/".
+    const reg = await navigator.serviceWorker.register(PUSH_SW_PATH, { scope: "/" });
     await navigator.serviceWorker.ready;
     return reg;
   } catch (e) {
@@ -32,6 +37,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null;
   }
 }
+
 
 export async function subscribeToPush(
   reg: ServiceWorkerRegistration

@@ -414,11 +414,19 @@ const CartDrawer = () => {
   };
 
   const handleConfirmPayment = async () => {
+    if (submitting) return; // guard against duplicate order / payment submissions
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      toast.error("You're offline", {
+        description: "An internet connection is required to place an order. Your cart and details are saved — try again once you're back online.",
+      });
+      return;
+    }
     const deliveryError = validateDelivery();
     if (deliveryError) { setCheckoutStep(1); toast.error(deliveryError); return; }
 
     if (!paymentTxId.trim()) { toast.error("Please enter the transaction ID"); return; }
     if (!paymentAmount.trim() || isNaN(Number(paymentAmount))) { toast.error("Please enter a valid amount"); return; }
+
     const paidAmount = Number(paymentAmount);
     if (paidAmount !== grandTotal) {
       toast.error(`Payment amount (${paidAmount.toLocaleString()} RWF) does not match the total (${grandTotal.toLocaleString()} RWF). Please enter the exact amount.`);
