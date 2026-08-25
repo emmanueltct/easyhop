@@ -57,6 +57,8 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <OfflineBanner />
+
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
