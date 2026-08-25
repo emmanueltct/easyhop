@@ -40,8 +40,13 @@ export async function getMessagingInstance(): Promise<Messaging | null> {
 export async function registerFcmServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    // Use a stable scope. The file must live at /firebase-messaging-sw.js
-    const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" });
+    // Dedicated scope (Firebase SDK default) so this worker never replaces the
+    // app service worker registered at scope "/".
+    const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js", {
+      scope: "/firebase-cloud-messaging-push-scope",
+    });
+    await navigator.serviceWorker.ready;
+
     await navigator.serviceWorker.ready;
     return reg;
   } catch (e) {
