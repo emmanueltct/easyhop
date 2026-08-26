@@ -217,7 +217,7 @@ const AdminSupportChat = () => {
           </>
         )}
       </div>
-    </div>
+      </div>
     </div>
   );
 };
