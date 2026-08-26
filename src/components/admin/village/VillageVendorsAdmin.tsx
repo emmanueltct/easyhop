@@ -285,7 +285,7 @@ const VillageVendorsAdmin = () => {
         </div>
 
         <Button onClick={add} className="mt-3"><Plus className="h-4 w-4 mr-2" /> Add Vendor</Button>
-        <p className="text-xs text-muted-foreground mt-2">Tip: vendors sign in with their phone and a default password = last 6 digits of their phone. Commission can be edited later in the vendor pricing admin.</p>
+        <p className="text-xs text-muted-foreground mt-2">Tip: vendors sign in with their phone and the one-time password shown when their account is created (share it securely). Commission can be edited later in the vendor pricing admin.</p>
       </Card>
 
       <Card className="p-4">

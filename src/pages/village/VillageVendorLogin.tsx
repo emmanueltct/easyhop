@@ -55,7 +55,7 @@ const VillageVendorLogin = () => {
             <h1 className="text-xl font-bold">Vendor Sign In</h1>
           </div>
           <p className="text-sm text-muted-foreground mb-4">
-            Sign in with your phone number. First-time users: your password is the last 6 digits of your phone number.
+            Sign in with your phone number. First-time users: use the one-time password shared by the administrator, then set your own.
           </p>
           <form onSubmit={submit} className="space-y-3">
             <div>

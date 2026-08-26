@@ -134,7 +134,7 @@ const DriverLogin = () => {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground">Default password is the last 6 digits of your phone number</p>
+              <p className="text-xs text-muted-foreground">Use the one-time password issued when your account was created, then change it</p>
             </div>
 
             <Button
