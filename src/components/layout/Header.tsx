@@ -236,7 +236,10 @@ const Header = () => {
   const userMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40">
+        <button
+          aria-label={`Account menu for ${profileName || "your account"}`}
+          className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+        >
           <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/10">
             {profileAvatar ? (
               <img src={profileAvatar} alt={profileName || "User"} className="h-full w-full object-cover" />
@@ -328,8 +331,14 @@ const Header = () => {
           
           <InstallAppButton />
           {user && <NotificationBell />}
-          <Button variant="ghost" size="icon" className="relative" onClick={() => setIsOpen(true)}>
-            <ShoppingCart className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            onClick={() => setIsOpen(true)}
+            aria-label={itemCount > 0 ? `Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}` : "Open cart"}
+          >
+            <ShoppingCart className="h-5 w-5" aria-hidden="true" />
             {itemCount > 0 && (
               <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
                 {itemCount}
@@ -340,9 +349,9 @@ const Header = () => {
           {user ? (
             <div className="hidden sm:block">{userMenu}</div>
           ) : (
-            <Link to="/login" className="hidden sm:block">
-              <Button variant="ghost" size="icon">
-                <User className="h-5 w-5" />
+            <Link to="/login" className="hidden sm:block" aria-label="Sign in to your account">
+              <Button variant="ghost" size="icon" aria-label="Sign in to your account">
+                <User className="h-5 w-5" aria-hidden="true" />
               </Button>
             </Link>
           )}

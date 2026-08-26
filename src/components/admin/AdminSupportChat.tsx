@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { MessageCircle, Send, Search } from "lucide-react";
 import { formatDateTime } from "@/lib/formatters";
+import ContactMessagesPanel from "@/components/admin/ContactMessagesPanel";
 
 interface Msg {
   id: string;
@@ -116,7 +117,9 @@ const AdminSupportChat = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 h-[70vh] min-h-[420px]">
+    <div className="space-y-4">
+      <ContactMessagesPanel />
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 h-[70vh] min-h-[420px]">
       <div className="rounded-xl border bg-card overflow-hidden flex flex-col">
         <div className="border-b p-2">
           <div className="relative">
@@ -213,6 +216,7 @@ const AdminSupportChat = () => {
             </form>
           </>
         )}
+      </div>
       </div>
     </div>
   );
