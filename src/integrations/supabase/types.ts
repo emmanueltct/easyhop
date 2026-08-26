@@ -2469,6 +2469,30 @@ export type Database = {
         Args: { _comment: string; _item_id: string; _refund: number }
         Returns: undefined
       }
+      village_track_items: {
+        Args: { _order_ids: string[]; _phone: string }
+        Returns: {
+          comment: string | null
+          created_at: string
+          id: string
+          order_id: string
+          product_id: string | null
+          product_name: string
+          quantity: number
+          refund_amount: number
+          total: number
+          unavailable: boolean
+          unit: string
+          unit_price: number
+          vendor_product_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "village_order_items"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
     }
     Enums: {
       app_role: "admin" | "seller" | "buyer" | "agent" | "driver" | "vendor"
