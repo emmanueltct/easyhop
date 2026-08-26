@@ -58,7 +58,7 @@ const VillageVendorShop = () => {
     (async () => {
       const { data: v } = await supabase
         .from("village_vendors")
-        .select("*")
+        .select("id,business_area_id,name,business_name,phone,commission_percent,blocked,created_at,updated_at,transport_mode,transport_fixed_amount,transport_free_above,transport_rules,commission_mode,commission_payer,commission_fixed_amount,commission_rules,commission_buyer_share,commission_vendor_share")
         .eq("id", id)
         .maybeSingle();
       setVendor(v as Vendor | null);
