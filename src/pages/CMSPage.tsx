@@ -31,7 +31,7 @@ const DEFAULT_HERO =
 function parseSections(html: string): Section[] {
   if (typeof window === "undefined") return [];
   const tmp = document.createElement("div");
-  tmp.innerHTML = html;
+  tmp.innerHTML = DOMPurify.sanitize(html);
   const headings = Array.from(tmp.querySelectorAll("h2"));
   if (headings.length === 0) {
     return [{ id: "content", title: "Overview", html }];
