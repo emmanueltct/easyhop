@@ -1,3 +1,5 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -9,7 +11,34 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { origin_lat, origin_lng, dest_lat, dest_lng } = await req.json()
+    // Only authenticated users may consume the Mapbox quota
+    const authHeader = req.headers.get('Authorization') || ''
+    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim()
+    const unauthorized = new Response(
+      JSON.stringify({ error: 'Unauthorized' }),
+      { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+    if (!jwt) return unauthorized
+    const userClient = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: `Bearer ${jwt}` } } }
+    )
+    const { data: claims, error: claimsErr } = await userClient.auth.getClaims(jwt)
+    if (claimsErr || !claims?.claims?.sub) return unauthorized
+
+    const body = await req.json()
+    const origin_lat = Number(body?.origin_lat)
+    const origin_lng = Number(body?.origin_lng)
+    const dest_lat = Number(body?.dest_lat)
+    const dest_lng = Number(body?.dest_lng)
+    const valid = (v: number, max: number) => Number.isFinite(v) && Math.abs(v) <= max
+    if (!valid(origin_lat, 90) || !valid(dest_lat, 90) || !valid(origin_lng, 180) || !valid(dest_lng, 180)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid coordinates' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     if (!origin_lat || !origin_lng || !dest_lat || !dest_lng) {
       return new Response(
