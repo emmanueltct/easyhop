@@ -53,14 +53,7 @@ const VillageTrack = () => {
         }
         setKnownPhone(row.buyer_phone);
         const list = (row.orders as any[]) || [];
-        const withDetails = await Promise.all(list.map(async (o) => {
-          const [{ data: items }, { data: vendor }] = await Promise.all([
-            supabase.from("village_order_items").select("*").eq("order_id", o.id),
-            supabase.from("village_vendors").select("name, business_name, phone").eq("id", o.vendor_id).maybeSingle(),
-          ]);
-          return { ...o, items: items || [], vendor };
-        }));
-        setOrders(withDetails);
+        setOrders(await attachDetails(list, row.buyer_phone));
       } catch (e: any) {
         toast.error(e.message || "Lookup failed");
       } finally {
@@ -78,6 +71,27 @@ const VillageTrack = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Fetches items (via phone-verified lookup) and vendor info for a list of orders
+  const attachDetails = async (list: any[], phoneForLookup: string) => {
+    if (list.length === 0) return [];
+    const { data: items } = await supabase.rpc("village_track_items" as any, {
+      _order_ids: list.map((o) => o.id),
+      _phone: phoneForLookup,
+    });
+    const itemsByOrder: Record<string, any[]> = {};
+    ((items as any[]) || []).forEach((i) => {
+      (itemsByOrder[i.order_id] = itemsByOrder[i.order_id] || []).push(i);
+    });
+    return Promise.all(list.map(async (o) => {
+      const { data: vendor } = await supabase
+        .from("village_vendors")
+        .select("name, business_name, phone")
+        .eq("id", o.vendor_id)
+        .maybeSingle();
+      return { ...o, items: itemsByOrder[o.id] || [], vendor };
+    }));
+  };
+
   const lookupByCode = async (p: string, c: string) => {
     setLoading(true);
     setSearched(true);
@@ -85,14 +99,7 @@ const VillageTrack = () => {
       const { data, error } = await supabase.rpc("village_lookup_orders", { _phone: p, _code: c });
       if (error) throw error;
       const list = (data as any[]) || [];
-      const withDetails = await Promise.all(list.map(async (o) => {
-        const [{ data: items }, { data: vendor }] = await Promise.all([
-          supabase.from("village_order_items").select("*").eq("order_id", o.id),
-          supabase.from("village_vendors").select("name, business_name, phone").eq("id", o.vendor_id).maybeSingle(),
-        ]);
-        return { ...o, items: items || [], vendor };
-      }));
-      setOrders(withDetails);
+      setOrders(await attachDetails(list, p));
     } catch (e: any) {
       toast.error(e.message || "Lookup failed");
     } finally {

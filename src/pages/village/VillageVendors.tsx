@@ -14,7 +14,7 @@ const VillageVendors = () => {
   useEffect(() => {
     if (!areaId) return;
     supabase.from("village_business_areas").select("name").eq("id", areaId).maybeSingle().then(({ data }) => setAreaName(data?.name || ""));
-    supabase.from("village_vendors").select("*").eq("business_area_id", areaId).eq("blocked", false).order("name").then(({ data }) => setVendors(data || []));
+    supabase.from("village_vendors").select("id,business_area_id,name,business_name,phone,commission_percent,blocked,created_at,updated_at,transport_mode,transport_fixed_amount,transport_free_above,transport_rules,commission_mode,commission_payer,commission_fixed_amount,commission_rules,commission_buyer_share,commission_vendor_share").eq("business_area_id", areaId).eq("blocked", false).order("name").then(({ data }) => setVendors(data || []));
   }, [areaId]);
 
   return (

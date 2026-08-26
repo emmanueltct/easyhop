@@ -58,7 +58,7 @@ const VillageCheckout = () => {
   useEffect(() => {
     if (!cart.vendor_id) return;
     (async () => {
-      const { data: v } = await supabase.from("village_vendors").select("*").eq("id", cart.vendor_id).maybeSingle();
+      const { data: v } = await supabase.from("village_vendors").select("id,business_area_id,name,business_name,phone,commission_percent,blocked,created_at,updated_at,transport_mode,transport_fixed_amount,transport_free_above,transport_rules,commission_mode,commission_payer,commission_fixed_amount,commission_rules,commission_buyer_share,commission_vendor_share").eq("id", cart.vendor_id).maybeSingle();
       setVendor(v);
       if (v) {
         const { data: a } = await supabase.from("village_business_areas").select("*").eq("id", v.business_area_id).maybeSingle();
@@ -187,45 +187,41 @@ const VillageCheckout = () => {
 
     setSubmitting(true);
     try {
-      const { data: order, error } = await supabase.from("village_orders").insert({
-        buyer_user_id: user?.id || null,
-        buyer_name: buyerName.trim(),
-        buyer_phone: buyerPhone.trim(),
-        vendor_id: vendor.id,
-        business_area_id: area.id,
-        sector_id: sector.id,
-        district_id: district.id,
-        subtotal, transport, commission,
-        total_paid: Number(paid),
-        delivery_location: deliveryChoice === "self_pickup" ? "Self-pickup at vendor" : deliveryLocation.trim(),
-        delivery_description: deliveryDescription.trim() || null,
-        payer_same: payerSame === "same",
-        payer_name: payerSame === "different" ? payerName.trim() : null,
-        payer_phone: payerSame === "different" ? payerPhone.trim() : null,
-        receiver_same: receiverSame === "same",
-        receiver_name: receiverSame === "different" ? receiverName.trim() : null,
-        receiver_phone: receiverSame === "different" ? receiverPhone.trim() : null,
-        commission_payer: pricingCfg.commission_payer,
-        pricing_snapshot: {
-          config: pricingCfg as any,
-          context: { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice },
-          result: pricing as any,
+      const { data: created, error } = await supabase.rpc("village_create_order" as any, {
+        _order: {
+          buyer_name: buyerName.trim(),
+          buyer_phone: buyerPhone.trim(),
+          vendor_id: vendor.id,
+          subtotal, transport, commission,
+          total_paid: Number(paid),
+          delivery_location: deliveryChoice === "self_pickup" ? "Self-pickup at vendor" : deliveryLocation.trim(),
+          delivery_description: deliveryDescription.trim() || null,
+          payer_same: payerSame === "same",
+          payer_name: payerSame === "different" ? payerName.trim() : null,
+          payer_phone: payerSame === "different" ? payerPhone.trim() : null,
+          receiver_same: receiverSame === "same",
+          receiver_name: receiverSame === "different" ? receiverName.trim() : null,
+          receiver_phone: receiverSame === "different" ? receiverPhone.trim() : null,
+          commission_payer: pricingCfg.commission_payer,
+          pricing_snapshot: {
+            config: pricingCfg as any,
+            context: { subtotal, distance_km: area?.distance_km ?? null, delivery_choice: deliveryChoice },
+            result: pricing as any,
+          },
         } as any,
-      }).select().single();
+        _items: cart.items.map((it) => ({
+          product_id: it.product_id,
+          vendor_product_id: it.vendor_product_id || null,
+          product_name: it.product_name,
+          unit: it.unit,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+        })) as any,
+      });
       if (error) throw error;
+      const order = Array.isArray(created) ? (created[0] as any) : (created as any);
+      if (!order?.id) throw new Error("Could not place the order. Please try again.");
 
-      const items = cart.items.map((it) => ({
-        order_id: order.id,
-        product_id: it.product_id,
-        vendor_product_id: it.vendor_product_id || null,
-        product_name: it.product_name,
-        unit: it.unit,
-        quantity: it.quantity,
-        unit_price: it.unit_price,
-        total: it.quantity * it.unit_price,
-      }));
-      const { error: e2 } = await supabase.from("village_order_items").insert(items);
-      if (e2) throw e2;
 
       const trackUrl = `${window.location.origin}/village/track?phone=${encodeURIComponent(buyerPhone)}&code=${order.tracking_code}`;
       const fullMessage = `${buildMessage()}\n\nTracking code: ${order.tracking_code}\nTrack here: ${trackUrl}`;

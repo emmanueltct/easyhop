@@ -1276,7 +1276,7 @@ const AgentDashboard = () => {
                 <div>
                   <Label>Phone Number</Label>
                   <Input value={driverForm.phone} onChange={e => setDriverForm(f => ({ ...f, phone: e.target.value }))} className="mt-1" placeholder="0788123456" />
-                  <p className="text-xs text-muted-foreground mt-1">Default password will be the last 6 digits of the phone number</p>
+                  <p className="text-xs text-muted-foreground mt-1">A one-time random password will be generated and shown once after registration</p>
                 </div>
                 <div>
                   <Label>Vehicle Plate</Label>

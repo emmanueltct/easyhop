@@ -54,12 +54,15 @@ Deno.serve(async (req) => {
 
     const digits = String(vendor.phone || "").replace(/\D/g, "");
     if (digits.length < 6) throw new Error("Phone number too short");
-    const last6 = digits.slice(-6);
+    // Cryptographically random one-time password (never derived from the public phone number)
+    const rndBytes = crypto.getRandomValues(new Uint8Array(9));
+    const tempPassword = btoa(String.fromCharCode(...rndBytes))
+      .replace(/[^A-Za-z0-9]/g, "").slice(0, 12).padEnd(12, "x");
     const email = `vendor-${digits}@village.local`;
 
     const { data: created, error: cErr } = await admin.auth.admin.createUser({
       email,
-      password: last6,
+      password: tempPassword,
       email_confirm: true,
       user_metadata: { full_name: vendor.business_name || vendor.name, role: "village_vendor" },
       // Mark profile complete so RequirePhone doesn't push them to /profile
@@ -101,8 +104,8 @@ Deno.serve(async (req) => {
       JSON.stringify({
         success: true,
         email,
-        default_password: last6,
-        message: `Vendor can sign in with phone ${vendor.phone} / password ${last6}.`,
+        default_password: tempPassword,
+        message: `Vendor can sign in with phone ${vendor.phone} using the one-time password ${tempPassword}. They must change it at first sign-in.`,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

@@ -9,11 +9,11 @@ import { motion, AnimatePresence } from "framer-motion";
 
 interface Review {
   id: string;
-  user_id: string;
   rating: number;
   comment: string;
   created_at: string;
-  user_name: string;
+  reviewer_name: string;
+  is_mine: boolean;
 }
 
 export default function ProductReviews({ productId }: { productId: string }) {
@@ -26,14 +26,19 @@ export default function ProductReviews({ productId }: { productId: string }) {
 
   const fetchReviews = async () => {
     setLoading(true);
-    const { data } = await supabase.from("product_reviews").select("*").eq("product_id", productId).order("created_at", { ascending: false });
-    const userIds = [...new Set((data || []).map((r: any) => r.user_id))];
-    let nameMap: Record<string, string> = {};
-    if (userIds.length > 0) {
-      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", userIds);
-      (profiles || []).forEach((p: any) => { nameMap[p.user_id] = p.full_name || "Anonymous"; });
-    }
-    setReviews((data || []).map((r: any) => ({ ...r, user_name: nameMap[r.user_id] || "Anonymous" })));
+    const { data } = await supabase
+      .from("product_reviews_public" as any)
+      .select("id, product_id, rating, comment, created_at, reviewer_name, is_mine")
+      .eq("product_id", productId)
+      .order("created_at", { ascending: false });
+    setReviews((data || []).map((r: any) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      created_at: r.created_at,
+      reviewer_name: r.reviewer_name || "Anonymous",
+      is_mine: !!r.is_mine,
+    })));
     setLoading(false);
   };
 
@@ -98,7 +103,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">{r.user_name}</span>
+                      <span className="font-semibold text-foreground">{r.reviewer_name}</span>
                       <div className="flex">
                         {[1, 2, 3, 4, 5].map(s => (
                           <Star key={s} className={`h-3.5 w-3.5 ${s <= r.rating ? "text-accent fill-accent" : "text-muted"}`} />
@@ -107,7 +112,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
                     </div>
                     <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</p>
                   </div>
-                  {user?.id === r.user_id && (
+                  {r.is_mine && (
                     <button onClick={() => handleDelete(r.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                   )}
                 </div>

@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -2352,7 +2352,18 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      product_reviews_public: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string | null
+          is_mine: boolean | null
+          product_id: string | null
+          rating: number | null
+          reviewer_name: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_available_balance: { Args: { _user_id: string }; Returns: number }
@@ -2398,6 +2409,13 @@ export type Database = {
       village_approve_proposal: {
         Args: { _proposal_id: string }
         Returns: string
+      }
+      village_create_order: {
+        Args: { _items: Json; _order: Json }
+        Returns: {
+          id: string
+          tracking_code: string
+        }[]
       }
       village_generate_tracking_code: { Args: never; Returns: string }
       village_lookup_by_token: {
@@ -2450,6 +2468,30 @@ export type Database = {
       village_mark_item_unavailable: {
         Args: { _comment: string; _item_id: string; _refund: number }
         Returns: undefined
+      }
+      village_track_items: {
+        Args: { _order_ids: string[]; _phone: string }
+        Returns: {
+          comment: string | null
+          created_at: string
+          id: string
+          order_id: string
+          product_id: string | null
+          product_name: string
+          quantity: number
+          refund_amount: number
+          total: number
+          unavailable: boolean
+          unit: string
+          unit_price: number
+          vendor_product_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "village_order_items"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
     }
     Enums: {
