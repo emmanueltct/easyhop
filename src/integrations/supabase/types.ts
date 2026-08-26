@@ -2352,7 +2352,17 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      product_reviews_public: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string | null
+          product_id: string | null
+          rating: number | null
+          reviewer_name: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_available_balance: { Args: { _user_id: string }; Returns: number }
@@ -2398,6 +2408,13 @@ export type Database = {
       village_approve_proposal: {
         Args: { _proposal_id: string }
         Returns: string
+      }
+      village_create_order: {
+        Args: { _items: Json; _order: Json }
+        Returns: {
+          id: string
+          tracking_code: string
+        }[]
       }
       village_generate_tracking_code: { Args: never; Returns: string }
       village_lookup_by_token: {
