@@ -87,6 +87,14 @@ Deno.serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    // Internal-only: require the service-role key as bearer token
+    const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!bearer || bearer !== SERVICE_ROLE) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const SA_RAW = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
     if (!SA_RAW) {
       return new Response(JSON.stringify({ error: "FIREBASE_SERVICE_ACCOUNT_JSON missing" }), {
