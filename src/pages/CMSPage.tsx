@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
 import { Tag, Headphones, ArrowRight, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import DOMPurify from "dompurify";
 
 interface CMSData {
   title: string;
@@ -160,7 +161,7 @@ const CMSPage = () => {
                       </header>
                       <div
                         className="prose prose-sm max-w-none mt-3 text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-a:text-primary"
-                        dangerouslySetInnerHTML={{ __html: s.html }}
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(s.html) }}
                       />
                     </motion.article>
                   ))}
