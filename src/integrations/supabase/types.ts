@@ -2357,6 +2357,7 @@ export type Database = {
           comment: string | null
           created_at: string | null
           id: string | null
+          is_mine: boolean | null
           product_id: string | null
           rating: number | null
           reviewer_name: string | null
