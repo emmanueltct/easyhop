@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { Tag, Headphones, ArrowRight, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DOMPurify from "dompurify";
+import Seo from "@/components/seo/Seo";
 
 interface CMSData {
   title: string;
@@ -73,8 +74,37 @@ const CMSPage = () => {
 
   const sections = useMemo(() => (page ? parseSections(page.content) : []), [page]);
 
+  const plainText = useMemo(() => {
+    if (!page) return "";
+    const tmp = document.createElement("div");
+    tmp.innerHTML = DOMPurify.sanitize(page.content || "");
+    return (tmp.textContent || "").replace(/\s+/g, " ").trim();
+  }, [page]);
+
+  const metaDescription =
+    page?.subtitle?.trim() ||
+    (plainText ? plainText.slice(0, 155) : `Read the ${page?.title || "information"} page on SokoFresh.`);
+
   return (
     <div className="min-h-screen bg-background">
+      {page && (
+        <Seo
+          title={page.title}
+          description={metaDescription}
+          path={`/page/${slug}`}
+          image={page.hero_image_url || undefined}
+          imageAlt={page.title}
+          type="article"
+          noindex={!page.is_visible}
+          jsonLd={{
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: page.title,
+            description: metaDescription,
+            url: `https://easyhop.lovable.app/page/${slug}`,
+          }}
+        />
+      )}
       <Header />
       <main>
         {loading ? (
