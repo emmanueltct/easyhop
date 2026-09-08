@@ -89,9 +89,19 @@ const ContactSupport = () => {
 
           <form onSubmit={handleSubmit} className="rounded-xl border bg-card p-6 space-y-4">
             <h2 className="text-lg font-semibold text-foreground">Send us a message</h2>
-            <div><Label>Your Name</Label><Input value={name} onChange={e => setName(e.target.value)} className="mt-1" /></div>
-            <div><Label>Email Address</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1" /></div>
-            <div><Label>Message</Label><Textarea value={message} onChange={e => setMessage(e.target.value)} className="mt-1" rows={5} maxLength={3000} placeholder="How can we help?" /></div>
+            <div>
+              <Label htmlFor="contact-name">Your Name</Label>
+              <Input id="contact-name" name="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} className="mt-1" required />
+            </div>
+            <div>
+              <Label htmlFor="contact-email">Email Address</Label>
+              <Input id="contact-email" name="email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1" required />
+            </div>
+            <div>
+              <Label htmlFor="contact-message">Message</Label>
+              <Textarea id="contact-message" name="message" value={message} onChange={e => setMessage(e.target.value)} className="mt-1" rows={5} maxLength={3000} required placeholder="How can we help?" />
+              <p className="mt-1 text-xs text-muted-foreground">{message.length}/3000 characters</p>
+            </div>
             <Button type="submit" disabled={sending} className="w-full rounded-xl" size="lg">
               <Send className="h-4 w-4 mr-2" /> {sending ? "Sending..." : "Send Message"}
             </Button>
