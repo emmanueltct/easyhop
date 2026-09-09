@@ -20,6 +20,7 @@ import {
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
+import SellerCatalog from "@/components/seller/SellerCatalog";
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-amber-100 text-amber-800",
