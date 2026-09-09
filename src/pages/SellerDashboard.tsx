@@ -20,6 +20,7 @@ import {
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
+import SellerCatalog from "@/components/seller/SellerCatalog";
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-amber-100 text-amber-800",
@@ -40,7 +41,7 @@ const statusLabels: Record<string, string> = {
 
 const SellerDashboard = () => {
   const { user } = useAuth();
-  const [tab, setTab] = useState<"orders" | "products" | "transactions" | "analytics">("orders");
+  const [tab, setTab] = useState<"orders" | "products" | "catalog" | "transactions" | "analytics">("orders");
   const [orders, setOrders] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -243,7 +244,7 @@ const SellerDashboard = () => {
         </div>
 
         <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
-          {(["orders", "products", "transactions", "analytics"] as const).map(t => (
+          {(["orders", "products", "catalog", "transactions", "analytics"] as const).map(t => (
             <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)} className="rounded-xl capitalize whitespace-nowrap">
               {t}
             </Button>
@@ -446,6 +447,17 @@ const SellerDashboard = () => {
                 <p className="text-muted-foreground col-span-full text-center py-8">No product listings yet</p>
               )}
             </div>
+          </div>
+        )}
+        {tab === "catalog" && user && (
+          <div>
+            <div className="mb-4">
+              <h3 className="font-semibold text-foreground">All products in the system</h3>
+              <p className="text-xs text-muted-foreground">
+                Add any product to your shop, set your own price options, and suggest products that go well with it.
+              </p>
+            </div>
+            <SellerCatalog sellerId={user.id} onChanged={fetchData} />
           </div>
         )}
         {tab === "transactions" && user && <TransactionsReport viewerRole="seller" sellerId={user.id} />}

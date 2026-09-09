@@ -15,6 +15,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useState } from "react";
 import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
+import RecommendedProducts from "@/components/product/RecommendedProducts";
 import { useAuth } from "@/contexts/AuthContext";
 
 const ProductDetail = () => {
@@ -568,6 +569,9 @@ const ProductDetail = () => {
             </div>
           </motion.div>
         )}
+
+        {/* Recommended / goes well with */}
+        {product && <RecommendedProducts productId={product.id} />}
 
         {/* Reviews */}
         {product && <ProductReviews productId={product.id} />}
