@@ -187,12 +187,21 @@ const ProfilePage = () => {
                 <Lock className="h-4 w-4 text-primary" /> Change Password
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><Label>New Password</Label><Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1" /></div>
-                <div><Label>Confirm Password</Label><Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1" /></div>
+                <div><Label>New Password</Label><Input type={showPassword ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1" /></div>
+                <div><Label>Confirm Password</Label><Input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1" /></div>
               </div>
-              <Button onClick={handleChangePassword} disabled={changingPassword} variant="outline" className="mt-4 rounded-xl">
-                {changingPassword ? "Changing..." : "Change Password"}
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={handleChangePassword} disabled={changingPassword} variant="outline" className="rounded-xl">
+                  {changingPassword ? "Changing..." : "Change Password"}
+                </Button>
+                <Button type="button" onClick={generatePassword} variant="secondary" className="rounded-xl">
+                  <RefreshCw className="h-4 w-4 mr-2" /> Generate password
+                </Button>
+                <Button type="button" onClick={() => setShowPassword(v => !v)} variant="ghost" className="rounded-xl">
+                  {showPassword ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+                  {showPassword ? "Hide" : "Show"}
+                </Button>
+              </div>
             </div>
           </div>
         </motion.div>
