@@ -68,6 +68,20 @@ const ProfilePage = () => {
     setSaving(false);
   };
 
+  const generatePassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    const pwd = Array.from(bytes, b => chars[b % chars.length]).join("");
+    setNewPassword(pwd);
+    setConfirmPassword(pwd);
+    setShowPassword(true);
+    navigator.clipboard?.writeText(pwd).then(
+      () => toast.success("New password generated and copied. Click Change Password to apply."),
+      () => toast.success("New password generated. Copy it before saving.")
+    );
+  };
+
   const handleChangePassword = async () => {
     if (newPassword.length < 6) { toast.error("Password must be at least 6 characters"); return; }
     if (newPassword !== confirmPassword) { toast.error("Passwords do not match"); return; }
