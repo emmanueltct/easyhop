@@ -243,7 +243,7 @@ const SellerDashboard = () => {
         </div>
 
         <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
-          {(["orders", "products", "transactions", "analytics"] as const).map(t => (
+          {(["orders", "products", "catalog", "transactions", "analytics"] as const).map(t => (
             <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)} className="rounded-xl capitalize whitespace-nowrap">
               {t}
             </Button>
