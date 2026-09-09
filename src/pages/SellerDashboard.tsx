@@ -448,6 +448,17 @@ const SellerDashboard = () => {
             </div>
           </div>
         )}
+        {tab === "catalog" && user && (
+          <div>
+            <div className="mb-4">
+              <h3 className="font-semibold text-foreground">All products in the system</h3>
+              <p className="text-xs text-muted-foreground">
+                Add any product to your shop, set your own price options, and suggest products that go well with it.
+              </p>
+            </div>
+            <SellerCatalog sellerId={user.id} onChanged={fetchData} />
+          </div>
+        )}
         {tab === "transactions" && user && <TransactionsReport viewerRole="seller" sellerId={user.id} />}
         {tab === "analytics" && (
           <EarningsChart
