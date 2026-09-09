@@ -40,7 +40,7 @@ const statusLabels: Record<string, string> = {
 
 const SellerDashboard = () => {
   const { user } = useAuth();
-  const [tab, setTab] = useState<"orders" | "products" | "transactions" | "analytics">("orders");
+  const [tab, setTab] = useState<"orders" | "products" | "catalog" | "transactions" | "analytics">("orders");
   const [orders, setOrders] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
