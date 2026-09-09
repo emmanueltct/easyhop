@@ -5,7 +5,7 @@ import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { User, Save, MapPin, Lock, AlertCircle } from "lucide-react";
+import { User, Save, MapPin, Lock, AlertCircle, RefreshCw, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +31,7 @@ const ProfilePage = () => {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -58,7 +59,7 @@ const ProfilePage = () => {
       full_name: fullName, phone, district, sector, street_address: streetAddress,
       location_description: locationDesc, profile_completed: !!(fullName && phone),
     }).eq("user_id", user.id);
-    if (error) { toast.error("Failed to update profile"); setSaving(false); return; }
+    if (error) { toast.error(`Failed to update profile: ${error.message}`); setSaving(false); return; }
     await notifyEvent({
       event_key: "account.profile_updated",
       user_ids: [user.id],
@@ -66,6 +67,20 @@ const ProfilePage = () => {
     });
     toast.success("Profile updated!");
     setSaving(false);
+  };
+
+  const generatePassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    const pwd = Array.from(bytes, b => chars[b % chars.length]).join("");
+    setNewPassword(pwd);
+    setConfirmPassword(pwd);
+    setShowPassword(true);
+    navigator.clipboard?.writeText(pwd).then(
+      () => toast.success("New password generated and copied. Click Change Password to apply."),
+      () => toast.success("New password generated. Copy it before saving.")
+    );
   };
 
   const handleChangePassword = async () => {
@@ -172,12 +187,21 @@ const ProfilePage = () => {
                 <Lock className="h-4 w-4 text-primary" /> Change Password
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><Label>New Password</Label><Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1" /></div>
-                <div><Label>Confirm Password</Label><Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1" /></div>
+                <div><Label>New Password</Label><Input type={showPassword ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1" /></div>
+                <div><Label>Confirm Password</Label><Input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1" /></div>
               </div>
-              <Button onClick={handleChangePassword} disabled={changingPassword} variant="outline" className="mt-4 rounded-xl">
-                {changingPassword ? "Changing..." : "Change Password"}
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={handleChangePassword} disabled={changingPassword} variant="outline" className="rounded-xl">
+                  {changingPassword ? "Changing..." : "Change Password"}
+                </Button>
+                <Button type="button" onClick={generatePassword} variant="secondary" className="rounded-xl">
+                  <RefreshCw className="h-4 w-4 mr-2" /> Generate password
+                </Button>
+                <Button type="button" onClick={() => setShowPassword(v => !v)} variant="ghost" className="rounded-xl">
+                  {showPassword ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+                  {showPassword ? "Hide" : "Show"}
+                </Button>
+              </div>
             </div>
           </div>
         </motion.div>
