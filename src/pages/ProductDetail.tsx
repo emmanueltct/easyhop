@@ -569,6 +569,9 @@ const ProductDetail = () => {
           </motion.div>
         )}
 
+        {/* Recommended / goes well with */}
+        {product && <RecommendedProducts productId={product.id} />}
+
         {/* Reviews */}
         {product && <ProductReviews productId={product.id} />}
       </main>
