@@ -58,7 +58,7 @@ const ProfilePage = () => {
       full_name: fullName, phone, district, sector, street_address: streetAddress,
       location_description: locationDesc, profile_completed: !!(fullName && phone),
     }).eq("user_id", user.id);
-    if (error) { toast.error("Failed to update profile"); setSaving(false); return; }
+    if (error) { toast.error(`Failed to update profile: ${error.message}`); setSaving(false); return; }
     await notifyEvent({
       event_key: "account.profile_updated",
       user_ids: [user.id],
