@@ -55,10 +55,15 @@ const ProfilePage = () => {
   const handleSave = async () => {
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from("profiles").update({
+    // Upsert so accounts created through Google (which may not have a profile row yet)
+    // still get their details stored and visible to admins.
+    const { error } = await supabase.from("profiles").upsert({
+      user_id: user.id,
       full_name: fullName, phone, district, sector, street_address: streetAddress,
       location_description: locationDesc, profile_completed: !!(fullName && phone),
-    }).eq("user_id", user.id);
+      email: profile?.email || user.email || "",
+      auth_provider: profile?.auth_provider || ((user.app_metadata as any)?.provider === "google" ? "google" : "manual"),
+    } as any, { onConflict: "user_id" });
     if (error) { toast.error(`Failed to update profile: ${error.message}`); setSaving(false); return; }
     await notifyEvent({
       event_key: "account.profile_updated",
