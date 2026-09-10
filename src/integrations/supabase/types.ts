@@ -2450,6 +2450,14 @@ export type Database = {
       }
     }
     Functions: {
+      buyer_has_order_with_driver: {
+        Args: { _buyer_id: string; _driver_id: string }
+        Returns: boolean
+      }
+      driver_can_see_buyer_profile: {
+        Args: { _driver_user_id: string; _profile_user_id: string }
+        Returns: boolean
+      }
       get_available_balance: { Args: { _user_id: string }; Returns: number }
       get_user_role: {
         Args: { _user_id: string }
@@ -2465,6 +2473,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_driver_of_order: {
+        Args: { _driver_id: string; _user_id: string }
         Returns: boolean
       }
       post_wallet_entry: {
