@@ -755,6 +755,9 @@ export type Database = {
           recipient_phone: string | null
           refund_amount: number
           status: string
+          support_brief: string | null
+          support_brief_at: string | null
+          support_brief_by: string | null
           total: number
           transport_fee: number
           updated_at: string
@@ -785,6 +788,9 @@ export type Database = {
           recipient_phone?: string | null
           refund_amount?: number
           status?: string
+          support_brief?: string | null
+          support_brief_at?: string | null
+          support_brief_by?: string | null
           total?: number
           transport_fee?: number
           updated_at?: string
@@ -815,6 +821,9 @@ export type Database = {
           recipient_phone?: string | null
           refund_amount?: number
           status?: string
+          support_brief?: string | null
+          support_brief_at?: string | null
+          support_brief_by?: string | null
           total?: number
           transport_fee?: number
           updated_at?: string
