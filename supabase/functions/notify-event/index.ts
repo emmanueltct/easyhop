@@ -11,6 +11,8 @@ const corsHeaders = {
 interface NotifyBody {
   event_key: string;
   user_ids: string[];
+  // Optional: also notify every user holding one of these roles (e.g. order_support)
+  include_roles?: string[];
   variables?: Record<string, string | number>;
   dedup_key?: string;
   url_override?: string;
