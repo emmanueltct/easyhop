@@ -11,6 +11,8 @@ const corsHeaders = {
 interface NotifyBody {
   event_key: string;
   user_ids: string[];
+  // Optional: also notify every user holding one of these roles (e.g. order_support)
+  include_roles?: string[];
   variables?: Record<string, string | number>;
   dedup_key?: string;
   url_override?: string;
@@ -54,12 +56,29 @@ Deno.serve(async (req) => {
 
 
     const body = (await req.json()) as NotifyBody;
-    if (!body?.event_key || !body?.user_ids?.length) {
-      return new Response(JSON.stringify({ error: "event_key and user_ids required" }), {
+    if (!body?.event_key || (!body?.user_ids?.length && !body?.include_roles?.length)) {
+      return new Response(JSON.stringify({ error: "event_key and recipients required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Expand role-based recipients (e.g. every order-support user)
+    let recipientIds = [...(body.user_ids || [])];
+    if (body.include_roles?.length) {
+      const { data: roleRows } = await admin
+        .from("user_roles")
+        .select("user_id")
+        .in("role", body.include_roles as any);
+      recipientIds.push(...(roleRows || []).map((r: any) => r.user_id));
+    }
+    recipientIds = [...new Set(recipientIds.filter(Boolean))];
+    if (!recipientIds.length) {
+      return new Response(JSON.stringify({ skipped: "no recipients" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    body.user_ids = recipientIds;
 
     const { data: tpl } = await admin
       .from("notification_templates")

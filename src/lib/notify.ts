@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 export interface NotifyArgs {
   event_key: string;
   user_ids: string[];
+  /** Also notify everyone holding one of these roles (resolved server-side). */
+  include_roles?: string[];
   variables?: Record<string, string | number>;
   dedup_key?: string;
   url_override?: string;
@@ -13,7 +15,7 @@ export interface NotifyArgs {
 }
 
 export async function notifyEvent(args: NotifyArgs): Promise<void> {
-  if (!args.user_ids?.length) return;
+  if (!args.user_ids?.length && !args.include_roles?.length) return;
   try {
     await supabase.functions.invoke("notify-event", { body: args });
   } catch (e) {
