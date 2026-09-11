@@ -239,6 +239,7 @@ export default function AdminOrderManagement() {
     await notifyEvent({
       event_key: "order.status_changed",
       user_ids: [order.user_id],
+      include_roles: ["order_support"],
       variables: { order_short: shortOrderId(order.id), status: statusLabels[newStatus] || newStatus },
       dedup_key: `order-status-${order.id}-${newStatus}`,
     });

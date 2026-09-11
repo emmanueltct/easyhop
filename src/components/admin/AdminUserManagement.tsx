@@ -31,7 +31,10 @@ interface UserRow {
   role_id: string;
 }
 
-const ROLES: AppRole[] = ["admin", "seller", "buyer", "agent", "driver"];
+const ROLES: AppRole[] = ["admin", "seller", "buyer", "agent", "driver", "order_support"];
+
+const roleLabel = (r: string) =>
+  r === "order_support" ? "Order Support" : r.charAt(0).toUpperCase() + r.slice(1);
 const STATUSES = ["active", "blacklisted"];
 const PAGE_SIZE = 10;
 
@@ -41,6 +44,7 @@ const roleBadgeColor: Record<string, string> = {
   buyer: "bg-accent/10 text-accent-foreground border-accent/20",
   agent: "bg-secondary/10 text-secondary-foreground border-secondary/20",
   driver: "bg-muted text-muted-foreground border-border",
+  order_support: "bg-blue-100 text-blue-800 border-blue-200",
 };
 
 const statusColor: Record<string, string> = {
@@ -68,6 +72,40 @@ export default function AdminUserManagement() {
   const [editPhone, setEditPhone] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("buyer");
   const [editStatus, setEditStatus] = useState("active");
+  const [pwdDialog, setPwdDialog] = useState<UserRow | null>(null);
+  const [pwdValue, setPwdValue] = useState("");
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdResult, setPwdResult] = useState("");
+
+  const generatePwd = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    setPwdValue(Array.from(bytes, b => chars[b % chars.length]).join(""));
+  };
+
+  const handleResetPassword = async () => {
+    if (!pwdDialog) return;
+    if (pwdValue && pwdValue.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    setPwdSaving(true);
+    const { data, error } = await supabase.functions.invoke("admin-reset-password", {
+      body: { user_id: pwdDialog.user_id, password: pwdValue || undefined },
+    });
+    setPwdSaving(false);
+    if (error || (data as any)?.error) {
+      toast.error((data as any)?.error || "Failed to reset password");
+      return;
+    }
+    const newPwd = (data as any)?.password || pwdValue;
+    setPwdResult(newPwd);
+    navigator.clipboard?.writeText(newPwd).catch(() => {});
+    await sendNotification(
+      pwdDialog.user_id,
+      "Password Reset",
+      "An administrator reset your password. Please sign in with the new password and change it.",
+    );
+    toast.success("Password reset. New password copied to clipboard.");
+  };
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -246,7 +284,7 @@ export default function AdminUserManagement() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
+            {ROLES.map(r => <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -306,7 +344,7 @@ export default function AdminUserManagement() {
                   <td className="px-3 py-3">
                     {u.user_id === user?.id ? (
                       <Badge variant="outline" className={roleBadgeColor[u.role] || ""}>
-                        {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
+                        {roleLabel(u.role)}
                       </Badge>
                     ) : (
                       <Select value={u.role} onValueChange={(v) => handleChangeRole(u, v as AppRole)}>
@@ -318,7 +356,7 @@ export default function AdminUserManagement() {
                             <SelectItem key={r} value={r}>
                               <span className="flex items-center gap-1.5">
                                 <span className={`h-2 w-2 rounded-full ${r === 'admin' ? 'bg-destructive' : r === 'seller' ? 'bg-primary' : r === 'agent' ? 'bg-secondary-foreground' : r === 'driver' ? 'bg-muted-foreground' : 'bg-accent'}`} />
-                                {r.charAt(0).toUpperCase() + r.slice(1)}
+                                {roleLabel(r)}
                               </span>
                             </SelectItem>
                           ))}
@@ -336,6 +374,15 @@ export default function AdminUserManagement() {
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(u)} title="Edit">
                         <Edit2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => { setPwdDialog(u); setPwdValue(""); setPwdResult(""); }}
+                        title="Reset password"
+                      >
+                        <KeyRound className="h-4 w-4" />
                       </Button>
                       <Button
                         size="icon"
@@ -458,7 +505,7 @@ export default function AdminUserManagement() {
               <Select value={editRole} onValueChange={v => setEditRole(v as AppRole)} disabled={editDialog?.user_id === user?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
+                  {ROLES.map(r => <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -476,6 +523,40 @@ export default function AdminUserManagement() {
             <Button variant="outline" onClick={() => setEditDialog(null)}>Cancel</Button>
             <Button onClick={handleEdit}>
               <Check className="mr-2 h-4 w-4" /> Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Password Dialog */}
+      <Dialog open={!!pwdDialog} onOpenChange={() => setPwdDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {pwdDialog?.full_name || pwdDialog?.email || "this user"}, or generate one automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium text-foreground">New password</label>
+              <Input value={pwdValue} onChange={e => setPwdValue(e.target.value)} placeholder="Leave empty to auto-generate" />
+            </div>
+            <Button type="button" variant="secondary" onClick={generatePwd} className="w-full">
+              <RefreshCw className="mr-2 h-4 w-4" /> Generate password
+            </Button>
+            {pwdResult && (
+              <div className="rounded-lg border bg-muted p-3 text-sm">
+                <p className="font-medium text-foreground">New password (copied):</p>
+                <p className="font-mono break-all text-foreground">{pwdResult}</p>
+                <p className="text-xs text-muted-foreground mt-1">Share it securely — it will not be shown again.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPwdDialog(null)}>Close</Button>
+            <Button onClick={handleResetPassword} disabled={pwdSaving}>
+              <KeyRound className="mr-2 h-4 w-4" /> {pwdSaving ? "Resetting..." : "Reset Password"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -23,6 +23,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import SellerDashboard from "./pages/SellerDashboard";
 import AgentDashboard from "./pages/AgentDashboard";
 import DriverDashboard from "./pages/DriverDashboard";
+import OrderSupportDashboard from "./pages/OrderSupportDashboard";
 import DriverLogin from "./pages/DriverLogin";
 import MyOrders from "./pages/MyOrders";
 import Wishlist from "./pages/Wishlist";
@@ -92,6 +93,7 @@ const App = () => (
             <Route path="/seller" element={<ProtectedRoute allowedRoles={["seller"]}><SellerDashboard /></ProtectedRoute>} />
             <Route path="/agent" element={<ProtectedRoute allowedRoles={["agent"]}><AgentDashboard /></ProtectedRoute>} />
             <Route path="/driver" element={<ProtectedRoute allowedRoles={["driver"]}><DriverDashboard /></ProtectedRoute>} />
+            <Route path="/order-support" element={<ProtectedRoute allowedRoles={["order_support","admin"]}><OrderSupportDashboard /></ProtectedRoute>} />
             <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
             <Route path="/wallet" element={<ProtectedRoute><WalletPage /></ProtectedRoute>} />
             <Route path="/wishlist" element={<Wishlist />} />
