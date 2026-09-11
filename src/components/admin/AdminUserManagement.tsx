@@ -378,6 +378,15 @@ export default function AdminUserManagement() {
                       <Button
                         size="icon"
                         variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => { setPwdDialog(u); setPwdValue(""); setPwdResult(""); }}
+                        title="Reset password"
+                      >
+                        <KeyRound className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
                         className={`h-8 w-8 ${u.status === "blacklisted" ? "text-primary hover:text-primary" : "text-amber-600 hover:text-amber-700"}`}
                         onClick={() => { setBlacklistDialog(u); setBlacklistReason(""); }}
                         disabled={u.user_id === user?.id}
