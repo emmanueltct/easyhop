@@ -7,6 +7,7 @@ const roleRoutes: Record<string, string> = {
   buyer: "/",
   agent: "/agent",
   driver: "/driver",
+  order_support: "/order-support",
 };
 
 const RoleRedirect = () => {

@@ -563,6 +563,7 @@ const CartDrawer = () => {
           await notifyEvent({
             event_key: "order.created",
             user_ids: adminIds,
+            include_roles: ["order_support"],
             variables: { order_short: orderShort, total: finalGrand.toLocaleString() },
             dedup_key: `admin-order-created-${newOrderId || Date.now()}`,
           });

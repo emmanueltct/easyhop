@@ -138,10 +138,10 @@ export default function OrderSupportDashboard() {
       dedup_key: `support-assign-${assignDialog.id}-${selectedAgent}`,
     });
     await notifyEvent({
-      event_key: "order.assigned_agent",
+      event_key: "order.status_changed",
       user_ids: [assignDialog.user_id],
       include_roles: ["order_support", "admin"],
-      variables: { order_short: shortOrderId(assignDialog.id) },
+      variables: { order_short: shortOrderId(assignDialog.id), status: "Assigned to Agent" },
       dedup_key: `support-assigned-${assignDialog.id}`,
     });
     toast.success("Order assigned to agent");
