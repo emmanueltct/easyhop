@@ -250,7 +250,7 @@ export default function AdminUserManagement() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
+            {ROLES.map(r => <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -310,7 +310,7 @@ export default function AdminUserManagement() {
                   <td className="px-3 py-3">
                     {u.user_id === user?.id ? (
                       <Badge variant="outline" className={roleBadgeColor[u.role] || ""}>
-                        {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
+                        {roleLabel(u.role)}
                       </Badge>
                     ) : (
                       <Select value={u.role} onValueChange={(v) => handleChangeRole(u, v as AppRole)}>
@@ -322,7 +322,7 @@ export default function AdminUserManagement() {
                             <SelectItem key={r} value={r}>
                               <span className="flex items-center gap-1.5">
                                 <span className={`h-2 w-2 rounded-full ${r === 'admin' ? 'bg-destructive' : r === 'seller' ? 'bg-primary' : r === 'agent' ? 'bg-secondary-foreground' : r === 'driver' ? 'bg-muted-foreground' : 'bg-accent'}`} />
-                                {r.charAt(0).toUpperCase() + r.slice(1)}
+                                {roleLabel(r)}
                               </span>
                             </SelectItem>
                           ))}
@@ -462,7 +462,7 @@ export default function AdminUserManagement() {
               <Select value={editRole} onValueChange={v => setEditRole(v as AppRole)} disabled={editDialog?.user_id === user?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ROLES.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
+                  {ROLES.map(r => <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
