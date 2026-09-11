@@ -527,6 +527,40 @@ export default function AdminUserManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Reset Password Dialog */}
+      <Dialog open={!!pwdDialog} onOpenChange={() => setPwdDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {pwdDialog?.full_name || pwdDialog?.email || "this user"}, or generate one automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium text-foreground">New password</label>
+              <Input value={pwdValue} onChange={e => setPwdValue(e.target.value)} placeholder="Leave empty to auto-generate" />
+            </div>
+            <Button type="button" variant="secondary" onClick={generatePwd} className="w-full">
+              <RefreshCw className="mr-2 h-4 w-4" /> Generate password
+            </Button>
+            {pwdResult && (
+              <div className="rounded-lg border bg-muted p-3 text-sm">
+                <p className="font-medium text-foreground">New password (copied):</p>
+                <p className="font-mono break-all text-foreground">{pwdResult}</p>
+                <p className="text-xs text-muted-foreground mt-1">Share it securely — it will not be shown again.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPwdDialog(null)}>Close</Button>
+            <Button onClick={handleResetPassword} disabled={pwdSaving}>
+              <KeyRound className="mr-2 h-4 w-4" /> {pwdSaving ? "Resetting..." : "Reset Password"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
