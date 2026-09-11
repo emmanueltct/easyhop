@@ -72,6 +72,40 @@ export default function AdminUserManagement() {
   const [editPhone, setEditPhone] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("buyer");
   const [editStatus, setEditStatus] = useState("active");
+  const [pwdDialog, setPwdDialog] = useState<UserRow | null>(null);
+  const [pwdValue, setPwdValue] = useState("");
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdResult, setPwdResult] = useState("");
+
+  const generatePwd = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    setPwdValue(Array.from(bytes, b => chars[b % chars.length]).join(""));
+  };
+
+  const handleResetPassword = async () => {
+    if (!pwdDialog) return;
+    if (pwdValue && pwdValue.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    setPwdSaving(true);
+    const { data, error } = await supabase.functions.invoke("admin-reset-password", {
+      body: { user_id: pwdDialog.user_id, password: pwdValue || undefined },
+    });
+    setPwdSaving(false);
+    if (error || (data as any)?.error) {
+      toast.error((data as any)?.error || "Failed to reset password");
+      return;
+    }
+    const newPwd = (data as any)?.password || pwdValue;
+    setPwdResult(newPwd);
+    navigator.clipboard?.writeText(newPwd).catch(() => {});
+    await sendNotification(
+      pwdDialog.user_id,
+      "Password Reset",
+      "An administrator reset your password. Please sign in with the new password and change it.",
+    );
+    toast.success("Password reset. New password copied to clipboard.");
+  };
 
   const fetchUsers = async () => {
     setLoading(true);
