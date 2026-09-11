@@ -31,7 +31,10 @@ interface UserRow {
   role_id: string;
 }
 
-const ROLES: AppRole[] = ["admin", "seller", "buyer", "agent", "driver"];
+const ROLES: AppRole[] = ["admin", "seller", "buyer", "agent", "driver", "order_support"];
+
+const roleLabel = (r: string) =>
+  r === "order_support" ? "Order Support" : r.charAt(0).toUpperCase() + r.slice(1);
 const STATUSES = ["active", "blacklisted"];
 const PAGE_SIZE = 10;
 
@@ -41,6 +44,7 @@ const roleBadgeColor: Record<string, string> = {
   buyer: "bg-accent/10 text-accent-foreground border-accent/20",
   agent: "bg-secondary/10 text-secondary-foreground border-secondary/20",
   driver: "bg-muted text-muted-foreground border-border",
+  order_support: "bg-blue-100 text-blue-800 border-blue-200",
 };
 
 const statusColor: Record<string, string> = {
