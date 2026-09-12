@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, Check, ShieldCheck, ArrowUpDown } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight, Trash2, Ban, Edit2, Check, ShieldCheck, ArrowUpDown, KeyRound, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
