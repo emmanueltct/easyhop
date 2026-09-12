@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
+import SupportBriefCard from "@/components/orders/SupportBriefCard";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 import CommissionBreakdown from "@/components/admin/CommissionBreakdown";
 
@@ -445,6 +446,11 @@ export default function AdminOrderManagement() {
                   <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
                   <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 </div>
+
+                <SupportBriefCard
+                  brief={(detailOrder as any).support_brief}
+                  at={(detailOrder as any).support_brief_at}
+                />
 
                 <DeliveryDetails
                   address={(detailOrder as any).delivery_address}

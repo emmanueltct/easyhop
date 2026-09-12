@@ -28,6 +28,7 @@ import { getAdjustedOrderFinancials } from "@/lib/order-financials";
 import { normalizeRefundItems, createRefundLookup } from "@/lib/refund-utils";
 import { exportToExcel, exportToPDF, formatDateTimeForExport, type ExportColumn } from "@/lib/report-export";
 import DeliveryDetails from "@/components/orders/DeliveryDetails";
+import SupportBriefCard from "@/components/orders/SupportBriefCard";
 
 const statusLabels: Record<string, string> = {
   assigned_to_agent: "Assigned", shopping: "Shopping", packed: "Packed",
@@ -802,6 +803,11 @@ const AgentDashboard = () => {
                     {statusLabels[o.status]}
                   </span>
                 </div>
+                <SupportBriefCard
+                  brief={(o as any).support_brief}
+                  at={(o as any).support_brief_at}
+                  className="mb-3"
+                />
                 <DeliveryDetails
                   address={o.delivery_address}
                   description={(o as any).delivery_description}
@@ -1053,6 +1059,10 @@ const AgentDashboard = () => {
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
               </div>
+              <SupportBriefCard
+                brief={(detailOrder as any).support_brief}
+                at={(detailOrder as any).support_brief_at}
+              />
               <DeliveryDetails
                 address={detailOrder.delivery_address}
                 description={(detailOrder as any).delivery_description}

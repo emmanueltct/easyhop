@@ -571,7 +571,7 @@ const ProductDetail = () => {
         )}
 
         {/* Recommended / goes well with */}
-        {product && <RecommendedProducts productId={product.id} />}
+        {product && <RecommendedProducts productId={product.id} sellerId={pricing?.sellerId} />}
 
         {/* Reviews */}
         {product && <ProductReviews productId={product.id} />}
