@@ -1059,6 +1059,10 @@ const AgentDashboard = () => {
                   <div className="col-span-2"><span className="text-muted-foreground">Refunds:</span> <span className="font-bold ml-1 text-destructive">-{adjusted.refundTotal.toLocaleString()} RWF</span></div>
                 )}
               </div>
+              <SupportBriefCard
+                brief={(detailOrder as any).support_brief}
+                at={(detailOrder as any).support_brief_at}
+              />
               <DeliveryDetails
                 address={detailOrder.delivery_address}
                 description={(detailOrder as any).delivery_description}
