@@ -803,6 +803,11 @@ const AgentDashboard = () => {
                     {statusLabels[o.status]}
                   </span>
                 </div>
+                <SupportBriefCard
+                  brief={(o as any).support_brief}
+                  at={(o as any).support_brief_at}
+                  className="mb-3"
+                />
                 <DeliveryDetails
                   address={o.delivery_address}
                   description={(o as any).delivery_description}
