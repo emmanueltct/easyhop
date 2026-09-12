@@ -446,6 +446,11 @@ export default function AdminOrderManagement() {
                   <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 </div>
 
+                <SupportBriefCard
+                  brief={(detailOrder as any).support_brief}
+                  at={(detailOrder as any).support_brief_at}
+                />
+
                 <DeliveryDetails
                   address={(detailOrder as any).delivery_address}
                   description={(detailOrder as any).delivery_description}
