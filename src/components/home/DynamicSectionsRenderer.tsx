@@ -54,7 +54,7 @@ const Card = ({ s, type }: { s: Section; type: string }) => {
           </div>
         )}
         <div className="min-w-0">
-          <h3 className="truncate font-semibold text-foreground">{author}</h3>
+          <h3 className="font-semibold text-foreground text-sm md:text-base leading-tight line-clamp-2">{author}</h3>
           {role && <p className="truncate text-xs text-muted-foreground">{role}</p>}
           {showStars && (
             <div className="mt-0.5 flex gap-0.5" aria-label="5 star review">
