@@ -97,36 +97,37 @@ const SectionGroup = ({ type, items }: { type: string; items: Section[] }) => {
   const meta = SECTION_META[type] || { heading: type, subheading: "" };
   const trackRef = useRef<HTMLDivElement>(null);
   const perView = usePerView();
-  const pageCount = Math.ceil(items.length / perView);
-  const [page, setPage] = useState(0);
+  const maxIndex = Math.max(0, items.length - perView);
+  const [index, setIndex] = useState(0);
   const pausedRef = useRef(false);
-  const autoSlide = pageCount > 1;
+  const autoSlide = items.length > perView;
 
-  // Clamp page when perView changes
+  // Clamp index when perView or item count changes
   useEffect(() => {
-    setPage((p) => Math.min(p, pageCount - 1));
-  }, [pageCount]);
+    setIndex((i) => Math.min(i, maxIndex));
+  }, [maxIndex]);
 
-  // Auto slide (all screen sizes) when there are more items than fit
+  // Auto slide one card at a time when there are more items than fit
   useEffect(() => {
     if (!autoSlide) return;
     const id = setInterval(() => {
       if (pausedRef.current) return;
-      setPage((p) => (p + 1) % pageCount);
+      setIndex((i) => (i >= maxIndex ? 0 : i + 1));
     }, 4000);
     return () => clearInterval(id);
-  }, [autoSlide, pageCount]);
+  }, [autoSlide, maxIndex]);
 
-  // Scroll to current page
+  // Scroll to current card
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    const w = el.clientWidth;
-    el.scrollTo({ left: page * w, behavior: "smooth" });
-  }, [page]);
+    const card = el.children[0] as HTMLElement | undefined;
+    if (!card) return;
+    el.scrollTo({ left: index * card.offsetWidth, behavior: "smooth" });
+  }, [index]);
 
-  const prev = () => setPage((p) => (p - 1 + pageCount) % pageCount);
-  const next = () => setPage((p) => (p + 1) % pageCount);
+  const prev = () => setIndex((i) => (i <= 0 ? maxIndex : i - 1));
+  const next = () => setIndex((i) => (i >= maxIndex ? 0 : i + 1));
   const pause = () => { pausedRef.current = true; };
   const resume = () => { setTimeout(() => { pausedRef.current = false; }, 1500); };
 
