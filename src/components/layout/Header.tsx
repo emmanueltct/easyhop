@@ -119,7 +119,7 @@ const Header = () => {
     navigate("/");
   };
 
-  const dashboardPath = role === "admin" ? "/admin" : role && ["seller", "agent", "driver"].includes(role) ? `/${role}` : null;
+  const dashboardPath = role === "admin" ? "/admin" : role === "order_support" ? "/order-support" : role && ["seller", "agent", "driver"].includes(role) ? `/${role}` : null;
 
   const handleResultClick = (path: string) => {
     setSearchOpen(false);
