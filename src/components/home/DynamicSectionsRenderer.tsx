@@ -176,14 +176,12 @@ const SectionGroup = ({ type, items }: { type: string; items: Section[] }) => {
         className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth scrollbar-none"
         style={{ scrollbarWidth: "none" }}
       >
-        {Array.from({ length: pageCount }).map((_, p) => (
+        {items.map((s) => (
           <div
-            key={p}
-            className="grid w-full shrink-0 snap-center grid-cols-2 gap-3 px-0.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4"
+            key={s.id}
+            className="w-1/2 shrink-0 snap-start px-1.5 md:w-1/3 md:px-2 lg:w-1/4"
           >
-            {items.slice(p * perView, p * perView + perView).map((s) => (
-              <Card key={s.id} s={s} type={type} />
-            ))}
+            <Card s={s} type={type} />
           </div>
         ))}
       </div>
