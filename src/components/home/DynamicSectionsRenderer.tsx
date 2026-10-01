@@ -196,11 +196,11 @@ const SectionGroup = ({ type, items }: { type: string; items: Section[] }) => {
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="flex gap-1.5">
-            {Array.from({ length: pageCount }).map((_, i) => (
+            {Array.from({ length: maxIndex + 1 }).map((_, i) => (
               <button
                 key={i}
-                onClick={() => setPage(i)}
-                className={`h-2 rounded-full transition-all duration-300 ${i === page ? "w-7 bg-primary" : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"}`}
+                onClick={() => setIndex(i)}
+                className={`h-2 rounded-full transition-all duration-300 ${i === index ? "w-7 bg-primary" : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"}`}
                 aria-label={`Page ${i + 1}`}
               />
             ))}
