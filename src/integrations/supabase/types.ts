@@ -366,6 +366,45 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_quotes: {
+        Row: {
+          created_at: string
+          dest_lat: number
+          dest_lng: number
+          distance_km: number
+          duration_minutes: number | null
+          id: string
+          market_id: string
+          origin_lat: number
+          origin_lng: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dest_lat: number
+          dest_lng: number
+          distance_km: number
+          duration_minutes?: number | null
+          id?: string
+          market_id: string
+          origin_lat: number
+          origin_lng: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dest_lat?: number
+          dest_lng?: number
+          distance_km?: number
+          duration_minutes?: number | null
+          id?: string
+          market_id?: string
+          origin_lat?: number
+          origin_lng?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       drivers: {
         Row: {
           created_at: string
@@ -681,6 +720,42 @@ export type Database = {
         }
         Relationships: []
       }
+      order_fee_types: {
+        Row: {
+          active: boolean
+          amount: number
+          applies_to: string
+          code: string
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          amount?: number
+          applies_to?: string
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          amount?: number
+          applies_to?: string
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       order_item_statuses: {
         Row: {
           created_at: string
@@ -731,9 +806,11 @@ export type Database = {
       }
       orders: {
         Row: {
+          address_label: string | null
           agent_commission: number
           assigned_agent_id: string | null
           cart_snapshot: Json
+          cell: string | null
           commission_snapshot: Json
           created_at: string
           delivery_address: string | null
@@ -741,11 +818,22 @@ export type Database = {
           delivery_distance_km: number | null
           delivery_lat: number | null
           delivery_lng: number | null
+          delivery_quote_id: string | null
           distance_cost: number
+          district: string | null
           driver_id: string | null
+          estimated_delivery_minutes: number | null
+          extra_fees: Json
+          extra_fees_total: number
+          formatted_address: string | null
           fulfillment_type: string
+          google_maps_location_url: string | null
           id: string
+          location_source: string | null
           market_id: string
+          market_lat: number | null
+          market_lng: number | null
+          packing_fee: number
           payment_amount: number | null
           payment_tx_id: string | null
           pickup_note: string | null
@@ -754,7 +842,10 @@ export type Database = {
           recipient_name: string | null
           recipient_phone: string | null
           refund_amount: number
+          sector: string | null
           status: string
+          street_address: string | null
+          subtotal: number | null
           support_brief: string | null
           support_brief_at: string | null
           support_brief_by: string | null
@@ -762,11 +853,14 @@ export type Database = {
           transport_fee: number
           updated_at: string
           user_id: string
+          village: string | null
         }
         Insert: {
+          address_label?: string | null
           agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
+          cell?: string | null
           commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
@@ -774,11 +868,22 @@ export type Database = {
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
+          delivery_quote_id?: string | null
           distance_cost?: number
+          district?: string | null
           driver_id?: string | null
+          estimated_delivery_minutes?: number | null
+          extra_fees?: Json
+          extra_fees_total?: number
+          formatted_address?: string | null
           fulfillment_type?: string
+          google_maps_location_url?: string | null
           id?: string
+          location_source?: string | null
           market_id: string
+          market_lat?: number | null
+          market_lng?: number | null
+          packing_fee?: number
           payment_amount?: number | null
           payment_tx_id?: string | null
           pickup_note?: string | null
@@ -787,7 +892,10 @@ export type Database = {
           recipient_name?: string | null
           recipient_phone?: string | null
           refund_amount?: number
+          sector?: string | null
           status?: string
+          street_address?: string | null
+          subtotal?: number | null
           support_brief?: string | null
           support_brief_at?: string | null
           support_brief_by?: string | null
@@ -795,11 +903,14 @@ export type Database = {
           transport_fee?: number
           updated_at?: string
           user_id: string
+          village?: string | null
         }
         Update: {
+          address_label?: string | null
           agent_commission?: number
           assigned_agent_id?: string | null
           cart_snapshot?: Json
+          cell?: string | null
           commission_snapshot?: Json
           created_at?: string
           delivery_address?: string | null
@@ -807,11 +918,22 @@ export type Database = {
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
+          delivery_quote_id?: string | null
           distance_cost?: number
+          district?: string | null
           driver_id?: string | null
+          estimated_delivery_minutes?: number | null
+          extra_fees?: Json
+          extra_fees_total?: number
+          formatted_address?: string | null
           fulfillment_type?: string
+          google_maps_location_url?: string | null
           id?: string
+          location_source?: string | null
           market_id?: string
+          market_lat?: number | null
+          market_lng?: number | null
+          packing_fee?: number
           payment_amount?: number | null
           payment_tx_id?: string | null
           pickup_note?: string | null
@@ -820,7 +942,10 @@ export type Database = {
           recipient_name?: string | null
           recipient_phone?: string | null
           refund_amount?: number
+          sector?: string | null
           status?: string
+          street_address?: string | null
+          subtotal?: number | null
           support_brief?: string | null
           support_brief_at?: string | null
           support_brief_by?: string | null
@@ -828,6 +953,7 @@ export type Database = {
           transport_fee?: number
           updated_at?: string
           user_id?: string
+          village?: string | null
         }
         Relationships: [
           {
@@ -997,6 +1123,8 @@ export type Database = {
           market_id: string
           product_id: string
           seller_id: string
+          seller_image_public_id: string | null
+          seller_image_url: string | null
           status: string
           updated_at: string
         }
@@ -1008,6 +1136,8 @@ export type Database = {
           market_id: string
           product_id: string
           seller_id: string
+          seller_image_public_id?: string | null
+          seller_image_url?: string | null
           status?: string
           updated_at?: string
         }
@@ -1019,6 +1149,8 @@ export type Database = {
           market_id?: string
           product_id?: string
           seller_id?: string
+          seller_image_public_id?: string | null
+          seller_image_url?: string | null
           status?: string
           updated_at?: string
         }
