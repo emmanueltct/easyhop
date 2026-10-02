@@ -13,6 +13,7 @@ import AdminOrderManagement from "@/components/admin/AdminOrderManagement";
 import AdminMarketManagement from "@/components/admin/AdminMarketManagement";
 import AdminProductManagement from "@/components/admin/AdminProductManagement";
 import AdminFeeConfiguration from "@/components/admin/AdminFeeConfiguration";
+import AdminOrderFees from "@/components/admin/AdminOrderFees";
 import AdminDiscountManagement from "@/components/admin/AdminDiscountManagement";
 import AdminCommissionReports from "@/components/admin/AdminCommissionReports";
 import AdminRefundManagement from "@/components/admin/AdminRefundManagement";
@@ -140,7 +141,7 @@ const AdminDashboard = () => {
         {tab === "products" && <AdminProductManagement />}
         {tab === "categories" && <AdminCategoryManagement />}
         {tab === "discounts" && <AdminDiscountManagement />}
-        {tab === "fees" && <AdminFeeConfiguration />}
+        {tab === "fees" && <div className="space-y-6"><AdminOrderFees /><AdminFeeConfiguration /></div>}
         {tab === "commission_reports" && <AdminCommissionReports />}
         {tab === "order_analysis" && <AdminOrderAnalysis />}
         {tab === "transactions" && <TransactionsReport viewerRole="admin" />}

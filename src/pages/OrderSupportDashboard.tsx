@@ -321,7 +321,7 @@ export default function OrderSupportDashboard() {
           </DialogHeader>
           {detail && (
             <div className="space-y-4">
-              <DeliveryDetails address={detail.delivery_address} description={detail.delivery_description} distanceKm={detail.delivery_distance_km} defaultExpanded />
+              <DeliveryDetails order={detail as any} address={detail.delivery_address} description={detail.delivery_description} distanceKm={detail.delivery_distance_km} defaultExpanded />
               <div className="rounded-xl border p-3">
                 <p className="font-medium text-foreground mb-2">Items</p>
                 <div className="space-y-2">

@@ -252,6 +252,7 @@ const DriverDashboard = () => {
               </div>
               <DeliveryDetails
                 address={detailOrder.delivery_address}
+                order={detailOrder as any}
                 description={(detailOrder as any).delivery_description}
                 distanceKm={detailOrder.delivery_distance_km}
                 defaultExpanded
