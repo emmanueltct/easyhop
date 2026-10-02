@@ -21,6 +21,9 @@ import { useCommissionCalculator, commissionModeLabels, scopeLabels, getCalculat
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { useShopStatus } from "@/hooks/useShopStatus";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
+import AddressSearch from "@/components/cart/AddressSearch";
+import { mapsReverse, mapsGeocode, mapsRoute, googleMapsLink, type ResolvedPlace } from "@/lib/maps";
+import { useOrderFees, applicableFees } from "@/hooks/useOrderFees";
 import { usePaymentSettings, useSellerPaymentAccounts, resolvePaymentTarget } from "@/hooks/usePaymentSettings";
 
 interface SavedAddress {
@@ -106,6 +109,7 @@ const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
   const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
+  const fulfillmentTypeRef = { current: "deliver_self" as string };
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
     delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
@@ -190,36 +194,43 @@ const CartDrawer = () => {
   }, [user]);
 
   const [calculatingDistance, setCalculatingDistance] = useState(false);
+  const [distanceError, setDistanceError] = useState<string | null>(null);
+  const [quoteId, setQuoteId] = useState<string | null>(null);
+  const [durationMin, setDurationMin] = useState<number | null>(null);
+  const [locationSource, setLocationSource] = useState<string>("");
+  const [formattedAddress, setFormattedAddress] = useState("");
+  const routeReq = useState({ n: 0 })[0];
 
-  // Calculate distance using Mapbox edge function
-  const calculateMapboxDistance = async (lat: number, lng: number) => {
-    if (!marketLat || !marketLng) return;
+  // Google Maps driving distance (market -> customer). No straight-line fallback.
+  const calculateRoute = async (lat: number, lng: number) => {
+    if (!cart?.market_id) return;
+    const n = ++routeReq.n;
     setCalculatingDistance(true);
+    setDistanceError(null);
+    setQuoteId(null);
     try {
-      const { data, error } = await supabase.functions.invoke("calculate-distance", {
-        body: { origin_lat: marketLat, origin_lng: marketLng, dest_lat: lat, dest_lng: lng },
-      });
-      if (!error && data?.distance_km) {
-        setDistanceKm(data.distance_km);
-      } else {
-        // Fallback to Haversine
-        const d = haversineDistance(marketLat, marketLng, lat, lng);
-        setDistanceKm(Math.round(d * 10) / 10);
-      }
-    } catch {
-      const d = haversineDistance(marketLat, marketLng, lat, lng);
-      setDistanceKm(Math.round(d * 10) / 10);
+      const r = await mapsRoute(cart.market_id, lat, lng);
+      if (n !== routeReq.n) return;
+      setDistanceKm(r.distance_km);
+      setDurationMin(r.duration_minutes);
+      setQuoteId(r.quote_id);
+    } catch (e: any) {
+      if (n !== routeReq.n) return;
+      setDistanceKm(0); setDurationMin(null);
+      setDistanceError(e?.message || "Could not calculate the driving distance.");
+    } finally {
+      if (n === routeReq.n) setCalculatingDistance(false);
     }
-    setCalculatingDistance(false);
   };
 
   useEffect(() => {
-    if (deliveryLat && deliveryLng && marketLat && marketLng) {
-      calculateMapboxDistance(deliveryLat, deliveryLng);
+    if (deliveryLat != null && deliveryLng != null && cart?.market_id) {
+      calculateRoute(deliveryLat, deliveryLng);
     } else {
-      setDistanceKm(0);
+      routeReq.n++;
+      setDistanceKm(0); setQuoteId(null); setDurationMin(null); setDistanceError(null); setCalculatingDistance(false);
     }
-  }, [deliveryLat, deliveryLng, marketLat, marketLng]);
+  }, [deliveryLat, deliveryLng, cart?.market_id]);
 
   // Calculate distance-based transport
   const calculateDistanceCost = () => {
@@ -263,7 +274,12 @@ const CartDrawer = () => {
     : commissionResult.commissionMode === "shared" ? Math.round(commissionAmount * commissionResult.buyerShare / 100)
     : 0; // seller and embedded modes: buyer pays nothing extra (embedded is already in product price)
   const showCommissionToBuyer = commissionResult.commissionMode === "buyer" || commissionResult.commissionMode === "shared";
-  const grandTotal = total + transportFee + buyerCommission;
+  const { fees: orderFeeTypes } = useOrderFees();
+  const isDeliveryChoice = fulfillmentTypeRef.current !== "self_pickup";
+  const activeExtraFees = applicableFees(orderFeeTypes, isDeliveryChoice);
+  const extraFeesTotal = activeExtraFees.reduce((s, f) => s + f.amount, 0);
+  const effectiveTransport = isDeliveryChoice ? transportFee : 0;
+  const grandTotal = total + effectiveTransport + buyerCommission + extraFeesTotal;
 
   const cartSellerIds = (cart?.items || []).map(i => sellerMap[i.variation_id] || sellerMap[i.product_id]).filter(Boolean) as string[];
   const { settings: paymentSettings } = usePaymentSettings();
