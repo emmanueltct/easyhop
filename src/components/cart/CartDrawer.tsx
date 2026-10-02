@@ -109,7 +109,8 @@ const CartDrawer = () => {
   const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
   const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
-  const fulfillmentTypeRef = { current: "deliver_self" as string };
+  type FulfillmentType = "deliver_self" | "deliver_other" | "self_pickup";
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("deliver_self");
   const [fees, setFees] = useState<any>({
     delivery_mode: "calculated",
     delivery_base_price: 1500, delivery_base_km: 3, delivery_extra_per_km: 300,
@@ -275,7 +276,7 @@ const CartDrawer = () => {
     : 0; // seller and embedded modes: buyer pays nothing extra (embedded is already in product price)
   const showCommissionToBuyer = commissionResult.commissionMode === "buyer" || commissionResult.commissionMode === "shared";
   const { fees: orderFeeTypes } = useOrderFees();
-  const isDeliveryChoice = fulfillmentTypeRef.current !== "self_pickup";
+  const isDeliveryChoice = fulfillmentType !== "self_pickup";
   const activeExtraFees = applicableFees(orderFeeTypes, isDeliveryChoice);
   const extraFeesTotal = activeExtraFees.reduce((s, f) => s + f.amount, 0);
   const effectiveTransport = isDeliveryChoice ? transportFee : 0;
@@ -291,8 +292,6 @@ const CartDrawer = () => {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
-  type FulfillmentType = "deliver_self" | "call_pickup" | "deliver_other" | "self_pickup";
-  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("deliver_self");
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [pickupNote, setPickupNote] = useState("");
@@ -317,6 +316,34 @@ const CartDrawer = () => {
     : deliveryAddress.trim();
 
 
+  /** Apply a Google-resolved place: coordinates become the source of truth. */
+  const applyPlace = (p: ResolvedPlace, source: string, overwrite = true) => {
+    setDeliveryLat(Number(p.lat));
+    setDeliveryLng(Number(p.lng));
+    setLocationSource(source);
+    setFormattedAddress(p.formatted_address || "");
+    setDeliveryAddress(p.formatted_address || `${p.lat}, ${p.lng}`);
+    const set = (fn: (f: (prev: string) => string) => void, v?: string) => {
+      if (!v) return;
+      fn(prev => (overwrite || !prev.trim()) ? v : prev);
+    };
+    set(setAddrDistrict, p.parts?.district);
+    set(setAddrSector, p.parts?.sector);
+    set(setAddrCell, p.parts?.cell);
+    set(setAddrVillage, p.parts?.village);
+    set(setAddrStreet, p.parts?.street || p.name);
+  };
+
+  /** Geocode a manually typed address when no coordinates exist yet. */
+  const geocodeTyped = async () => {
+    if (deliveryLat != null || !addrStreet.trim()) return;
+    const q = [addrStreet, addrVillage, addrCell, addrSector, addrDistrict, "Rwanda"].filter(s => s && s.trim()).join(", ");
+    try {
+      const r = await mapsGeocode(q);
+      if (r.found) applyPlace(r, "manual_geocoded", false);
+    } catch { /* user can still search or share location */ }
+  };
+
   const getCurrentLocation = async () => {
     setGettingLocation(true);
     setLocationError(null);
@@ -333,20 +360,11 @@ const CartDrawer = () => {
       );
       setDeliveryLat(pos.coords.latitude);
       setDeliveryLng(pos.coords.longitude);
+      setLocationSource("gps");
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&addressdetails=1`);
-        const data = await res.json();
-        setDeliveryAddress(data.display_name || `${pos.coords.latitude}, ${pos.coords.longitude}`);
-        const a = data?.address || {};
-        const district = a.county || a.city_district || a.city || a.state_district || "";
-        const sector = a.suburb || a.town || a.municipality || a.city || "";
-        const cell = a.neighbourhood || a.quarter || a.village || "";
-        const street = a.road || a.pedestrian || a.footway || (data.display_name ? String(data.display_name).split(",")[0] : "");
-        // Auto-fill only empty fields so manual edits are never overwritten
-        setAddrDistrict(prev => prev.trim() ? prev : district);
-        setAddrSector(prev => prev.trim() ? prev : sector);
-        setAddrCell(prev => prev.trim() ? prev : cell);
-        setAddrStreet(prev => prev.trim() ? prev : street);
+        const r = await mapsReverse(pos.coords.latitude, pos.coords.longitude);
+        if (r.found) applyPlace(r, "gps", false);
+        else setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
       } catch {
         setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
       }
@@ -380,6 +398,7 @@ const CartDrawer = () => {
     setNewAddressLabel("");
     setLocationError(null);
     setManualDistanceKm("");
+    setLocationSource(""); setFormattedAddress("");
     setFulfillmentType("deliver_self");
     setRecipientName("");
     setRecipientPhone("");
@@ -417,8 +436,10 @@ const CartDrawer = () => {
     if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
       return "Please provide the recipient's name and phone";
     }
-    if (fulfillmentType === "call_pickup" && !recipientPhone.trim()) {
-      return "Please provide a phone number to call for pickup";
+    if (requiresAddress && !transportPaidOnDelivery) {
+      if (deliveryLat == null || deliveryLng == null) return "Please share your location or pick your address from the Google Maps search so we can calculate delivery";
+      if (calculatingDistance) return "Please wait — we're calculating the delivery fee for your location";
+      if (distanceError || !quoteId) return distanceError || "Delivery distance is not calculated yet. Please retry or choose another location.";
     }
     return null;
   };
@@ -464,16 +485,10 @@ const CartDrawer = () => {
         note: item.note || null,
       }));
 
-      // For manual mode without GPS, use manual distance or estimate 5km
-      let finalLat = deliveryLat;
-      let finalLng = deliveryLng;
-      let finalDistance = distanceKm;
-      if (!deliveryLat && !deliveryLng) {
-        const manualDist = parseFloat(manualDistanceKm);
-        finalDistance = manualDist > 0 ? manualDist : 5;
-        finalLat = marketLat + (finalDistance * 0.009);
-        finalLng = marketLng + (finalDistance * 0.009);
-      }
+      const finalLat = deliveryLat;
+      const finalLng = deliveryLng;
+      const finalDistance = distanceKm;
+      const isDelivery = fulfillmentType !== "self_pickup";
 
       // Save new address if requested
       if (deliveryMode === "new" && saveNewAddress && finalDeliveryAddress && user) {
@@ -487,17 +502,21 @@ const CartDrawer = () => {
         });
       }
 
-      const rawFinalDistanceCost = fees.delivery_mode === "negotiable" ? 0 : (
+      const rawFinalDistanceCost = (fees.delivery_mode === "negotiable" || !isDelivery) ? 0 : (
         finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
         fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
       );
-      const rawFinalQuantityFee = quantityFee;
+      const rawFinalQuantityFee = isDelivery ? quantityFee : 0;
       const rawFinalTransport = rawFinalDistanceCost + rawFinalQuantityFee;
       const finalFreeDelivery = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
       const finalTransport = finalFreeDelivery ? 0 : rawFinalTransport;
       const finalDistanceCost = finalFreeDelivery ? 0 : rawFinalDistanceCost;
       const finalQuantityFee = finalFreeDelivery ? 0 : rawFinalQuantityFee;
-      const finalGrand = total + finalTransport + buyerCommission;
+      const finalGrand = total + finalTransport + buyerCommission + extraFeesTotal;
+      if (finalGrand !== grandTotal || paidAmount !== finalGrand) {
+        toast.error("Your total changed. Please review the updated amount and try again.");
+        setSubmitting(false); return;
+      }
 
       const commissionSnapshot = {
         commission_mode: commissionResult.commissionMode,
@@ -546,16 +565,28 @@ const CartDrawer = () => {
           if (deliveryDescription.trim()) parts.push(deliveryDescription.trim());
           return parts.join("\n");
         })(),
-        delivery_lat: finalLat,
-        delivery_lng: finalLng,
-        delivery_distance_km: finalDistance,
+        delivery_lat: isDelivery ? finalLat : null,
+        delivery_lng: isDelivery ? finalLng : null,
+        delivery_distance_km: isDelivery ? finalDistance : null,
+        delivery_quote_id: isDelivery ? quoteId : null,
+        estimated_delivery_minutes: isDelivery ? durationMin : null,
+        subtotal: total,
+        address_label: isDelivery ? (deliveryMode === "saved" ? (savedAddresses.find(a => a.id === selectedSavedAddress)?.label || null) : deliveryMode === "new" ? (newAddressLabel.trim() || null) : "Current location") : null,
+        district: isDelivery && needsStructuredAddress ? addrDistrict.trim() || null : null,
+        sector: isDelivery && needsStructuredAddress ? addrSector.trim() || null : null,
+        cell: isDelivery && needsStructuredAddress ? addrCell.trim() || null : null,
+        village: isDelivery && needsStructuredAddress ? addrVillage.trim() || null : null,
+        street_address: isDelivery && needsStructuredAddress ? addrStreet.trim() || null : null,
+        formatted_address: isDelivery ? (formattedAddress || null) : null,
+        location_source: isDelivery ? (deliveryMode === "saved" ? "saved_address" : locationSource || "manual") : null,
+        google_maps_location_url: isDelivery ? googleMapsLink(finalLat, finalLng) : null,
         fulfillment_type: fulfillmentType,
-        recipient_name: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientName.trim() || null : null,
-        recipient_phone: (fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") ? recipientPhone.trim() || null : null,
+        recipient_name: fulfillmentType === "deliver_other" ? recipientName.trim() || null : null,
+        recipient_phone: fulfillmentType === "deliver_other" ? recipientPhone.trim() || null : null,
         pickup_note: pickupNote.trim() || null,
       } as any).select().single();
 
-      if (error) { toast.error("Failed to create order"); setSubmitting(false); return; }
+      if (error) { toast.error(error.message?.includes("recalculate") || error.message?.includes("out of date") ? error.message : "Failed to create order"); setSubmitting(false); return; }
 
       const newOrderId = (createdOrder as any)?.id || "";
       const orderShort = newOrderId ? shortOrderId(newOrderId) : "NEW";
@@ -666,11 +697,11 @@ const CartDrawer = () => {
             ) : (
               <Navigation className="h-3 w-3 mr-1" />
             )}
-            Use current location
+            📍 Share my location
           </Button>
         </div>
-        <Input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
-        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from GPS when available — you can always edit or type it manually.</p>
+        <Input value={addrStreet} onBlur={geocodeTyped} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
+        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from Google Maps / GPS — you can always edit it.</p>
       </div>
 
       <div>
@@ -863,6 +894,9 @@ const CartDrawer = () => {
                       Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
                     </div>
                   )}
+                  {activeExtraFees.map(f => (
+                    <div key={f.id} className="flex justify-between text-muted-foreground"><span>{f.name}</span><span>{f.amount.toLocaleString()} RWF</span></div>
+                  ))}
                   <div className="flex items-center justify-between border-t pt-2 mt-1">
                     <span className="text-base font-bold text-foreground">Total to Pay</span>
                     <span className="text-lg font-extrabold text-primary">
@@ -980,7 +1014,6 @@ const CartDrawer = () => {
               <RadioGroup value={fulfillmentType} onValueChange={(v: any) => setFulfillmentType(v)} className="grid gap-2">
                 {[
                   { v: "deliver_self", title: "Deliver to me", desc: "I will receive the order at my address." },
-                  { v: "call_pickup", title: "Call me for pickup", desc: "We'll call to arrange when to pick it up." },
                   { v: "deliver_other", title: "Deliver to someone else", desc: "Provide the recipient's details." },
                   { v: "self_pickup", title: "I'll pick up from the market", desc: "No delivery needed." },
                 ].map((o) => (
@@ -997,21 +1030,21 @@ const CartDrawer = () => {
                   </label>
                 ))}
               </RadioGroup>
-              {(fulfillmentType === "deliver_other" || fulfillmentType === "call_pickup") && (
+              {fulfillmentType === "deliver_other" && (
                 <div className="grid gap-2 sm:grid-cols-2 pt-1">
-                  {fulfillmentType === "deliver_other" && (
+                  {true && (
                     <div>
                       <Label className="text-xs">Recipient full name</Label>
                       <Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="e.g. Jane Uwase" className="mt-1" />
                     </div>
                   )}
-                  <div className={fulfillmentType === "call_pickup" ? "sm:col-span-2" : ""}>
-                    <Label className="text-xs">Phone to call</Label>
+                  <div>
+                    <Label className="text-xs">Recipient phone</Label>
                     <Input value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} placeholder="+250 78…" className="mt-1" />
                   </div>
                 </div>
               )}
-              {(fulfillmentType === "call_pickup" || fulfillmentType === "self_pickup") && (
+              {fulfillmentType === "self_pickup" && (
                 <div>
                   <Label className="text-xs">Notes (optional)</Label>
                   <Textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Anything the vendor should know…" className="mt-1" />
@@ -1020,7 +1053,7 @@ const CartDrawer = () => {
             </div>
 
             {/* Delivery Address — hidden when self-pickup / call-pickup */}
-            {!(fulfillmentType === "self_pickup" || fulfillmentType === "call_pickup") && (
+            {fulfillmentType !== "self_pickup" && (
             <div className="space-y-3">
 
 
@@ -1074,99 +1107,65 @@ const CartDrawer = () => {
                 </div>
               )}
 
-              {deliveryMode === "current" && (
+              {(deliveryMode === "current" || deliveryMode === "new") && (
                 <div className="space-y-3">
-                  <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
-                    {gettingLocation ? (
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" />
-                    ) : (
-                      <Navigation className="h-4 w-4 mr-2" />
-                    )}
-                    {deliveryAddress ? "Refresh my location" : locationError ? "Retry location detection" : "Use my current location"}
+                  {deliveryMode === "new" && (
+                    <div>
+                      <Label className="text-xs">Address label (e.g. "Home", "Office")</Label>
+                      <Input value={newAddressLabel} onChange={e => setNewAddressLabel(e.target.value)} placeholder="Home" className="mt-1" />
+                    </div>
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
+                    {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
+                    {deliveryLat != null && locationSource === "gps" ? "Refresh my shared location" : "📍 Share my location"}
                   </Button>
+                  <AddressSearch onResolved={(p) => applyPlace(p, "google_search")} />
                   {deliveryAddress && (
-                    <div className="rounded-lg border bg-primary/5 p-3 text-sm text-foreground">
-                      <Navigation className="inline h-3 w-3 mr-1 text-primary" />
-                      {deliveryAddress}
+                    <div className="rounded-lg border bg-primary/5 p-2.5 text-xs text-foreground">
+                      <Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}
+                      {deliveryLat != null && deliveryLng != null && (
+                        <a href={googleMapsLink(deliveryLat, deliveryLng)!} target="_blank" rel="noreferrer" className="ml-2 font-medium text-primary underline">View on map</a>
+                      )}
                     </div>
                   )}
                   {locationError && (
                     <p className="text-xs text-destructive flex items-start gap-1.5">
                       <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      {locationError} — fill the address details below instead.
+                      {locationError} — search your address above instead.
                     </p>
                   )}
                   {addressFields}
-                  {fees.delivery_mode !== "negotiable" && !deliveryLat && (
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
-                      <Input
-                        type="number"
-                        value={manualDistanceKm}
-                        onChange={e => {
-                          setManualDistanceKm(e.target.value);
-                          const v = parseFloat(e.target.value);
-                          if (v > 0) setDistanceKm(v);
-                        }}
-                        placeholder="e.g. 3"
-                        className="mt-1 text-sm"
-                      />
+                  {deliveryMode === "new" && (
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
+                      <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
                     </div>
                   )}
                 </div>
               )}
 
-              {deliveryMode === "new" && (
-                <div className="space-y-3">
-                  {fees.delivery_mode === "negotiable" && (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800">
-                      💡 Transport is <strong>paid on delivery</strong> — no need to share your GPS location. Just describe the address.
-                    </div>
-                  )}
-                  <div>
-                    <Label className="text-xs">Address label (e.g. "Home", "Office")</Label>
-                    <Input value={newAddressLabel} onChange={e => setNewAddressLabel(e.target.value)} placeholder="Home" className="mt-1" />
-                  </div>
-                  {fees.delivery_mode !== "negotiable" && (
-                    <div>
-                      <Button variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full mb-2">
-                        {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
-                        Pick location from map
-                      </Button>
-                      {deliveryAddress && <div className="rounded-lg border bg-primary/5 p-2 text-xs text-foreground"><Navigation className="inline h-3 w-3 mr-1 text-primary" />{deliveryAddress}</div>}
-                      {locationError && !deliveryAddress && (
-                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-2">
-                          <p className="text-xs text-destructive flex items-start gap-1.5">
-                            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                            {locationError}
-                          </p>
-                        </div>
+              {fees.delivery_mode !== "negotiable" && (
+                <div className={`rounded-lg border p-3 text-sm ${distanceError ? "border-destructive/40 bg-destructive/5" : "bg-muted/30"}`}>
+                  {calculatingDistance ? (
+                    <p className="text-muted-foreground flex items-center gap-2"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" /> Calculating driving distance…</p>
+                  ) : distanceError ? (
+                    <div className="space-y-1.5">
+                      <p className="text-destructive text-xs flex items-start gap-1.5"><AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />{distanceError}</p>
+                      {deliveryLat != null && deliveryLng != null && (
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => calculateRoute(deliveryLat, deliveryLng)}>Retry</Button>
                       )}
                     </div>
-                  )}
-                  {addressFields}
-                  {fees.delivery_mode !== "negotiable" && !deliveryLat && (
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Estimated distance from market (km)</Label>
-                      <Input
-                        type="number"
-                        value={manualDistanceKm}
-                        onChange={e => {
-                          setManualDistanceKm(e.target.value);
-                          const v = parseFloat(e.target.value);
-                          if (v > 0) setDistanceKm(v);
-                        }}
-                        placeholder="e.g. 3"
-                        className="mt-1"
-                      />
+                  ) : quoteId ? (
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between"><span className="text-muted-foreground">Distance</span><span className="font-medium text-foreground">{distanceKm} km{durationMin ? ` · ~${durationMin} min` : ""}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Delivery fee</span><span className="font-medium text-foreground">{transportFee.toLocaleString()} RWF</span></div>
+                      {activeExtraFees.map(f => (
+                        <div key={f.id} className="flex justify-between"><span className="text-muted-foreground">{f.name}</span><span className="font-medium text-foreground">{f.amount.toLocaleString()} RWF</span></div>
+                      ))}
+                      <div className="flex justify-between border-t pt-1 mt-1 font-semibold"><span>Total</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
                     </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" id="save-addr" checked={saveNewAddress} onChange={e => setSaveNewAddress(e.target.checked)} className="rounded" />
-                    <Label htmlFor="save-addr" className="text-xs text-muted-foreground">Save this address for future orders</Label>
-                  </div>
-                  {fees.delivery_mode !== "negotiable" && (
-                    <p className="text-xs text-muted-foreground">Transport fee estimated at {distanceKm > 0 ? `${distanceKm}km` : manualDistanceKm ? `${manualDistanceKm}km` : "5km"}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Choose a location to see the delivery fee.</p>
                   )}
                 </div>
               )}
@@ -1197,10 +1196,13 @@ const CartDrawer = () => {
                   </div>
                 )}
                 {fees.delivery_mode === "calculated" ? (
-                  <div className="flex justify-between text-muted-foreground"><span>Transport ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
+                  fulfillmentType === "self_pickup" ? null : <div className="flex justify-between text-muted-foreground"><span>Delivery fee ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
                 ) : (
                   <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
                 )}
+                {activeExtraFees.map(f => (
+                  <div key={f.id} className="flex justify-between text-muted-foreground"><span>{f.name}</span><span>{f.amount.toLocaleString()} RWF</span></div>
+                ))}
                 <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
               </div>
             </div>
@@ -1214,7 +1216,6 @@ const CartDrawer = () => {
               <p className="text-xs text-muted-foreground">
                 {fulfillmentType === "deliver_self" ? "Deliver to me"
                   : fulfillmentType === "deliver_other" ? `Deliver to ${recipientName || "someone else"} (${recipientPhone})`
-                  : fulfillmentType === "call_pickup" ? `Call ${recipientPhone} for pickup`
                   : "Self pickup from the market"}
               </p>
               {finalDeliveryAddress && <p className="text-xs text-foreground">{finalDeliveryAddress}</p>}
@@ -1259,12 +1260,12 @@ const CartDrawer = () => {
             {checkoutStep === 1 ? (
               <>
                 <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-                <Button onClick={goToPaymentStep}>Continue to summary & payment</Button>
+                <Button onClick={goToPaymentStep} disabled={calculatingDistance}>{calculatingDistance ? "Calculating delivery…" : "Continue to summary & payment"}</Button>
               </>
             ) : (
             <>
             <Button variant="outline" onClick={() => setCheckoutStep(1)}>Back</Button>
-            <Button onClick={handleConfirmPayment} disabled={submitting || !paymentTxId.trim()}>
+            <Button onClick={handleConfirmPayment} disabled={submitting || calculatingDistance || !paymentTxId.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (
