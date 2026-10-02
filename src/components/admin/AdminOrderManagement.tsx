@@ -454,6 +454,7 @@ export default function AdminOrderManagement() {
 
                 <DeliveryDetails
                   address={(detailOrder as any).delivery_address}
+                  order={detailOrder as any}
                   description={(detailOrder as any).delivery_description}
                   distanceKm={(detailOrder as any).delivery_distance_km}
                   defaultExpanded
