@@ -20,6 +20,7 @@ export interface DbMarketPrice {
   /** Seller temporarily closed this listing — no one can add it to a cart */
   closed?: boolean;
   closedNote?: string | null;
+  sellerImageUrl?: string | null;
   variations: DbVariation[];
 }
 
@@ -107,6 +108,7 @@ export const useProducts = (marketId?: string) => {
           status: l.status,
           closed: !!(l as any).closed,
           closedNote: (l as any).closed_note ?? null,
+          sellerImageUrl: (l as any).seller_image_url ?? null,
           variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
             id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
             optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,
@@ -178,6 +180,7 @@ export const useProduct = (productId: string | undefined) => {
         status: l.status,
         closed: !!(l as any).closed,
         closedNote: (l as any).closed_note ?? null,
+          sellerImageUrl: (l as any).seller_image_url ?? null,
         variations: allVariations.filter((v: any) => v.listing_id === l.id).map((v: any) => ({
           id: v.id, unit: v.unit, quantity: Number(v.quantity), price: v.price,
           optionTitle: v.option_title || null, optionDescription: v.option_description || null, optionImage: v.option_image || null,

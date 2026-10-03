@@ -68,6 +68,7 @@ const ProductDetail = () => {
   const marketListings = product.marketPrices.filter((mp) => mp.marketId === selectedMarket);
   // The selected pricing (specific seller)
   const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
+  const displayImage = pricing?.sellerImageUrl || product?.image_url || null;
   const rawVariation = pricing?.variations[selectedVariation];
   const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket, pricing?.sellerId) : 0;
   const discountInfo = pricing?.listingId && rawVariation
@@ -171,8 +172,8 @@ const ProductDetail = () => {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
           >
-            {product.image_url ? (
-              <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+            {displayImage ? (
+              <img src={displayImage} alt={product.name} className="h-full w-full object-cover" />
             ) : (
               <span className="text-9xl">🛒</span>
             )}
@@ -489,8 +490,8 @@ const ProductDetail = () => {
                     className="group flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                      {product.image_url ? (
-                        <img src={product.image_url} alt={product.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                      {(mp.sellerImageUrl || product.image_url) ? (
+                        <img src={mp.sellerImageUrl || product.image_url!} alt={product.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-5xl">🛒</div>
                       )}

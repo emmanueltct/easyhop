@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/select";
 import { Plus, X, Save, Search, Store, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 
+import SellerImageUpload, { type UploadedImage } from "@/components/seller/SellerImageUpload";
+
 const UNITS = ["kg", "g", "piece", "pack", "bunch", "tray", "liter", "ml", "bag"];
 const PAGE_SIZE = 12;
 
@@ -81,8 +83,10 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const [sellerImage, setSellerImage] = useState<UploadedImage | null>(null);
   const openAdd = (product: any) => {
     setTarget(product);
+    setSellerImage(null);
     const mine = listingsByProduct[product.id] || [];
     const free = markets.find(m => !mine.some(l => l.market_id === m.id));
     setMarketId(free?.id || "");
@@ -131,6 +135,12 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
         }).select("id").single();
         if (error) throw error;
         listingId = data.id;
+      }
+      if (sellerImage) {
+        const { error: imgErr } = await (supabase as any).from("product_market_listings")
+          .update({ seller_image_url: sellerImage.url, seller_image_public_id: sellerImage.public_id })
+          .eq("id", listingId);
+        if (imgErr) throw imgErr;
       }
       const { error: vErr } = await supabase.from("product_variations").insert(
         variations.map(v => ({
@@ -282,6 +292,11 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
                   })}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div>
+              <Label>My product photo</Label>
+              <div className="mt-1"><SellerImageUpload value={sellerImage} fallbackUrl={target?.image_url} onChange={setSellerImage} /></div>
             </div>
 
             <div className="space-y-3">
