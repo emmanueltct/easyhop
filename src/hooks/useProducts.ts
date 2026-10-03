@@ -20,6 +20,7 @@ export interface DbMarketPrice {
   /** Seller temporarily closed this listing — no one can add it to a cart */
   closed?: boolean;
   closedNote?: string | null;
+  sellerImageUrl?: string | null;
   variations: DbVariation[];
 }
 
