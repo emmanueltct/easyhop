@@ -141,11 +141,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/898f97f4-082d-42f0-bd02-7a8dc96c6b47</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://easyhop.lovable.app/products/0e29a35d-6c32-4142-a502-166a40015c20</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -162,6 +157,11 @@
   </url>
   <url>
     <loc>https://easyhop.lovable.app/products/727fe7e2-9add-4257-bad2-c42f6b0a8310</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://easyhop.lovable.app/products/898f97f4-082d-42f0-bd02-7a8dc96c6b47</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
