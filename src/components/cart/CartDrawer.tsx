@@ -349,25 +349,30 @@ const CartDrawer = () => {
     setLocationError(null);
     try {
       if (!navigator.geolocation) {
-        throw new Error("Geolocation is not supported by your browser.");
+        throw new Error("Location is not supported on this device. Please search your address instead.");
       }
+      // Fresh, high-accuracy device GPS only — never a cached, IP or default position.
       const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 60000,
+          timeout: 20000,
+          maximumAge: 0,
         })
       );
-      setDeliveryLat(pos.coords.latitude);
-      setDeliveryLng(pos.coords.longitude);
-      setLocationSource("gps");
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      setGpsAccuracy(pos.coords.accuracy ?? null);
+      const exact = () => { setDeliveryLat(lat); setDeliveryLng(lng); setLocationSource("gps"); };
+      exact();
       try {
-        const r = await mapsReverse(pos.coords.latitude, pos.coords.longitude);
+        const r = await mapsReverse(lat, lng);
         if (r.found) applyPlace(r, "gps", false);
-        else setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+        else setDeliveryAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
       } catch {
-        setDeliveryAddress(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+        setDeliveryAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
       }
+      // Reverse geocoding returns the nearest address point — keep the exact device coordinates.
+      exact();
       setLocationError(null);
 
     } catch (err: any) {
@@ -1126,6 +1131,18 @@ const CartDrawer = () => {
                       {deliveryLat != null && deliveryLng != null && (
                         <a href={googleMapsLink(deliveryLat, deliveryLng)!} target="_blank" rel="noreferrer" className="ml-2 font-medium text-primary underline">View on map</a>
                       )}
+                    </div>
+                  )}
+                  {locationSource === "gps" && deliveryLat != null && deliveryLng != null && import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] && (
+                    <div className="overflow-hidden rounded-lg border">
+                      <img
+                        alt="Your detected location on the map"
+                        className="h-40 w-full object-cover"
+                        src={`https://maps.googleapis.com/maps/api/staticmap?center=${deliveryLat},${deliveryLng}&zoom=17&size=600x240&scale=2&markers=color:red%7C${deliveryLat},${deliveryLng}&key=${import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"]}`}
+                      />
+                      <p className="px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                        Exact GPS: {deliveryLat.toFixed(6)}, {deliveryLng.toFixed(6)}{gpsAccuracy != null ? ` · ±${Math.round(gpsAccuracy)} m` : ""}
+                      </p>
                     </div>
                   )}
                   {locationError && (
