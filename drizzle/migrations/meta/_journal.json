@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791114444635,
+      "tag": "0000_seller_buyer_names_option_public_id",
+      "breakpoints": true
+    }
+  ]
+}

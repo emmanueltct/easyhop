@@ -1298,6 +1298,7 @@ export type Database = {
           listing_id: string
           option_description: string | null
           option_image: string | null
+          option_image_public_id: string | null
           option_title: string | null
           price: number
           quantity: number
@@ -1309,6 +1310,7 @@ export type Database = {
           listing_id: string
           option_description?: string | null
           option_image?: string | null
+          option_image_public_id?: string | null
           option_title?: string | null
           price: number
           quantity?: number
@@ -1320,6 +1322,7 @@ export type Database = {
           listing_id?: string
           option_description?: string | null
           option_image?: string | null
+          option_image_public_id?: string | null
           option_title?: string | null
           price?: number
           quantity?: number
@@ -2634,6 +2637,13 @@ export type Database = {
         Returns: string
       }
       refresh_product_promotions: { Args: never; Returns: undefined }
+      seller_order_buyer_names: {
+        Args: { _order_ids: string[] }
+        Returns: {
+          full_name: string
+          order_id: string
+        }[]
+      }
       upsert_push_subscription: {
         Args: {
           _auth: string

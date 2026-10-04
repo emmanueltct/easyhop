@@ -102,9 +102,16 @@ const SellerDashboard = () => {
       })
       .filter((o: any) => o.cart_snapshot.length > 0);
 
+    const nameMap = new Map<string, string>();
+    if (sellerOrders.length > 0) {
+      const { data: names } = await (supabase as any).rpc("seller_order_buyer_names", {
+        _order_ids: sellerOrders.map((o: any) => o.id),
+      });
+      (names || []).forEach((n: any) => { if (n.full_name) nameMap.set(n.order_id, n.full_name); });
+    }
     const enrichedOrders = sellerOrders.map((o: any) => {
       const profile = profiles?.find((p: any) => p.user_id === o.user_id);
-      return { ...o, buyer_name: profile?.full_name || "Unknown" };
+      return { ...o, buyer_name: nameMap.get(o.id) || profile?.full_name || "Customer" };
     });
     setOrders(enrichedOrders);
 
