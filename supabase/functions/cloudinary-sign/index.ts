@@ -34,6 +34,45 @@ Deno.serve(async (req) => {
     const secret = Deno.env.get("CLOUDINARY_API_SECRET");
     if (!cloud || !key || !secret) return json({ error: "Image upload is not configured" }, 500);
 
+    const body = await req.json().catch(() => ({}));
+    if (body?.action === "destroy") {
+      const kind = body.kind, id = body.id, publicId = body.public_id;
+      const uuidRe = /^[0-9a-f-]{36}$/i;
+      if (!["listing", "variation"].includes(kind) || typeof id !== "string" || !uuidRe.test(id)
+          || typeof publicId !== "string" || publicId.length > 300) {
+        return json({ error: "Invalid request" }, 400);
+      }
+      // Only assets inside this seller's own upload folder can ever be deleted.
+      if (!publicId.startsWith(`sokofresh/sellers/${uid}/`)) return json({ error: "Not your image" }, 403);
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      // Ownership of the record being changed
+      let listingId = id;
+      if (kind === "variation") {
+        const { data: v } = await admin.from("product_variations").select("listing_id").eq("id", id).maybeSingle();
+        if (!v) return json({ error: "Not found" }, 404);
+        listingId = v.listing_id;
+      }
+      const { data: l } = await admin.from("product_market_listings").select("seller_id").eq("id", listingId).maybeSingle();
+      if (!l || l.seller_id !== uid) return json({ error: "Not your listing" }, 403);
+      // Never delete an asset that is still used anywhere (any seller, any option, any admin product image)
+      const [a, b, c, d] = await Promise.all([
+        admin.from("product_market_listings").select("id", { count: "exact", head: true }).eq("seller_image_public_id", publicId),
+        admin.from("product_variations").select("id", { count: "exact", head: true }).eq("option_image_public_id", publicId),
+        admin.from("products").select("id", { count: "exact", head: true }).like("image_url", `%${publicId}%`),
+        admin.from("product_variations").select("id", { count: "exact", head: true }).like("option_image", `%${publicId}%`),
+      ]);
+      if ((a.count || 0) + (b.count || 0) + (c.count || 0) + (d.count || 0) > 0) return json({ ok: true, skipped: "in_use" });
+      const ts = Math.floor(Date.now() / 1000);
+      const sig = await sha1(`public_id=${publicId}&timestamp=${ts}${secret}`);
+      const fd = new FormData();
+      fd.append("public_id", publicId); fd.append("timestamp", String(ts));
+      fd.append("api_key", key); fd.append("signature", sig);
+      const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/destroy`, { method: "POST", body: fd });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) { console.error("destroy failed", r.status, out); return json({ error: "Could not delete old image" }, 502); }
+      return json({ ok: true, result: out?.result });
+    }
+
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `sokofresh/sellers/${uid}`;
     const signature = await sha1(`folder=${folder}&timestamp=${timestamp}${secret}`);
