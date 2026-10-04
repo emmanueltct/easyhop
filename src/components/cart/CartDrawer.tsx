@@ -317,9 +317,14 @@ const CartDrawer = () => {
 
 
   /** Apply a Google-resolved place: coordinates become the source of truth. */
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const applyPlace = (p: ResolvedPlace, source: string, overwrite = true) => {
-    setDeliveryLat(Number(p.lat));
-    setDeliveryLng(Number(p.lng));
+    // For GPS, the reverse-geocoded point is only used for the address text; coordinates stay exact.
+    if (source !== "gps") {
+      setDeliveryLat(Number(p.lat));
+      setDeliveryLng(Number(p.lng));
+      setGpsAccuracy(null);
+    }
     setLocationSource(source);
     setFormattedAddress(p.formatted_address || "");
     setDeliveryAddress(p.formatted_address || `${p.lat}, ${p.lng}`);
