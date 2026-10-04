@@ -491,7 +491,10 @@ const ProductDetail = () => {
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
                       {(mp.sellerImageUrl || product.image_url) ? (
-                        <img src={mp.sellerImageUrl || product.image_url!} alt={product.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        <button type="button" className="h-full w-full" aria-label={`Enlarge ${product.name} photo`}
+                          onClick={() => setLightbox({ src: (mp.sellerImageUrl || product.image_url)!, alt: `${product.name} – ${vendorLabel}` })}>
+                          <img src={mp.sellerImageUrl || product.image_url!} alt={product.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        </button>
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-5xl">🛒</div>
                       )}
@@ -515,19 +518,16 @@ const ProductDetail = () => {
                           const isDisabled = mp.status !== "active" || !!mp.closed;
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
-                              {v.optionImage ? (
-                                <img
-                                  src={v.optionImage}
-                                  alt={v.optionTitle || `${v.quantity} ${v.unit}`}
-                                  className="h-10 w-10 shrink-0 rounded-md object-cover"
-                                />
-                              ) : product.image_url ? (
-                                <img
-                                  src={product.image_url}
-                                  alt={product.name}
-                                  className="h-10 w-10 shrink-0 rounded-md object-cover opacity-70"
-                                />
-                              ) : null}
+                              {(() => {
+                                const src = v.optionImage || mp.sellerImageUrl || product.image_url;
+                                if (!src) return null;
+                                const alt = v.optionTitle || `${product.name} ${v.quantity} ${v.unit}`;
+                                return (
+                                  <button type="button" onClick={() => setLightbox({ src, alt })} aria-label={`Enlarge image: ${alt}`} className="shrink-0">
+                                    <img src={src} alt={alt} loading="lazy" className="h-10 w-10 rounded-md object-cover" />
+                                  </button>
+                                );
+                              })()}
                               <div className="min-w-0 flex-1">
                                 {v.optionTitle && (
                                   <div className="truncate text-[13px] font-semibold text-foreground">{v.optionTitle}</div>
