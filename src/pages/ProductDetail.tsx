@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
 import RecommendedProducts from "@/components/product/RecommendedProducts";
 import { useAuth } from "@/contexts/AuthContext";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -30,6 +31,7 @@ const ProductDetail = () => {
   const isAdmin = role === "admin";
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedListingId, setSelectedListingId] = useState("");
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [selectedVariation, setSelectedVariation] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [amountMode, setAmountMode] = useState(false);
