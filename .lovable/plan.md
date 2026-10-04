@@ -1,90 +1,44 @@
-# Plan: Delivery/Pickup, Promotions & EN/RW Multi-language
+# SokoFresh – Fixes and Improvements
 
-Three independent features. Shipping them in order below.
+## What was found
+- **Buyer shows "Unknown"**: the seller dashboard reads the buyer's name from the profiles table, but no access rule allows sellers to read buyer profiles, so the lookup comes back empty.
+- **Current Location**: checkout already uses device GPS (high accuracy), but it can reuse a cached position and has no map preview or clear denied/unavailable messages.
+- **Goes well with this**: it only slides when there are more than 4 items, and its auto-slide resets on its own.
+- **Seller images**: there is one seller photo per listing (Cloudinary URL + id). Option images are just a typed URL. Nothing deletes old Cloudinary images yet, so nothing is at risk today, but replacements leave orphan images behind.
 
----
+## Changes
 
-## 1. Checkout delivery & recipient step
+1. **Exact current location**
+   - Force a fresh GPS reading (no cached or IP position, high accuracy, with a timeout).
+   - Show the detected point on a small Google map with the accuracy radius. Use those exact coordinates for distance, fee and the saved order.
+   - Clear messages when permission is denied, unavailable or timed out, plus a "choose on search instead" fallback.
 
-New required step on cart checkout with four modes:
+2. **Buyer name for sellers**
+   - Add a safe backend lookup that returns only the buyer's **name** for orders that contain the seller's items. No phone, email or address.
+   - The seller dashboard uses it; "Unknown" only appears when no name exists at all.
 
-- **Deliver to me** — pick a saved address or drop a GPS pin (existing `delivery_addresses` flow).
-- **Call me for pickup** — buyer's own phone from profile; agent calls when ready.
-- **Someone else will receive** — recipient name + phone + address/note (validated).
-- **Self pickup at market** — no delivery fee, no address; shows market pickup info.
+3. **"Goes well with this" carousel**
+   - Responsive visible count (about 2 on mobile, 3 on tablet, 4–5 on desktop), swipe/drag, arrows, dots.
+   - Auto-slides only when items overflow, and pauses on hover, touch or drag.
 
-### Data
-Add to `orders`:
-- `fulfillment_type` text: `deliver_self` | `call_pickup` | `deliver_other` | `self_pickup`
-- `recipient_name`, `recipient_phone`, `pickup_note` (nullable)
+4. **Price comparison images + modal**
+   - Per option, pick the image in this order: that option's seller image → that seller's listing photo → admin product image → default.
+   - Clicking an image opens a lightbox (close button, outside click, Esc) without leaving the page.
 
-Delivery fee zeroed for `self_pickup` and `call_pickup`. Existing `delivery_address_id` / `delivery_distance_km` still used for delivery modes.
+5. **Seller image: link or upload (new and edit)**
+   - Each price option and the listing photo get two tabs: "Paste link" (checked by loading the image) or "Upload" (Cloudinary).
+   - Same flow when adding a product and when editing an existing option.
 
-### UI
-- New `FulfillmentStep` component in checkout with 4 radio cards + conditional form.
-- Validation with zod (phone regex, name length, note ≤300 chars).
-- Order detail views (buyer/admin/agent/driver) show the fulfillment badge + recipient details when applicable.
+6. **Safe Cloudinary replacement**
+   - Store the Cloudinary id per option image.
+   - New backend action "delete seller image": it checks that the caller owns the listing (seller_id + product + option + matching stored id) and only then deletes that exact Cloudinary asset. Admin product images and linked (non-Cloudinary) images are never deleted.
+   - Old image is deleted only after the new one saves successfully.
 
----
+7. **Security checks**
+   - Confirm sellers can only change their own listings, options and image fields. Re-run the security linter and test as two sellers.
 
-## 2. Product promotions on home
-
-Fully automatic candidate detection, admin can unlist.
-
-### Data
-New table `product_promotions`:
-- `product_id`, `reason` (`discount` | `promotional` | `recommended` | `trending_today` | `trending_yesterday`)
-- `auto_generated` bool, `hidden` bool (admin unlisted), `score` int
-- Unique on `(product_id, reason)`
-
-Nightly refresh via a Postgres function `refresh_product_promotions()` invoked by a scheduled edge function (or on-demand from admin). Rules:
-- `discount` → any product with active `product_discounts` row
-- `trending_today` / `trending_yesterday` → top N by order-item count in the last 24h / 24-48h
-- `promotional` / `recommended` → manually flagged (kept for admin curation later)
-
-### UI
-- New home section `PromotionsSection` between Categories and Markets: horizontal snap cards showing product + reason badge (color-coded).
-- New admin tab **Promotions**: list of active promotions, filter by reason, toggle `hidden`, "Refresh now" button.
-
----
-
-## 3. Multi-language (EN default, RW switcher)
-
-Full coverage: UI strings + admin content (products, categories, markets, CMS).
-
-### Library
-- `i18next` + `react-i18next` + `i18next-browser-languagedetector`.
-- Two resource files: `src/i18n/en.json`, `src/i18n/rw.json`.
-- Language persisted in `localStorage`; switcher in header dropdown and mobile menu.
-
-### Schema additions (nullable, falls back to existing columns)
-- `products.name_rw`, `products.description_rw`
-- `categories.name_rw`
-- `markets.name_rw`, `markets.description_rw`
-- `cms_pages.title_rw`, `cms_pages.content_rw`, `cms_pages.subtitle_rw`
-- `village_products.name_rw`
-
-Existing columns remain the English source of truth. A tiny `t(row, field)` helper picks `<field>_rw` when the active language is `rw` and the value exists, else falls back.
-
-### Admin
-- Every admin form gets an optional RW field next to the EN field (product name, description, category name, market name, CMS content).
-- No migration of existing data — admins fill RW at their own pace.
-
-### UI strings
-- Migrate visible UI copy (buttons, nav, empty states, toasts) to `t('key')` in a phased sweep starting with high-traffic surfaces: Header, MobileNav, HeroSection, ProductCard, CartDrawer, Checkout, MyOrders, Login/Signup, Footer. Remaining pages migrated opportunistically.
-
-### Switcher
-- Globe icon in Header dropdown (desktop) and in mobile overlay menu.
-- Toggles between "English" and "Kinyarwanda", writes to localStorage, i18n reloads instantly.
-
----
-
-## Order of implementation
-
-1. Migration for all three features in one call (orders columns, `product_promotions`, `_rw` columns, refresh function).
-2. i18n scaffolding + switcher + Header/MobileNav strings (foundation the other features will reuse).
-3. Checkout fulfillment step + order views.
-4. Promotions home section + admin tab + refresh function.
-5. Extend i18n coverage to remaining high-traffic pages and add RW inputs to admin forms.
-
-Not breaking existing behavior: all new columns nullable, existing flows default to `deliver_self` for legacy orders, home section only renders when promotions exist, UI stays English until admin adds RW text.
+## Technical details
+- Migration: add `option_image_public_id` to `product_variations`. Add a security-definer `seller_order_buyer_names(order_ids uuid[])` that returns `(order_id, full_name)`, filtered to orders with `order_item_statuses.seller_id = auth.uid()` or a matching cart_snapshot seller.
+- `cloudinary-sign` edge function: add a `destroy` action with JWT auth. It looks up the listing or variation by id server-side, checks `seller_id = user` and that the stored public_id matches, then calls the signed Cloudinary destroy.
+- Files: `CartDrawer.tsx` (geolocation + map preview), `SellerDashboard.tsx`, `RecommendedProducts.tsx` + `useAutoSlide.ts` (overflow-aware), `ProductDetail.tsx` (image priority + Dialog lightbox), `SellerCatalog.tsx` / `SellerImageUpload.tsx` (link/upload tabs, edit mode, safe replace).
+- Verify with Playwright on mobile and desktop widths, and check console logs.
