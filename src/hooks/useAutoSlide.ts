@@ -1,14 +1,14 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 
 /**
- * Auto-slide hook: advances scroll position every `intervalMs` (default 1500ms).
- * Pauses on user touch/mouse interaction, resumes after `resumeDelay` ms of inactivity.
+ * Auto-slide hook: advances scroll by one card every `intervalMs`.
+ * Only slides when content overflows. Pauses on hover/touch/drag/wheel,
+ * resumes after `resumeDelay` ms of inactivity. Continues from the current position.
  */
 export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay = 3000) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const pauseTimer = useRef<ReturnType<typeof setTimeout>>();
-  const autoTimer = useRef<ReturnType<typeof setInterval>>();
 
   const pauseAutoSlide = useCallback(() => {
     setPaused(true);
@@ -19,11 +19,8 @@ export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay =
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || itemCount === 0) return;
-
-    // Attach interaction listeners
-    const handlers = ["touchstart", "mousedown", "wheel"] as const;
+    const handlers = ["touchstart", "mousedown", "wheel", "mouseenter", "pointermove"] as const;
     handlers.forEach(evt => el.addEventListener(evt, pauseAutoSlide, { passive: true }));
-
     return () => {
       handlers.forEach(evt => el.removeEventListener(evt, pauseAutoSlide));
       if (pauseTimer.current) clearTimeout(pauseTimer.current);
@@ -32,31 +29,16 @@ export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay =
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || itemCount === 0 || paused) {
-      if (autoTimer.current) clearInterval(autoTimer.current);
-      return;
-    }
-
-    // Calculate card width from first child
-    const firstChild = el.children[0] as HTMLElement | undefined;
-    const cardWidth = firstChild ? firstChild.offsetWidth + 16 : 200; // 16 = gap
-    let currentIndex = 0;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-
-    autoTimer.current = setInterval(() => {
-      currentIndex++;
-      const targetScroll = currentIndex * cardWidth;
-      if (targetScroll >= maxScroll) {
-        currentIndex = 0;
-        el.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        el.scrollTo({ left: targetScroll, behavior: "smooth" });
-      }
+    if (!el || itemCount <= 1 || paused) return;
+    const timer = setInterval(() => {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 4) return; // nothing to scroll
+      const first = el.children[0] as HTMLElement | undefined;
+      const step = first ? first.offsetWidth + 16 : 200;
+      if (el.scrollLeft + step > maxScroll + 4) el.scrollTo({ left: 0, behavior: "smooth" });
+      else el.scrollBy({ left: step, behavior: "smooth" });
     }, intervalMs);
-
-    return () => {
-      if (autoTimer.current) clearInterval(autoTimer.current);
-    };
+    return () => clearInterval(timer);
   }, [itemCount, paused, intervalMs]);
 
   return scrollRef;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
@@ -20,7 +20,7 @@ interface RecItem {
 
 const RecommendedProducts = ({ productId, sellerId }: Props) => {
   const [items, setItems] = useState<RecItem[]>([]);
-  const scrollRef = useAutoSlide(items.length > 4 ? items.length : 0, 2500);
+  const scrollRef = useAutoSlide(items.length, 3000);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +74,20 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
     el.scrollBy({ left: dir * step, behavior: "smooth" });
   };
 
-  const isCarousel = items.length > 4;
+  const [overflow, setOverflow] = useState(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const check = () => setOverflow(el.scrollWidth - el.clientWidth > 4);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length]);
+  const isCarousel = overflow;
+
+  // Mouse drag-to-scroll on desktop
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
 
   const card = (item: RecItem, extra = "") => (
     <Link
@@ -84,7 +97,7 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
     >
       <div className="aspect-[4/3] overflow-hidden bg-muted">
         {item.image_url
-          ? <img src={item.image_url} alt={item.name} loading="lazy"
+          ? <img draggable={false} src={item.image_url} alt={item.name} loading="lazy"
               className="h-full w-full object-cover transition-transform group-hover:scale-105" />
           : <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">No image</div>}
       </div>
@@ -114,18 +127,17 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
         )}
       </div>
 
-      {isCarousel ? (
-        <div
-          ref={scrollRef}
-          className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {items.map(item => card(item, "w-[45%] shrink-0 snap-start sm:w-[31%] lg:w-[23%]"))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {items.map(item => card(item))}
-        </div>
-      )}
+      <div
+        ref={scrollRef}
+        onMouseDown={(e) => { const el = scrollRef.current; if (el) drag.current = { x: e.clientX, left: el.scrollLeft, moved: false }; }}
+        onMouseMove={(e) => { const d = drag.current; const el = scrollRef.current; if (!d || !el) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 5) d.moved = true; el.scrollLeft = d.left - dx; }}
+        onMouseUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
+        onMouseLeave={() => { drag.current = null; }}
+        onClickCapture={(e) => { if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); } }}
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map(item => card(item, "w-[46%] shrink-0 snap-start sm:w-[31%] lg:w-[23%] xl:w-[18.5%]"))}
+      </div>
     </section>
   );
 };
