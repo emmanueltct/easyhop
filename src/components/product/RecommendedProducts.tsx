@@ -64,8 +64,6 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
     return () => { cancelled = true; };
   }, [productId, sellerId]);
 
-  if (items.length === 0) return null;
-
   const slide = (dir: -1 | 1) => {
     const el = scrollRef.current;
     if (!el) return;
@@ -88,6 +86,8 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
 
   // Mouse drag-to-scroll on desktop
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+
+  if (items.length === 0) return null;
 
   const card = (item: RecItem, extra = "") => (
     <Link
