@@ -14,14 +14,14 @@ import {
 } from "@/components/ui/select";
 import { Plus, X, Save, Search, Store, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 
-import SellerImageUpload, { type UploadedImage } from "@/components/seller/SellerImageUpload";
+import SellerImageUpload, { deleteReplacedSellerImage, type UploadedImage } from "@/components/seller/SellerImageUpload";
 
 const UNITS = ["kg", "g", "piece", "pack", "bunch", "tray", "liter", "ml", "bag"];
 const PAGE_SIZE = 12;
 
 interface Variation {
   unit: string; quantity: number; price: number;
-  option_title?: string; option_description?: string; option_image?: string;
+  option_title?: string; option_description?: string; option_image?: string; option_image_public_id?: string | null;
 }
 
 interface Props {
@@ -137,10 +137,15 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
         listingId = data.id;
       }
       if (sellerImage) {
+        const { data: prev } = await (supabase as any).from("product_market_listings")
+          .select("seller_image_public_id").eq("id", listingId).maybeSingle();
         const { error: imgErr } = await (supabase as any).from("product_market_listings")
           .update({ seller_image_url: sellerImage.url, seller_image_public_id: sellerImage.public_id })
           .eq("id", listingId);
         if (imgErr) throw imgErr;
+        if (prev?.seller_image_public_id && prev.seller_image_public_id !== sellerImage.public_id) {
+          await deleteReplacedSellerImage("listing", listingId!, prev.seller_image_public_id);
+        }
       }
       const { error: vErr } = await supabase.from("product_variations").insert(
         variations.map(v => ({
@@ -148,6 +153,7 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
           option_title: v.option_title?.trim() || null,
           option_description: v.option_description?.trim() || null,
           option_image: v.option_image?.trim() || null,
+          option_image_public_id: v.option_image?.trim() ? (v.option_image_public_id || null) : null,
         }))
       );
       if (vErr) throw vErr;
@@ -320,11 +326,14 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <Input placeholder="Option title (optional, short)" maxLength={60} className="h-8 text-xs"
                       value={v.option_title || ""} onChange={e => updateVariation(vi, "option_title", e.target.value)} />
-                    <Input placeholder="Image URL (optional)" className="h-8 text-xs"
-                      value={v.option_image || ""} onChange={e => updateVariation(vi, "option_image", e.target.value)} />
                     <Input placeholder="Short description (optional, few words)" maxLength={140} className="h-8 text-xs sm:col-span-2"
                       value={v.option_description || ""} onChange={e => updateVariation(vi, "option_description", e.target.value)} />
                   </div>
+                  <SellerImageUpload compact
+                    value={v.option_image ? { url: v.option_image, public_id: v.option_image_public_id || null } : null}
+                    fallbackUrl={sellerImage?.url || target?.image_url}
+                    hint="Option photo (optional) — upload or paste a link."
+                    onChange={img => setVariations(vs => vs.map((x, idx) => idx === vi ? { ...x, option_image: img?.url || "", option_image_public_id: img?.public_id || null } : x))} />
                 </div>
               ))}
               <Button size="sm" variant="ghost" className="text-xs"
