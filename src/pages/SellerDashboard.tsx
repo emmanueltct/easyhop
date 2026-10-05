@@ -3,6 +3,7 @@ import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import SellerImageUpload, { deleteReplacedSellerImage, type UploadedImage } from "@/components/seller/SellerImageUpload";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
@@ -57,6 +58,8 @@ const SellerDashboard = () => {
   const [editClosed, setEditClosed] = useState(false);
   const [editClosedNote, setEditClosedNote] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [editListingImage, setEditListingImage] = useState<UploadedImage | null>(null);
+  const [editVarImages, setEditVarImages] = useState<Record<string, UploadedImage | null>>({});
 
   // Seller payment account
   const [payAccount, setPayAccount] = useState<any>({ momo_number: "", momo_name: "", direct_payment_enabled: false, approved: false });
@@ -173,6 +176,32 @@ const SellerDashboard = () => {
 
     const { error } = await supabase.from("product_market_listings").update(updates).eq("id", editListing.id);
     if (error) { toast.error("Failed to update listing"); return; }
+
+    // Listing photo (seller's own) — replace safely, then remove the old Cloudinary asset
+    const oldListingPid = editListing.seller_image_public_id || null;
+    if ((editListingImage?.url || null) !== (editListing.seller_image_url || null)) {
+      const { error: liErr } = await (supabase as any).from("product_market_listings").update({
+        seller_image_url: editListingImage?.url || null,
+        seller_image_public_id: editListingImage?.public_id || null,
+      }).eq("id", editListing.id).eq("seller_id", user!.id);
+      if (liErr) { toast.error("Could not save the photo"); return; }
+      if (oldListingPid && oldListingPid !== editListingImage?.public_id) {
+        await deleteReplacedSellerImage("listing", editListing.id, oldListingPid);
+      }
+    }
+    // Option photos
+    for (const v of editListing.variations || []) {
+      const next = editVarImages[v.id] ?? null;
+      if ((next?.url || null) === (v.option_image || null)) continue;
+      const { error: vErr } = await (supabase as any).from("product_variations").update({
+        option_image: next?.url || null,
+        option_image_public_id: next?.public_id || null,
+      }).eq("id", v.id);
+      if (vErr) { toast.error("Could not save an option photo"); return; }
+      if (v.option_image_public_id && v.option_image_public_id !== next?.public_id) {
+        await deleteReplacedSellerImage("variation", v.id, v.option_image_public_id);
+      }
+    }
 
     if (editPrice && editListing.variations?.[0]) {
       await supabase.from("product_variations").update({ price: Number(editPrice) }).eq("id", editListing.variations[0].id);
@@ -438,6 +467,8 @@ const SellerDashboard = () => {
                     const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
                     setEditListing({ ...l, variations: vars || [] });
                     setEditPrice(vars?.[0]?.price?.toString() || "");
+                    setEditListingImage(l.seller_image_url ? { url: l.seller_image_url, public_id: l.seller_image_public_id || null } : null);
+                    setEditVarImages(Object.fromEntries((vars || []).map((v: any) => [v.id, v.option_image ? { url: v.option_image, public_id: v.option_image_public_id || null } : null])));
                     setEditStatus(l.status);
                     setEditAllowAmount(l.products?.allow_amount_request || false);
                     setEditMinAmount(l.products?.min_request_amount?.toString() || "");
@@ -528,7 +559,27 @@ const SellerDashboard = () => {
             <DialogTitle>Edit Listing</DialogTitle>
             <DialogDescription>{editListing?.products?.name} in {editListing?.markets?.name}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            <div>
+              <Label>My product photo</Label>
+              <div className="mt-1">
+                <SellerImageUpload value={editListingImage} fallbackUrl={editListing?.products?.image_url} onChange={setEditListingImage} />
+              </div>
+            </div>
+            {(editListing?.variations || []).length > 0 && (
+              <div className="space-y-2">
+                <Label>Option photos</Label>
+                {editListing.variations.map((v: any) => (
+                  <div key={v.id} className="rounded-md border p-2">
+                    <p className="mb-1 text-xs font-medium">{v.option_title || `${v.quantity} ${v.unit}`} · {v.price} RWF</p>
+                    <SellerImageUpload compact value={editVarImages[v.id] ?? null}
+                      fallbackUrl={editListingImage?.url || editListing?.products?.image_url}
+                      hint="Optional — upload or paste a link."
+                      onChange={(img) => setEditVarImages((m) => ({ ...m, [v.id]: img }))} />
+                  </div>
+                ))}
+              </div>
+            )}
             {editListing?.variations?.[0] && (
               <div>
                 <Label>Price (RWF)</Label>
