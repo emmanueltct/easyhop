@@ -92,7 +92,7 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
   const card = (item: RecItem, extra = "") => (
     <Link
       key={item.id}
-      to={`/product/${item.id}`}
+      to={`/products/${item.id}`}
       className={`group overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md ${extra}`}
     >
       <div className="aspect-[4/3] overflow-hidden bg-muted">
