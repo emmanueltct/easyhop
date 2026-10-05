@@ -579,6 +579,12 @@ const ProductDetail = () => {
         {/* Reviews */}
         {product && <ProductReviews productId={product.id} />}
       </main>
+      <Dialog open={!!lightbox} onOpenChange={(o) => !o && setLightbox(null)}>
+        <DialogContent className="max-w-3xl p-2 sm:p-3">
+          <DialogTitle className="sr-only">{lightbox?.alt || "Product image"}</DialogTitle>
+          {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full rounded-md object-contain" />}
+        </DialogContent>
+      </Dialog>
       <Footer />
     </div>
   );
