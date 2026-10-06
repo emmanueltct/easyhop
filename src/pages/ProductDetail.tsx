@@ -431,7 +431,7 @@ const ProductDetail = () => {
                   <Button
                     variant="outline"
                     size="lg"
-                    className="rounded-xl"
+                    className="shrink-0 rounded-xl px-3 sm:px-8"
                     aria-label="Share product"
                     onClick={async () => {
                       // Share the public site URL so users see the branded domain.
