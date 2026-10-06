@@ -404,9 +404,9 @@ const ProductDetail = () => {
                   </div>
                 )}
 
-                <div className="mt-4 flex gap-3">
+                <div className="mt-4 flex gap-2 sm:gap-3">
                   <Button
-                    className="flex-1 rounded-xl"
+                    className="min-w-0 flex-1 rounded-xl"
                     size="lg"
                     disabled={pricing?.status !== "active" || !!pricing?.closed}
                     onClick={() => {
@@ -425,7 +425,7 @@ const ProductDetail = () => {
                   >
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
-                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
+                  <Button variant="outline" size="lg" className="shrink-0 rounded-xl px-3 sm:px-8" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
                     <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
                   </Button>
                   <Button
