@@ -19,6 +19,7 @@ import OrderRefundSummary from "@/components/orders/OrderRefundSummary";
 import { useOrderRefunds } from "@/hooks/useOrderRefunds";
 import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
 import Seo from "@/components/seo/Seo";
+import { useItemImages } from "@/hooks/useItemImages";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
 
 const statusLabels: Record<string, string> = {
@@ -148,6 +149,8 @@ const MyOrders = () => {
   }
 
   // Group cart items by seller for the detail view
+  const getDetailImage = useItemImages(detailOrder && Array.isArray(detailOrder.cart_snapshot) ? detailOrder.cart_snapshot : []);
+
   const getGroupedItems = (order: any) => {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[] }> = {};
@@ -380,7 +383,11 @@ const MyOrders = () => {
                               refunded ? "border-destructive/40 bg-destructive/5" : ""
                             }`}
                           >
-                            <div className="min-w-0">
+                            <div className="flex min-w-0 gap-2">
+                              {getDetailImage(item) ? (
+                                <img src={getDetailImage(item)!} alt={item.product_name} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" />
+                              ) : null}
+                              <div className="min-w-0">
                               <p className={`font-medium text-sm ${refunded ? "text-destructive line-through" : "text-foreground"}`}>
                                 {item.product_name}
                               </p>
@@ -388,6 +395,7 @@ const MyOrders = () => {
                                 {item.quantity} × {item.unit_price?.toLocaleString()} RWF
                               </p>
                               <CartNoteDisplay note={item.note} />
+                              </div>
                               {refunded && (
                                 <span className="mt-1 inline-block rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
                                   Refunded -{refundAmt.toLocaleString()} RWF
