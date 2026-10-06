@@ -1,3 +1,4 @@
+import { useItemImages } from "@/hooks/useItemImages";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -493,6 +494,7 @@ const CartDrawer = () => {
         unit_quantity: item.unit_quantity,
         seller_id: sellerMap[item.variation_id] || sellerMap[item.product_id] || null,
         note: item.note || null,
+        image_url: getItemImage(item),
       }));
 
       const finalLat = deliveryLat;
@@ -662,17 +664,8 @@ const CartDrawer = () => {
     setSubmitting(false);
   };
 
-  // Fetch product images for cart items so the rows show thumbnails
-  const [productImages, setProductImages] = useState<Record<string, string>>({});
-  useEffect(() => {
-    const ids = [...new Set((cart?.items || []).map((i) => i.product_id).filter(Boolean))];
-    if (ids.length === 0) { setProductImages({}); return; }
-    supabase.from("products").select("id, image_url").in("id", ids).then(({ data }) => {
-      const map: Record<string, string> = {};
-      (data || []).forEach((p: any) => { if (p.image_url) map[p.id] = p.image_url; });
-      setProductImages(map);
-    });
-  }, [cart?.items.length]);
+  // Selected option image → seller photo → product image
+  const getItemImage = useItemImages(cart?.items);
 
   const addressFields = (
     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
@@ -789,7 +782,7 @@ const CartDrawer = () => {
                 <ul className="space-y-5">
                   <AnimatePresence>
                     {cart.items.map((item) => {
-                      const img = productImages[item.product_id];
+                      const img = getItemImage(item);
                       return (
                         <motion.li
                           key={item.id}

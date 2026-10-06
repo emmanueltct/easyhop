@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useState } from "react";
+import { useAutoSlide } from "@/hooks/useAutoSlide";
 import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
 import RecommendedProducts from "@/components/product/RecommendedProducts";
@@ -33,6 +34,8 @@ const ProductDetail = () => {
   const [selectedListingId, setSelectedListingId] = useState("");
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [selectedVariation, setSelectedVariation] = useState(0);
+  const [optionDetail, setOptionDetail] = useState<{ listingId: string; variationId: string } | null>(null);
+  const compareRef = useAutoSlide(product?.marketPrices.length ?? 0, 3500, 4000);
   const [quantity, setQuantity] = useState(1);
   const [amountMode, setAmountMode] = useState(false);
   const [amountValue, setAmountValue] = useState("");
@@ -70,8 +73,8 @@ const ProductDetail = () => {
   const marketListings = product.marketPrices.filter((mp) => mp.marketId === selectedMarket);
   // The selected pricing (specific seller)
   const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
-  const displayImage = pricing?.sellerImageUrl || product?.image_url || null;
   const rawVariation = pricing?.variations[selectedVariation];
+  const displayImage = rawVariation?.optionImage || pricing?.sellerImageUrl || product?.image_url || null;
   const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket, pricing?.sellerId) : 0;
   const discountInfo = pricing?.listingId && rawVariation
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
@@ -166,8 +169,8 @@ const ProductDetail = () => {
         }}
       />
       <Header />
-      <main className="container py-8">
-        <div className="grid gap-8 md:grid-cols-2">
+      <main className="container min-w-0 overflow-x-clip py-8">
+        <div className="grid min-w-0 gap-8 md:grid-cols-2">
           {/* Product image */}
           <motion.div
             className="flex items-center justify-center rounded-2xl bg-muted h-80 md:h-[28rem] overflow-hidden"
@@ -183,6 +186,7 @@ const ProductDetail = () => {
 
           {/* Product info */}
           <motion.div
+            className="min-w-0"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
@@ -190,10 +194,10 @@ const ProductDetail = () => {
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               {product.category}
             </span>
-            <h1 className="mt-3 text-3xl font-bold text-foreground">{product.name}</h1>
+            <h1 className="mt-3 break-words text-2xl font-bold text-foreground sm:text-3xl">{product.name}</h1>
             {isAdmin && <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>}
 
-            <p className="mt-4 text-muted-foreground">{product.description}</p>
+            <p className="mt-4 break-words text-muted-foreground">{product.description}</p>
 
             {/* Market selector */}
             <div className="mt-6">
@@ -259,8 +263,8 @@ const ProductDetail = () => {
                     return (
                       <button
                         key={v.id}
-                        onClick={() => setSelectedVariation(i)}
-                        className={`flex items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
+                        onClick={() => { setSelectedVariation(i); setOptionDetail({ listingId: pricing.listingId, variationId: v.id }); }}
+                        className={`flex max-w-full items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
                           selectedVariation === i
                             ? "border-accent bg-accent/10 text-accent-foreground"
                             : "border-border text-muted-foreground hover:border-accent/40"
@@ -321,7 +325,7 @@ const ProductDetail = () => {
                           placeholder={`Amount${min != null ? ` (min ${min.toLocaleString()})` : ""}${max != null ? ` (max ${max.toLocaleString()})` : ""}`}
                           value={amountValue}
                           onChange={e => setAmountValue(e.target.value)}
-                          className="w-[240px]"
+                          className="w-full min-w-0 sm:w-[240px]"
                         />
                         <span className="text-sm text-muted-foreground">RWF</span>
                         <Button size="sm" onClick={handleAddByAmount}>
@@ -349,8 +353,8 @@ const ProductDetail = () => {
             {/* Price and add to cart */}
             {variation && !amountMode && (
               <div className="mt-6 rounded-2xl border bg-muted/50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <span className="text-2xl font-extrabold text-foreground">
                       {(variation.price * quantity).toLocaleString()} RWF
                     </span>
@@ -400,9 +404,9 @@ const ProductDetail = () => {
                   </div>
                 )}
 
-                <div className="mt-4 flex gap-3">
+                <div className="mt-4 flex gap-2 sm:gap-3">
                   <Button
-                    className="flex-1 rounded-xl"
+                    className="min-w-0 flex-1 rounded-xl"
                     size="lg"
                     disabled={pricing?.status !== "active" || !!pricing?.closed}
                     onClick={() => {
@@ -421,13 +425,13 @@ const ProductDetail = () => {
                   >
                     <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
                   </Button>
-                  <Button variant="outline" size="lg" className="rounded-xl" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
+                  <Button variant="outline" size="lg" className="shrink-0 rounded-xl px-3 sm:px-8" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
                     <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
                   </Button>
                   <Button
                     variant="outline"
                     size="lg"
-                    className="rounded-xl"
+                    className="shrink-0 rounded-xl px-3 sm:px-8"
                     aria-label="Share product"
                     onClick={async () => {
                       // Share the public site URL so users see the branded domain.
@@ -478,7 +482,7 @@ const ProductDetail = () => {
           >
             <h2 className="text-xl font-bold text-foreground">Price Comparison Across Markets</h2>
             <p className="mt-1 text-sm text-muted-foreground">Compare prices and packaging across vendors in different markets.</p>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div ref={compareRef} className="mt-5 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-3 [scrollbar-width:thin] md:mx-0 md:px-0">
               {product.marketPrices.map((mp, idx) => {
                 const m = markets.find((mk) => mk.id === mp.marketId);
                 const vendorLabel = `Vendor ${idx + 1}`;
@@ -489,7 +493,7 @@ const ProductDetail = () => {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: idx * 0.05 }}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                    className="group flex w-[82%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all hover:shadow-md sm:w-[46%] lg:w-[31.5%]"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
                       {(mp.sellerImageUrl || product.image_url) ? (
@@ -525,12 +529,13 @@ const ProductDetail = () => {
                                 if (!src) return null;
                                 const alt = v.optionTitle || `${product.name} ${v.quantity} ${v.unit}`;
                                 return (
-                                  <button type="button" onClick={() => setLightbox({ src, alt })} aria-label={`Enlarge image: ${alt}`} className="shrink-0">
+                                  <button type="button" onClick={() => setOptionDetail({ listingId: mp.listingId, variationId: v.id })} aria-label={`View option details: ${alt}`} className="shrink-0">
                                     <img src={src} alt={alt} loading="lazy" className="h-10 w-10 rounded-md object-cover" />
                                   </button>
                                 );
                               })()}
                               <div className="min-w-0 flex-1">
+                                <button type="button" onClick={() => setOptionDetail({ listingId: mp.listingId, variationId: v.id })} className="block w-full text-left">
                                 {v.optionTitle && (
                                   <div className="truncate text-[13px] font-semibold text-foreground">{v.optionTitle}</div>
                                 )}
@@ -539,6 +544,7 @@ const ProductDetail = () => {
                                 {v.optionDescription && (
                                   <div className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{v.optionDescription}</div>
                                 )}
+                                </button>
                               </div>
                               <Button
                                 size="sm"
@@ -579,6 +585,49 @@ const ProductDetail = () => {
         {/* Reviews */}
         {product && <ProductReviews productId={product.id} />}
       </main>
+      <Dialog open={!!optionDetail} onOpenChange={(o) => !o && setOptionDetail(null)}>
+        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto p-4 sm:p-6">
+          {(() => {
+            const mp = product.marketPrices.find((x) => x.listingId === optionDetail?.listingId);
+            const v = mp?.variations.find((x) => x.id === optionDetail?.variationId);
+            if (!mp || !v) return <DialogTitle className="sr-only">Option details</DialogTitle>;
+            const mk = markets.find((x) => x.id === mp.marketId);
+            const base = applyCommission(v.price, mp.marketId, mp.sellerId);
+            const d = getDiscountedPrice(mp.listingId, base);
+            const img = v.optionImage || mp.sellerImageUrl || product.image_url;
+            const disabled = mp.status !== "active" || !!mp.closed;
+            const idx = product.marketPrices.indexOf(mp);
+            return (
+              <div className="space-y-4">
+                <DialogTitle className="pr-6 text-lg">{v.optionTitle || `${product.name} · ${v.quantity} ${v.unit}`}</DialogTitle>
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
+                  {img ? <img src={img} alt={v.optionTitle || product.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-6xl">🛒</div>}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-2xl font-extrabold text-foreground">{d.finalPrice.toLocaleString()} RWF</span>
+                  {d.hasDiscount && <span className="text-sm text-muted-foreground line-through">{d.originalPrice.toLocaleString()} RWF</span>}
+                  {d.hasDiscount && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">-{d.discountPercent}%</span>}
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-lg bg-muted/60 p-2"><dt className="text-xs text-muted-foreground">Product</dt><dd className="font-medium text-foreground break-words">{product.name}</dd></div>
+                  <div className="rounded-lg bg-muted/60 p-2"><dt className="text-xs text-muted-foreground">Quantity / unit</dt><dd className="font-medium text-foreground">{v.quantity} {v.unit}</dd></div>
+                  <div className="rounded-lg bg-muted/60 p-2"><dt className="text-xs text-muted-foreground">Market</dt><dd className="font-medium text-foreground break-words">{mk?.name || "—"}</dd></div>
+                  <div className="rounded-lg bg-muted/60 p-2"><dt className="text-xs text-muted-foreground">Vendor</dt><dd className="font-medium text-foreground break-words">{isAdmin ? mp.sellerName : `Vendor ${idx + 1}`}</dd></div>
+                  <div className="col-span-2 rounded-lg bg-muted/60 p-2"><dt className="text-xs text-muted-foreground">Category</dt><dd className="font-medium text-foreground">{product.category}</dd></div>
+                </dl>
+                {v.optionDescription && <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{v.optionDescription}</p>}
+                {mp.closed && <p className="rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{mp.closedNote || "This vendor is temporarily closed."}</p>}
+                <Button className="w-full rounded-xl" size="lg" disabled={disabled} onClick={() => {
+                  addToCart({ productId: product.id, productName: product.name, variationId: v.id, marketId: mp.marketId, unitPrice: d.finalPrice, unit: v.unit, unitQuantity: v.quantity, quantity: 1 });
+                  setOptionDetail(null);
+                }}>
+                  <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
+                </Button>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!lightbox} onOpenChange={(o) => !o && setLightbox(null)}>
         <DialogContent className="max-w-3xl p-2 sm:p-3">
           <DialogTitle className="sr-only">{lightbox?.alt || "Product image"}</DialogTitle>
