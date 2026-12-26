@@ -1,23 +1,39 @@
-import { ArrowRight, Store } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useMemo } from "react";
+import { Store } from "lucide-react";
 import { useMarkets } from "@/hooks/useMarkets";
+import { useProducts } from "@/hooks/useProducts";
 import MarketCard from "./MarketCard";
 import { useAutoSlide } from "@/hooks/useAutoSlide";
 import SectionHeading from "@/components/shared/SectionHeading";
 
 const MarketsSection = () => {
   const { markets, loading } = useMarkets();
+  const { products } = useProducts();
   const mobileMarkets = markets.slice(0, 6);
   const scrollRef = useAutoSlide(mobileMarkets.length, 1500);
+
+  const marketCounts = useMemo(() => {
+    const counts: Record<string, { products: Set<string>; sellers: Set<string> }> = {};
+    for (const product of products) {
+      for (const listing of product.marketPrices) {
+        if (!counts[listing.marketId]) {
+          counts[listing.marketId] = { products: new Set(), sellers: new Set() };
+        }
+        counts[listing.marketId].products.add(product.id);
+        counts[listing.marketId].sellers.add(listing.sellerId);
+      }
+    }
+    return counts;
+  }, [products]);
 
   return (
     <section className="border-y border-border/70 bg-brand-surface py-10 sm:py-14">
       <div className="container">
         <SectionHeading
           kicker="Shop near you"
-          title="Explore markets"
-          subtitle="Choose your nearest market for the freshest deals"
-          actionLabel="View all"
+          title="Explore local markets"
+          subtitle="Choose your nearest market for the freshest deals from trusted vendors."
+          actionLabel="View all markets"
           actionTo="/markets"
         />
 
@@ -51,7 +67,12 @@ const MarketsSection = () => {
             >
               {[...mobileMarkets, ...mobileMarkets].map((market, i) => (
                 <div key={`${market.id}-${i < mobileMarkets.length ? "original" : "loop"}`} className="w-[82%] max-w-[300px] shrink-0 snap-start">
-                  <MarketCard market={market} index={i} />
+                  <MarketCard
+                    market={market}
+                    index={i}
+                    productCount={marketCounts[market.id]?.products.size}
+                    sellerCount={marketCounts[market.id]?.sellers.size}
+                  />
                 </div>
               ))}
             </div>
@@ -59,17 +80,14 @@ const MarketsSection = () => {
             {/* Desktop: grid */}
             <div className="hidden sm:grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {markets.slice(0, 6).map((market, i) => (
-                <MarketCard key={market.id} market={market} index={i} />
+                <MarketCard
+                  key={market.id}
+                  market={market}
+                  index={i}
+                  productCount={marketCounts[market.id]?.products.size}
+                  sellerCount={marketCounts[market.id]?.sellers.size}
+                />
               ))}
-            </div>
-
-            <div className="mt-5 sm:hidden">
-              <Link
-                to="/markets"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
-              >
-                View all markets <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
             </div>
           </>
         )}

@@ -46,6 +46,7 @@ const Header = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Lock body scroll while mobile menu open
   useEffect(() => {
@@ -99,6 +100,21 @@ const Header = () => {
     };
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
+  // Keyboard shortcut: Ctrl/Cmd + K focuses the desktop search
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const input = desktopSearchInputRef.current;
+        if (!input || input.offsetParent === null) return;
+        event.preventDefault();
+        input.focus();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -332,14 +348,27 @@ const Header = () => {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
+                ref={desktopSearchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
                 onFocus={() => setSearchOpen(true)}
                 placeholder="Search products, markets, categories..."
                 aria-label="Search products"
-                className="h-11 w-full rounded-full border border-border bg-muted/60 pl-10 pr-4 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
+                className="h-11 w-full rounded-full border border-border bg-muted/60 pl-10 pr-[7.5rem] text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
               />
+              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                <kbd className="hidden rounded-md border border-border bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground lg:inline-block">
+                  Ctrl K
+                </kbd>
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </form>
           {renderSearchResults()}

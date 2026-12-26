@@ -1,12 +1,14 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import HeroSection from "@/components/home/HeroSection";
+import TrustStrip from "@/components/home/TrustStrip";
 import CategoriesSection from "@/components/home/CategoriesSection";
-import MarketsSection from "@/components/home/MarketsSection";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
+import PromoBento from "@/components/home/PromoBento";
+import MarketsSection from "@/components/home/MarketsSection";
 import HowItWorks from "@/components/home/HowItWorks";
+import ClosingCTA from "@/components/home/ClosingCTA";
 import DynamicSectionsRenderer from "@/components/home/DynamicSectionsRenderer";
-import PromotionsSection from "@/components/home/PromotionsSection";
 import Seo from "@/components/seo/Seo";
 
 const Index = () => (
@@ -20,12 +22,14 @@ const Index = () => (
     <Header />
     <main>
       <HeroSection />
+      <TrustStrip />
       <CategoriesSection />
-      <PromotionsSection />
       <FeaturedProducts />
+      <PromoBento />
       <MarketsSection />
       <DynamicSectionsRenderer />
       <HowItWorks />
+      <ClosingCTA />
     </main>
     <Footer />
   </div>
