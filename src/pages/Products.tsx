@@ -2,20 +2,20 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
 import Seo from "@/components/seo/Seo";
-import PageIntro from "@/components/shared/PageIntro";
 import ProductGridSkeleton from "@/components/shared/ProductGridSkeleton";
-import EmptyState from "@/components/shared/EmptyState";
-import CategoryIcon from "@/components/shared/CategoryIcon";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
+import { useCart } from "@/contexts/CartContext";
+import { getCategoryIcon } from "@/lib/categoryIcons";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { LayoutGrid, PackageSearch, Search, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Heart, Search, ShoppingBag, X } from "lucide-react";
 
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { itemCount, setIsOpen } = useCart();
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
   const [selectedMarket, setSelectedMarket] = useState("all");
   const [query, setQuery] = useState(searchParams.get("q") || "");
@@ -51,16 +51,6 @@ const Products = () => {
     setSortBy(v);
     const next = new URLSearchParams(searchParams);
     if (v === "name-asc") next.delete("sort"); else next.set("sort", v);
-    setSearchParams(next, { replace: true });
-  };
-
-  const resetFilters = () => {
-    setSelectedMarket("all");
-    setSelectedCategory("all");
-    setQuery("");
-    const next = new URLSearchParams(searchParams);
-    next.delete("category");
-    next.delete("q");
     setSearchParams(next, { replace: true });
   };
 
@@ -105,148 +95,163 @@ const Products = () => {
     ? `Browse ${activeCategory.name.toLowerCase()} from all local markets on SokoFresh.`
     : "Browse all fresh products available from local markets on SokoFresh.";
   const seoImage = (activeCategory as any)?.image_url || undefined;
-  const hasActiveFilters = selectedCategory !== "all" || selectedMarket !== "all" || query.trim() !== "";
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
+    <div className="min-h-screen bg-background pb-24 md:pb-0">
       <Seo title={seoTitle} description={seoDesc} path="/products" image={seoImage} />
       <Header />
-      <main className="container py-6 sm:py-8">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-          <PageIntro
-            eyebrow="Fresh from local markets"
-            title={activeCategory ? activeCategory.name : "All products"}
-            description="Browse fresh produce, pantry staples and everyday essentials from markets near you."
-            icon={LayoutGrid}
+      <main className="container py-4 sm:py-8">
+        {/* Mobile app bar */}
+        <div className="mb-4 flex items-center gap-3 md:hidden">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
           >
-            <div className="space-y-3">
-              {/* Search + Sort */}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => updateQuery(e.target.value)}
-                    placeholder="Search products, markets or categories..."
-                    aria-label="Search products"
-                    className="h-12 w-full rounded-2xl border border-border bg-card pl-10 pr-10 text-sm text-foreground shadow-soft outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => updateQuery("")}
-                      aria-label="Clear search"
-                      className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-                <select
-                  value={sortBy}
-                  onChange={(e) => updateSort(e.target.value)}
-                  aria-label="Sort products"
-                  className="h-12 rounded-2xl border border-border bg-card px-4 text-sm font-medium text-foreground shadow-soft outline-none transition-colors focus:border-primary/40 focus:ring-4 focus:ring-primary/10 sm:w-56"
-                >
-                  <option value="name-asc">Name (A–Z)</option>
-                  <option value="name-desc">Name (Z–A)</option>
-                  <option value="price-asc">Price (Low to High)</option>
-                  <option value="price-desc">Price (High to Low)</option>
-                  <option value="category">Category</option>
-                  <option value="market">Market</option>
-                </select>
-              </div>
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-foreground">
+              {activeCategory ? activeCategory.name : "Fresh products"}
+            </h1>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {filtered.length} {filtered.length === 1 ? "item" : "items"} · {markets.length} local {markets.length === 1 ? "market" : "markets"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            aria-label={itemCount > 0 ? `Open cart, ${itemCount} items` : "Open cart"}
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
+          >
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+            {itemCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-background">
+                {itemCount}
+              </span>
+            )}
+          </button>
+        </div>
 
-              {/* Market filter */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Markets</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMarket("all")}
-                  aria-pressed={selectedMarket === "all"}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                    selectedMarket === "all"
-                      ? "bg-primary text-primary-foreground shadow-soft"
-                      : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                  }`}
-                >
-                  All Markets
-                </button>
-                {markets.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedMarket(m.id)}
-                    aria-pressed={selectedMarket === m.id}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                      selectedMarket === m.id
-                        ? "bg-primary text-primary-foreground shadow-soft"
-                        : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                    }`}
-                  >
-                    {m.name}
-                  </button>
-                ))}
-              </div>
-
-              {/* Category filter */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Categories</span>
-                <button
-                  type="button"
-                  onClick={() => updateCategory("all")}
-                  aria-pressed={selectedCategory === "all"}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                    selectedCategory === "all"
-                      ? "bg-accent text-accent-foreground ring-1 ring-primary/20"
-                      : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                  }`}
-                >
-                  All Categories
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => updateCategory(cat.id)}
-                    aria-pressed={selectedCategory === cat.id}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                      selectedCategory === cat.id
-                        ? "bg-accent text-accent-foreground ring-1 ring-primary/20"
-                        : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                    }`}
-                  >
-                    <CategoryIcon name={cat.name} className="h-4 w-4" />
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </PageIntro>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="hidden md:block">
+          <h1 className="text-3xl font-bold text-foreground md:text-4xl">All Products</h1>
+          <p className="mt-2 text-muted-foreground">Browse fresh produce from all markets</p>
         </motion.div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-bold text-foreground">{filtered.length}</span>{" "}
-            {filtered.length === 1 ? "product" : "products"}
-            {selectedMarket !== "all" && markets.find((m) => m.id === selectedMarket) ? ` from ${markets.find((m) => m.id === selectedMarket)?.name}` : ""}
-          </p>
-          {hasActiveFilters && (
+        {/* Search + Sort */}
+        <div className="flex flex-col gap-2 sm:mt-6 sm:flex-row">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => updateQuery(e.target.value)}
+              placeholder="Search groceries, markets or categories..."
+              aria-label="Search products"
+              className="h-11 w-full rounded-full border border-border bg-card pl-11 pr-10 text-sm shadow-soft outline-none transition-colors placeholder:text-muted-foreground/80 focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => updateQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) => updateSort(e.target.value)}
+            aria-label="Sort products"
+            className="h-11 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground shadow-soft outline-none transition-colors focus:border-primary/40 focus:ring-4 focus:ring-primary/10 sm:w-56"
+          >
+            <option value="name-asc">Name (A–Z)</option>
+            <option value="name-desc">Name (Z–A)</option>
+            <option value="price-asc">Price (Low to High)</option>
+            <option value="price-desc">Price (High to Low)</option>
+            <option value="category">Category</option>
+            <option value="market">Market</option>
+          </select>
+        </div>
+
+        {/* Filters */}
+        <div className="mt-4 space-y-2.5 sm:mt-6">
+          {/* Market filter */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
             <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-primary shadow-soft transition-colors hover:border-primary/30 hover:bg-accent"
+              onClick={() => setSelectedMarket("all")}
+              className={`whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                selectedMarket === "all"
+                  ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/30"
+              }`}
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear filters
+              All Markets
             </button>
-          )}
+            {markets.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setSelectedMarket(m.id)}
+                className={`whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  selectedMarket === m.id
+                    ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                    : "border-border bg-card text-muted-foreground hover:border-primary/30"
+                }`}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Category filter */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
+            <button
+              onClick={() => updateCategory("all")}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                selectedCategory === "all"
+                  ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/30"
+              }`}
+            >
+              All Categories
+            </button>
+            {categories.map((cat) => {
+              const Icon = getCategoryIcon(cat.name);
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => updateCategory(cat.id)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                    selectedCategory === cat.id
+                      ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                      : "border-border bg-card text-muted-foreground hover:border-primary/30"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {cat.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between text-xs sm:hidden">
+          <span className="text-muted-foreground">
+            <b className="text-foreground">{filtered.length}</b> {filtered.length === 1 ? "product" : "products"}
+          </span>
+          <Link to="/wishlist" className="inline-flex items-center gap-1 font-semibold text-primary">
+            <Heart className="h-3.5 w-3.5" aria-hidden="true" /> Wishlist
+          </Link>
         </div>
 
         {productsLoading ? (
-          <ProductGridSkeleton count={10} className="mt-4 md:grid-cols-5 xl:grid-cols-5" />
-        ) : filtered.length > 0 ? (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
+          <div className="mt-3 sm:mt-6">
+            <ProductGridSkeleton count={8} className="sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" />
+          </div>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((product, i) => (
               <ProductCard
                 key={product.id}
@@ -256,18 +261,12 @@ const Products = () => {
               />
             ))}
           </div>
-        ) : (
-          <EmptyState
-            className="mt-4"
-            icon={PackageSearch}
-            title="No products found"
-            description="Try a different search or clear a filter to discover more fresh picks from local markets."
-            action={
-              <Button variant="outline" onClick={resetFilters} className="rounded-xl">
-                Clear filters
-              </Button>
-            }
-          />
+        )}
+
+        {!productsLoading && filtered.length === 0 && (
+          <div className="py-16 text-center text-muted-foreground">
+            No products found matching your filters.
+          </div>
         )}
       </main>
       <Footer />

@@ -375,12 +375,12 @@ const Header = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-          <InstallAppButton />
+          <span className="hidden sm:block"><InstallAppButton /></span>
           {user && <NotificationBell />}
           <Link
             to="/wishlist"
             aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
-            className="relative hidden h-10 w-10 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary sm:flex"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary"
           >
             <Heart className="h-5 w-5" aria-hidden="true" />
             {wishlistCount > 0 && (
@@ -448,10 +448,16 @@ const Header = () => {
       </div>
 
       <div className="px-4 pb-3 md:hidden">
-        <Link to="/markets" className="mb-2 flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Delivering in Kigali, Rwanda
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <Link
+          to="/markets"
+          className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card py-1.5 pl-2.5 pr-3 shadow-soft"
+        >
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="flex flex-col leading-tight">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Deliver to</span>
+            <span className="text-xs font-bold text-foreground">Kigali · Kimironko</span>
+          </span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
         <form
           onSubmit={submitSearch}

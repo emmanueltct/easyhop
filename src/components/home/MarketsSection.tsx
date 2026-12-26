@@ -27,7 +27,7 @@ const MarketsSection = () => {
   }, [products]);
 
   return (
-    <section className="border-y border-border/70 bg-brand-surface py-10 sm:py-14">
+    <section className="border-y border-border/70 bg-brand-surface py-8 sm:py-14">
       <div className="container">
         <SectionHeading
           kicker="Shop near you"

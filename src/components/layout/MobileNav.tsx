@@ -5,6 +5,8 @@ import { useCart } from "@/contexts/CartContext";
 const MobileNav = () => {
   const location = useLocation();
   const { itemCount, setIsOpen } = useCart();
+  // Product detail uses a sticky add-to-cart bar instead of the tab dock.
+  const isProductDetail = /^\/products\/[^/]+$/.test(location.pathname);
   const navItems = [
     { to: "/", icon: Home, label: "Home" },
     { to: "/products", icon: LayoutGrid, label: "Shop" },
@@ -12,6 +14,8 @@ const MobileNav = () => {
     { to: "/my-orders", icon: ClipboardList, label: "Orders" },
     { to: "/profile", icon: UserRound, label: "Account" },
   ];
+
+  if (isProductDetail) return null;
 
   return (
     <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-50 md:hidden">

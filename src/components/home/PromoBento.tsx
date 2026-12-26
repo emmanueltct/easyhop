@@ -9,7 +9,7 @@ const deliverySteps = [
 ];
 
 const PromoBento = () => (
-  <section className="container py-10 sm:py-14">
+  <section className="container py-8 sm:py-14">
     <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
       <div className="relative flex min-h-[280px] items-center overflow-hidden rounded-[28px] bg-brand-ink shadow-card sm:min-h-[300px]">
         <img

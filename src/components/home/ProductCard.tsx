@@ -254,7 +254,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
         }`}
       >
         {/* Image */}
-        <div className="relative w-full aspect-[4/3] overflow-hidden bg-muted">
+        <div className="relative w-full aspect-[1.12/1] overflow-hidden bg-muted sm:aspect-[4/3]">
           {product.image_url ? (
             <img
               src={product.image_url}
@@ -306,12 +306,12 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
         </div>
 
         {/* Info */}
-        <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+        <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
           <div className="min-w-0">
-            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.14em] text-primary/80 sm:text-[11px]">
+            <span className="block truncate text-[9px] font-bold uppercase tracking-[0.14em] text-primary/80 sm:text-[11px]">
               {product.category}
             </span>
-            <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-card-foreground sm:text-base">
+            <h3 className="mt-0.5 line-clamp-2 text-[13.5px] font-bold leading-snug text-card-foreground sm:mt-1 sm:text-base">
               {product.name}
             </h3>
           </div>
@@ -348,7 +348,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             {isAvailable && selectedVariation && (
               <Button
                 size="sm"
-                className={`h-10 w-10 shrink-0 rounded-xl p-0 shadow-soft ${
+                className={`h-9 w-9 shrink-0 rounded-xl p-0 shadow-soft sm:h-10 sm:w-10 ${
                   cart?.items.some(item => item.variation_id === selectedVariation.id)
                     ? "bg-accent text-accent-foreground ring-1 ring-primary/15 hover:bg-accent/80"
                     : "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -363,9 +363,9 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           </div>
         </div>
 
-        {/* Footer: market + sizes */}
+        {/* Footer: market + sizes (desktop; mobile keeps cards compact and selects on the product page) */}
         {(currentMarketName || hasMultipleSizes) && (
-          <div className="space-y-2.5 border-t border-border/60 bg-muted/30 px-3.5 py-3">
+          <div className="hidden space-y-2.5 border-t border-border/60 bg-muted/30 px-3.5 py-3 sm:block">
             {currentMarketName && (
               <div className="flex items-center justify-between gap-2">
                 <Popover open={marketPickerOpen} onOpenChange={setMarketPickerOpen}>

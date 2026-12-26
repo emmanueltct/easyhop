@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import Seo from "@/components/seo/Seo";
@@ -9,7 +9,7 @@ import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2, LoaderCircle, Check, Truck, ShieldCheck, PackageSearch } from "lucide-react";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2, LoaderCircle, Check, Truck, ShieldCheck, PackageSearch, ArrowLeft, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 
 const ProductDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { product, loading } = useProduct(id);
   const { markets } = useMarkets();
   const { addToCart, cart, addingVariationIds } = useCart();
@@ -202,8 +203,8 @@ const ProductDetail = () => {
         }}
       />
       <Header />
-      <main className="container min-w-0 overflow-x-clip py-6 sm:py-8">
-        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:mb-6 sm:text-sm">
+      <main className="container min-w-0 overflow-x-clip pb-28 pt-0 sm:pb-28 sm:pt-8 md:pb-8">
+        <nav aria-label="Breadcrumb" className="mb-4 hidden flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:mb-6 sm:text-sm md:flex">
           <Link to="/" className="transition-colors hover:text-primary">Home</Link>
           <span aria-hidden="true">/</span>
           <Link to="/products" className="transition-colors hover:text-primary">Products</Link>
@@ -213,23 +214,43 @@ const ProductDetail = () => {
         <div className="grid min-w-0 gap-6 md:grid-cols-2 lg:gap-10">
           {/* Product image */}
           <motion.div
-            className="relative flex h-80 items-center justify-center overflow-hidden rounded-3xl border border-border/70 bg-card p-1.5 shadow-soft md:h-[28rem] lg:h-[32rem]"
+            className="relative -mx-4 flex h-72 items-center justify-center overflow-hidden bg-muted sm:mx-0 sm:h-80 sm:rounded-3xl sm:border sm:border-border/70 sm:bg-card sm:p-1.5 sm:shadow-soft md:h-[28rem] lg:h-[32rem]"
             initial={{ opacity: 0, x: -16 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4 }}
           >
             {displayImage ? (
-              <img src={displayImage} alt={product.name} className="h-full w-full rounded-[1.35rem] object-cover" />
+              <img src={displayImage} alt={product.name} className="h-full w-full object-cover sm:rounded-[1.35rem]" />
             ) : (
-              <span className="flex h-full w-full items-center justify-center rounded-[1.35rem] bg-accent/60 text-primary/50">
+              <span className="flex h-full w-full items-center justify-center bg-accent/60 text-primary/50 sm:rounded-[1.35rem]">
                 <PackageSearch className="h-14 w-14" aria-hidden="true" />
               </span>
             )}
+            <div className="absolute inset-0 bg-gradient-to-t from-brand-ink/55 via-transparent to-transparent md:hidden" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label="Go back"
+              className="absolute left-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-soft backdrop-blur md:hidden"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label={isWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-soft backdrop-blur md:hidden"
+            >
+              <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
+            </button>
+            <span className="absolute bottom-4 left-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs font-bold text-primary shadow-soft backdrop-blur md:hidden">
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" /> Fresh picked today
+            </span>
           </motion.div>
 
           {/* Product info */}
           <motion.div
-            className="min-w-0"
+            className="relative z-10 -mx-4 -mt-4 min-w-0 rounded-t-[1.75rem] bg-background px-4 pb-1 pt-5 sm:mx-0 sm:mt-0 sm:rounded-none sm:bg-transparent sm:p-0"
             initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.08, duration: 0.4 }}
@@ -433,7 +454,7 @@ const ProductDetail = () => {
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="hidden items-center gap-3 md:flex">
                     <button
                       disabled={sellerPurchaseLocked}
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -466,7 +487,7 @@ const ProductDetail = () => {
                   </div>
                 )}
 
-                <div className="mt-4 flex gap-2 sm:gap-3">
+                <div className="mt-4 hidden gap-2 sm:gap-3 md:flex">
                   <Button
                     className={`h-12 min-w-0 flex-1 rounded-xl ${selectedVariationInCart ? "bg-accent text-accent-foreground ring-1 ring-primary/20 hover:bg-accent/80" : ""}`}
                     size="lg"
@@ -710,6 +731,54 @@ const ProductDetail = () => {
           {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full rounded-md object-contain" />}
         </DialogContent>
       </Dialog>
+      {variation && !amountMode && (
+        <div className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-2 rounded-2xl border border-border/70 bg-background/95 p-2 shadow-lift backdrop-blur-xl md:hidden">
+          <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-card p-0.5">
+            <button
+              type="button"
+              disabled={sellerPurchaseLocked}
+              onClick={() => setQuantity(Math.max(1, quantity - 1))}
+              aria-label="Decrease quantity"
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-accent disabled:opacity-40"
+            >
+              <Minus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="w-7 text-center text-sm font-extrabold text-foreground">{quantity}</span>
+            <button
+              type="button"
+              disabled={sellerPurchaseLocked}
+              onClick={() => setQuantity(quantity + 1)}
+              aria-label="Increase quantity"
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-accent disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <Button
+            size="lg"
+            className={`h-12 min-w-0 flex-1 rounded-xl px-3 text-sm ${selectedVariationInCart ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`}
+            disabled={pricing?.status !== "active" || !!pricing?.closed || sellerPurchaseLocked || isAddingSelectedVariation}
+            onClick={() => {
+              if (!variation) return;
+              void addToCart({
+                productId: product.id,
+                productName: product.name,
+                variationId: variation.id,
+                marketId: selectedMarket,
+                unitPrice: variation.price,
+                unit: variation.unit,
+                unitQuantity: variation.quantity,
+                quantity,
+              });
+            }}
+          >
+            {isAddingSelectedVariation ? <LoaderCircle className="h-5 w-5 animate-spin" /> : selectedVariationInCart ? <Check className="h-5 w-5" /> : <ShoppingCart className="h-5 w-5" />}
+            <span className="truncate">
+              {isAddingSelectedVariation ? "Adding…" : selectedVariationInCart ? "Added to cart" : `Add to cart · ${(variation.price * quantity).toLocaleString()} RWF`}
+            </span>
+          </Button>
+        </div>
+      )}
       <Footer />
     </div>
   );
