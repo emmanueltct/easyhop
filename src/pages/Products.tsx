@@ -5,6 +5,7 @@ import Seo from "@/components/seo/Seo";
 import PageIntro from "@/components/shared/PageIntro";
 import ProductGridSkeleton from "@/components/shared/ProductGridSkeleton";
 import EmptyState from "@/components/shared/EmptyState";
+import CategoryIcon from "@/components/shared/CategoryIcon";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
@@ -210,13 +211,14 @@ const Products = () => {
                     type="button"
                     onClick={() => updateCategory(cat.id)}
                     aria-pressed={selectedCategory === cat.id}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
                       selectedCategory === cat.id
                         ? "bg-accent text-accent-foreground ring-1 ring-primary/20"
                         : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
                     }`}
                   >
-                    {cat.icon} {cat.name}
+                    <CategoryIcon name={cat.name} className="h-4 w-4" />
+                    {cat.name}
                   </button>
                 ))}
               </div>

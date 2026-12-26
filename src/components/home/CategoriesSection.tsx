@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useCategories } from "@/hooks/useProducts";
 import SectionHeading from "@/components/shared/SectionHeading";
+import CategoryIcon from "@/components/shared/CategoryIcon";
 import { cn } from "@/lib/utils";
 
 const categoryTones = [
@@ -44,11 +45,11 @@ const CategoriesSection = () => {
             >
               <span
                 className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-2xl text-2xl transition-transform duration-200 group-hover:scale-105 sm:h-14 sm:w-14 sm:text-[28px]",
+                  "flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 sm:h-14 sm:w-14",
                   categoryTones[index % categoryTones.length],
                 )}
               >
-                {category.icon || "🥬"}
+                <CategoryIcon name={category.name} className="h-6 w-6 sm:h-7 sm:w-7" />
               </span>
               <span className="w-full truncate text-xs font-semibold text-foreground sm:text-[13px]">
                 {category.name}

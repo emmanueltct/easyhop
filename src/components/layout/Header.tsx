@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ShoppingCart, Heart, User, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList,
+  ShoppingCart, ShoppingBag, Heart, User, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList,
   Wallet, Store, Tag, Package, ChevronRight, ArrowRight, Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
 import InstallAppButton from "@/components/layout/InstallAppButton";
 import BrandLogo from "@/components/shared/BrandLogo";
+import CategoryIcon from "@/components/shared/CategoryIcon";
 
 import {
   DropdownMenu,
@@ -169,7 +170,7 @@ const Header = () => {
                         {p.image_url ? (
                           <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-base">🛒</div>
+                          <div className="flex h-full w-full items-center justify-center bg-accent/60 text-primary"><ShoppingBag className="h-4 w-4" /></div>
                         )}
                       </div>
                       <span className="flex-1 truncate text-sm font-medium text-foreground">{p.name}</span>
@@ -213,8 +214,8 @@ const Header = () => {
                       onClick={() => handleResultClick(`/products?category=${c.id}`)}
                       className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-accent"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-lg">
-                        {c.icon || "📦"}
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                        <CategoryIcon name={c.name} className="h-4 w-4" />
                       </div>
                       <span className="flex-1 truncate text-sm font-medium text-foreground">{c.name}</span>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -291,7 +292,7 @@ const Header = () => {
   );
 
   return (
-    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/85 backdrop-blur-xl`}>
+    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background`}>
       <div className="hidden bg-primary text-primary-foreground md:block">
         <div className="container flex h-9 items-center justify-between gap-4 text-xs">
           <p className="flex items-center gap-2 font-medium">
