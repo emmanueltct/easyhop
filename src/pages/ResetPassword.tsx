@@ -76,7 +76,7 @@ const ResetPassword = () => {
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
               <MapPin className="h-6 w-6 text-primary-foreground" />
             </div>
-            <span className="text-2xl font-bold text-foreground">SokoFresh</span>
+            <span className="text-2xl font-bold text-foreground">E-SOKO</span>
           </div>
           <h1 className="mt-4 text-2xl font-bold text-foreground">Set new password</h1>
         </div>

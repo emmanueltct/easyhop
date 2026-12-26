@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import PageIntro from "@/components/shared/PageIntro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +17,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/formatters";
-
+import { motion } from "framer-motion";
 
 const statusBadge = (status: string) => {
   const map: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; icon: any }> = {
@@ -31,7 +30,7 @@ const statusBadge = (status: string) => {
   const m = map[status] || map.pending;
   const Icon = m.icon;
   return (
-    <Badge variant={m.variant} className="capitalize gap-1">
+    <Badge variant={m.variant} className="gap-1 capitalize">
       <Icon className="h-3 w-3" />
       {status}
     </Badge>
@@ -54,7 +53,6 @@ const entryLabel = (t: string) => {
 
 const WalletPage = () => {
   const { user, role } = useAuth();
-  const navigate = useNavigate();
   const { balance, totalEarnings, totalRefundCredits, totalCommission, lockedBalance, totalPaidOut, pendingWithdrawals, ledger, withdrawals, loading, refresh } =
     useWallet();
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -140,212 +138,162 @@ const WalletPage = () => {
   const isBuyer = role === "buyer" || !role;
   const isPlatformAdmin = role === "admin" && totalCommission > 0;
 
-  return (
-    <>
-      <Header />
-      <main className="container py-8 space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <Wallet className="h-7 w-7 text-primary" />
-              My Wallet
-            </h1>
-             <p className="text-muted-foreground">
-              {isBuyer
-                ? "Refund credits, withdrawals, and balance history"
-                : "Earnings, withdrawals, and balance history"}
-            </p>
-          </div>
-          {(
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button size="lg" disabled={available <= 0}>
-                  <ArrowUp className="mr-2 h-4 w-4" />
-                  Request withdrawal
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Request a withdrawal</DialogTitle>
-                  <DialogDescription>
-                    Available: {formatPrice(available)}. Your request will be reviewed by an admin.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-3">
-                  <div>
-                    <Label>Amount</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={available}
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      placeholder="0"
-                    />
-                  </div>
-                  <div>
-                    <Label>Mobile money phone or account</Label>
-                    <Input
-                      value={destination}
-                      onChange={(e) => setDestination(e.target.value)}
-                      placeholder="07XX XXX XXX"
-                    />
-                  </div>
-                  <div>
-                    <Label>Notes (optional)</Label>
-                    <Textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Anything we should know"
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="ghost" onClick={() => setOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={submitWithdrawal} disabled={submitting}>
-                    {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {submitting ? "Submitting..." : "Submit request"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
+  const statCards = isBuyer
+    ? [
+        { title: "Locked sub-balance", value: formatPrice(lockedBalance), note: "Pending refund approvals", icon: Lock },
+        { title: "Refund credits", value: formatPrice(totalRefundCredits), note: "Approved refunds", icon: ArrowDown },
+        { title: "Total balance", value: formatPrice(totalEarnings + totalRefundCredits), note: "Earnings + refunds", icon: Wallet },
+      ]
+    : [
+        { title: "Locked sub-balance", value: formatPrice(lockedBalance), note: "Held for pending approvals", icon: Lock },
+        { title: "Total earnings", value: formatPrice(totalEarnings), note: "From product sales", icon: ArrowUp },
+        isPlatformAdmin
+          ? { title: "Platform commission", value: formatPrice(totalCommission), note: "Collected commission", icon: Briefcase }
+          : { title: "Pending withdrawals", value: formatPrice(pendingWithdrawals), note: `Total paid: ${formatPrice(totalPaidOut)}`, icon: ArrowDown },
+      ];
 
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Available balance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(available)}</div>
-              <p className="text-xs text-muted-foreground mt-1">Withdrawable now</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
-                <Lock className="h-3.5 w-3.5" /> Locked sub-balance
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatPrice(lockedBalance)}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {isBuyer ? "Pending refund approvals" : "Held for pending approvals"}
-              </p>
-            </CardContent>
-          </Card>
-          {isBuyer ? (
-            <>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-muted-foreground">Refund credits</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{formatPrice(totalRefundCredits)}</div>
-                  <p className="text-xs text-muted-foreground mt-1">Approved refunds</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-muted-foreground">Total balance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{formatPrice(totalEarnings + totalRefundCredits)}</div>
-                  <p className="text-xs text-muted-foreground mt-1">Earnings + refunds</p>
-                </CardContent>
-              </Card>
-            </>
-          ) : (
-            <>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-muted-foreground">Total earnings</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{formatPrice(totalEarnings)}</div>
-                  <p className="text-xs text-muted-foreground mt-1">From product sales</p>
-                </CardContent>
-              </Card>
-              {isPlatformAdmin ? (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Briefcase className="h-3.5 w-3.5" /> Platform commission
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatPrice(totalCommission)}</div>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-muted-foreground">Pending withdrawals</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatPrice(pendingWithdrawals)}</div>
-                    <p className="text-xs text-muted-foreground mt-1">Total paid: {formatPrice(totalPaidOut)}</p>
-                  </CardContent>
-                </Card>
-              )}
-            </>
-          )}
+  return (
+    <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <Header />
+      <main className="container space-y-6 py-6 sm:py-8">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+          <PageIntro
+            eyebrow="Wallet"
+            title="My wallet"
+            description={isBuyer ? "Refund credits, withdrawals, and balance history" : "Earnings, withdrawals, and balance history"}
+            icon={Wallet}
+            actions={
+              <Dialog open={open} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                  <Button size="lg" disabled={available <= 0} className="rounded-2xl">
+                    <ArrowUp className="h-4 w-4" />
+                    Request withdrawal
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle>Request a withdrawal</DialogTitle>
+                    <DialogDescription>
+                      Available: {formatPrice(available)}. Your request will be reviewed by an admin.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    <div>
+                      <Label>Amount</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={available}
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        placeholder="0"
+                        className="mt-1.5"
+                      />
+                    </div>
+                    <div>
+                      <Label>Mobile money phone or account</Label>
+                      <Input
+                        value={destination}
+                        onChange={(e) => setDestination(e.target.value)}
+                        placeholder="07XX XXX XXX"
+                        className="mt-1.5"
+                      />
+                    </div>
+                    <div>
+                      <Label>Notes (optional)</Label>
+                      <Textarea
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Anything we should know"
+                        className="mt-1.5"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="ghost" className="rounded-xl" onClick={() => setOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button className="rounded-xl" onClick={submitWithdrawal} disabled={submitting}>
+                      {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {submitting ? "Submitting..." : "Submit request"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            }
+          />
+        </motion.div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-brand-ink p-5 text-primary-foreground shadow-card sm:col-span-2 lg:col-span-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">Available balance</p>
+            <p className="mt-2 text-3xl font-extrabold tracking-tight">{formatPrice(available)}</p>
+            <p className="mt-1.5 text-xs text-primary-foreground/70">Withdrawable now</p>
+          </div>
+          {statCards.map((card) => (
+            <div key={card.title} className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{card.title}</p>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+                  <card.icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">{card.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{card.note}</p>
+            </div>
+          ))}
         </div>
 
         <Tabs defaultValue="ledger">
-          <TabsList>
-            <TabsTrigger value="ledger">Ledger</TabsTrigger>
-            <TabsTrigger value="withdrawals">Withdrawals</TabsTrigger>
+          <TabsList className="h-11 rounded-full border border-border/70 bg-card p-1 shadow-soft">
+            <TabsTrigger value="ledger" className="rounded-full px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-soft">Ledger</TabsTrigger>
+            <TabsTrigger value="withdrawals" className="rounded-full px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-soft">Withdrawals</TabsTrigger>
           </TabsList>
 
-
           <TabsContent value="ledger">
-            <Card>
-              <CardHeader>
-                <CardTitle>Transaction history</CardTitle>
-              </CardHeader>
-              <CardContent>
+            <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+              <div className="border-b border-border/70 px-5 py-4">
+                <h2 className="text-base font-bold text-foreground">Transaction history</h2>
+              </div>
+              <div className="p-5">
                 {loading ? (
                   <div className="text-muted-foreground">Loading...</div>
                 ) : ledger.length === 0 ? (
-                  <div className="text-muted-foreground">No transactions yet.</div>
+                  <div className="py-6 text-center text-sm text-muted-foreground">No transactions yet.</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                      <thead className="border-b text-left text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
                         <tr>
-                          <th className="py-2 pr-4">Date</th>
-                          <th className="py-2 pr-4">Type</th>
-                          <th className="py-2 pr-4">Description</th>
-                          <th className="py-2 pr-4 text-right">Amount</th>
-                          <th className="py-2 pr-4 text-right">Balance</th>
+                          <th className="py-2.5 pr-4 font-semibold">Date</th>
+                          <th className="py-2.5 pr-4 font-semibold">Type</th>
+                          <th className="py-2.5 pr-4 font-semibold">Description</th>
+                          <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
+                          <th className="py-2.5 pr-0 text-right font-semibold">Balance</th>
                         </tr>
                       </thead>
                       <tbody>
                         {ledger.map((e) => (
-                          <tr key={e.id} className={`border-b last:border-0 ${e.locked ? "opacity-70" : ""}`}>
-                            <td className="py-2 pr-4 whitespace-nowrap">
+                          <tr key={e.id} className={`border-b border-border/60 last:border-0 ${e.locked ? "opacity-70" : ""}`}>
+                            <td className="whitespace-nowrap py-3 pr-4 text-muted-foreground">
                               {new Date(e.created_at).toLocaleString()}
                             </td>
-                            <td className="py-2 pr-4">
+                            <td className="py-3 pr-4">
                               <Badge variant={e.locked ? "secondary" : "outline"} className="gap-1">
                                 {e.locked && <Lock className="h-3 w-3" />}
                                 {entryLabel(e.entry_type)}
                               </Badge>
                             </td>
-                            <td className="py-2 pr-4">{e.description}</td>
+                            <td className="py-3 pr-4 text-foreground">{e.description}</td>
                             <td
-                              className={`py-2 pr-4 text-right font-mono ${
+                              className={`py-3 pr-4 text-right font-mono ${
                                 e.locked ? "text-muted-foreground" : e.amount >= 0 ? "text-primary" : "text-destructive"
                               }`}
                             >
                               {e.amount >= 0 ? "+" : ""}
                               {formatPrice(e.amount)}
                             </td>
-                            <td className="py-2 pr-4 text-right font-mono font-semibold">
+                            <td className="py-3 pr-0 text-right font-mono font-semibold text-foreground">
                               {formatPrice(e.balance_after)}
                             </td>
                           </tr>
@@ -354,29 +302,29 @@ const WalletPage = () => {
                     </table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="withdrawals">
-            <Card>
-              <CardHeader>
-                <CardTitle>Withdrawal requests</CardTitle>
-              </CardHeader>
-              <CardContent>
+            <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+              <div className="border-b border-border/70 px-5 py-4">
+                <h2 className="text-base font-bold text-foreground">Withdrawal requests</h2>
+              </div>
+              <div className="p-5">
                 {withdrawals.length === 0 ? (
-                  <div className="text-muted-foreground">No withdrawals yet.</div>
+                  <div className="py-6 text-center text-sm text-muted-foreground">No withdrawals yet.</div>
                 ) : (
                   <div className="space-y-3">
                     {withdrawals.map((w) => (
                       <div
                         key={w.id}
-                        className="flex items-center justify-between flex-wrap gap-3 rounded-lg border p-3"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background p-3.5"
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <ArrowDown className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-semibold">{formatPrice(w.amount)}</span>
+                            <ArrowDown className="h-4 w-4 text-primary" />
+                            <span className="font-bold text-foreground">{formatPrice(w.amount)}</span>
                             {statusBadge(w.status)}
                           </div>
                           <div className="text-xs text-muted-foreground">
@@ -393,10 +341,11 @@ const WalletPage = () => {
                           <Button
                             size="sm"
                             variant="ghost"
+                            className="rounded-xl"
                             disabled={cancelling === w.id}
                             onClick={() => cancelWithdrawal(w.id)}
                           >
-                            {cancelling === w.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                            {cancelling === w.id && <Loader2 className="h-3 w-3 animate-spin" />}
                             Cancel
                           </Button>
                         )}
@@ -404,13 +353,13 @@ const WalletPage = () => {
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </main>
       <Footer />
-    </>
+    </div>
   );
 };
 

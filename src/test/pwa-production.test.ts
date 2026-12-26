@@ -16,9 +16,9 @@ const viteConfig = readFileSync("vite.config.ts", "utf8");
 const pwaRegistrar = readFileSync("src/lib/pwa.ts", "utf8");
 
 describe("production PWA configuration", () => {
-  it("has a valid root-scoped SokoFresh manifest and existing correctly sized icons", () => {
-    expect(manifest.name).toContain("SokoFresh");
-    expect(manifest.short_name).toBe("SokoFresh");
+  it("has a valid root-scoped E-SOKO manifest and existing correctly sized icons", () => {
+    expect(manifest.name).toContain("E-SOKO");
+    expect(manifest.short_name).toBe("E-SOKO");
     expect(manifest.id).toBe("/");
     expect(manifest.start_url).toBe("/");
     expect(manifest.scope).toBe("/");

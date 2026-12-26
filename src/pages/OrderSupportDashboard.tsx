@@ -166,7 +166,7 @@ export default function OrderSupportDashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Seo title="Order Support | SokoFresh" description="Follow up on orders, brief agents and track fulfilment." noindex />
+      <Seo title="Order Support | E-SOKO" description="Follow up on orders, brief agents and track fulfilment." noindex />
       <Header />
       <main className="container py-8">
         <div className="mb-6 flex items-center gap-3">

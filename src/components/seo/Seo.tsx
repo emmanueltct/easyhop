@@ -1,7 +1,7 @@
 import { Helmet } from "react-helmet-async";
 
 const SITE_URL = "https://sokofresh.rw";
-const SITE_NAME = "SokoFresh";
+const SITE_NAME = "E-SOKO";
 const DEFAULT_IMAGE = `${SITE_URL}/og-default.jpg`;
 
 interface SeoProps {
@@ -24,7 +24,7 @@ const toAbsolute = (u?: string | null) => {
 
 const Seo = ({
   title,
-  description = "SokoFresh — fresh food and goods from your local markets, delivered to your door.",
+  description = "E-SOKO — fresh food and goods from your local markets, delivered to your door.",
   path,
   image,
   imageAlt,

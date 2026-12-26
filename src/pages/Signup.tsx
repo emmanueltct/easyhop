@@ -125,7 +125,7 @@ const Signup = () => {
           </div>
           <h2 className="text-4xl font-extrabold leading-tight">
             Join the <br />
-            <span className="text-accent">SokoFresh</span> <br />
+            <span className="text-accent">E-SOKO</span> <br />
             Community
           </h2>
           <p className="mt-4 text-lg text-primary-foreground/75">
@@ -173,7 +173,7 @@ const Signup = () => {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
               <Leaf className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
+            <span className="text-2xl font-extrabold text-foreground tracking-tight">E-SOKO</span>
           </Link>
 
           <h1 className="mt-6 text-3xl font-bold text-foreground">Create your account</h1>

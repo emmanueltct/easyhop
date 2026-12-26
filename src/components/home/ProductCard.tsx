@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation, LoaderCircle } from "lucide-react";
+import { Heart, ShoppingCart, ShoppingBag, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation, LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -241,6 +241,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
   return (
     <motion.div
+      className="h-full"
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -248,8 +249,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     >
       <Link
         to={`/products/${product.id}`}
-        className={`soko-product-card group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
-          discountInfo.hasDiscount ? "border-destructive/30" : ""
+        className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-lift ${
+          discountInfo.hasDiscount ? "border-destructive/30" : "border-border/70 hover:border-primary/25"
         }`}
       >
         {/* Image */}
@@ -262,29 +263,31 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               loading="lazy"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-5xl">🛒</div>
+            <div className="flex h-full w-full items-center justify-center bg-accent/60 text-primary/50">
+              <ShoppingBag className="h-10 w-10" aria-hidden="true" />
+            </div>
           )}
 
           {pricing && (!isAvailable || isSellerLocked) && (
-            <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
-              <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
+            <div className="absolute inset-0 flex items-center justify-center bg-foreground/45 backdrop-blur-[1px]">
+              <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground shadow-soft">
                 {sellerLockMessage ? "Seller unavailable" : sellerLockLoading ? "Checking seller" : isClosed ? "Seller closed" : pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
               </span>
             </div>
           )}
 
           {discountInfo.hasDiscount && (
-            <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow">
+            <div className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground shadow-soft">
               <Sparkles className="h-3 w-3" /> {discountInfo.discountPercent}% OFF
             </div>
           )}
           {promoReason && (
-            <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-amber-500/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+            <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-soft">
               <Sparkles className="h-3 w-3" /> {PROMO_REASON_LABELS[promoReason] || "Promo"}
             </div>
           )}
           {product.allowAmountRequest && !discountInfo.hasDiscount && (
-            <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary/95 px-2 py-0.5 text-[10px] font-medium text-primary-foreground shadow">
+            <div className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-primary/95 px-2.5 py-1 text-[10px] font-medium text-primary-foreground shadow-soft">
               <Banknote className="h-3 w-3" /> Pay by amount
             </div>
           )}
@@ -292,10 +295,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
           <button
             onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
             aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-            className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur transition-all ${
+            className={`absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full border shadow-soft backdrop-blur transition-all hover:scale-105 ${
               wishlisted
-                ? "bg-destructive text-destructive-foreground shadow"
-                : "bg-background/80 text-muted-foreground hover:text-destructive"
+                ? "border-transparent bg-destructive text-destructive-foreground"
+                : "border-border/60 bg-background/85 text-foreground/70 hover:text-destructive"
             }`}
           >
             <Heart className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`} />
@@ -303,37 +306,37 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
         </div>
 
         {/* Info */}
-        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col gap-2">
+        <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
           <div className="min-w-0">
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
+            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.14em] text-primary/80 sm:text-[11px]">
               {product.category}
             </span>
-            <h3 className="mt-0.5 font-bold text-card-foreground line-clamp-2 leading-tight text-[15px] sm:text-base">
+            <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-card-foreground sm:text-base">
               {product.name}
             </h3>
           </div>
 
-          <div className="flex items-end justify-between gap-2">
+          <div className="mt-auto flex items-end justify-between gap-2">
             <div className="min-w-0">
               {displayPrice > 0 && selectedVariation ? (
                 <>
                   {discountInfo.hasDiscount ? (
                     <>
-                      <div className="text-base sm:text-lg font-extrabold text-foreground leading-none">
+                      <div className="text-lg font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
                         {discountInfo.finalPrice.toLocaleString()}
                         <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
                       </div>
-                      <div className="text-[11px] text-muted-foreground line-through">
+                      <div className="mt-0.5 text-[11px] text-muted-foreground line-through">
                         {discountInfo.originalPrice.toLocaleString()} RWF
                       </div>
                     </>
                   ) : (
-                    <div className="text-base sm:text-lg font-extrabold text-foreground leading-none">
+                    <div className="text-lg font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
                       {displayPrice.toLocaleString()}
                       <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
                     </div>
                   )}
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="mt-1 text-[11px] text-muted-foreground">
                     per {selectedVariation.quantity} {selectedVariation.unit}
                   </div>
                 </>
@@ -345,7 +348,11 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             {isAvailable && selectedVariation && (
               <Button
                 size="sm"
-                className={`rounded-xl h-9 w-9 p-0 shrink-0 shadow ${cart?.items.some(item => item.variation_id === selectedVariation.id) ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`}
+                className={`h-10 w-10 shrink-0 rounded-xl p-0 shadow-soft ${
+                  cart?.items.some(item => item.variation_id === selectedVariation.id)
+                    ? "bg-accent text-accent-foreground ring-1 ring-primary/15 hover:bg-accent/80"
+                    : "bg-primary text-primary-foreground hover:bg-primary/90"
+                }`}
                 onClick={handleAddToCart}
                 disabled={addingVariationIds.includes(selectedVariation.id)}
                 aria-label={addingVariationIds.includes(selectedVariation.id) ? "Adding to cart" : cart?.items.some(item => item.variation_id === selectedVariation.id) ? "Added to cart" : "Add to cart"}
@@ -358,7 +365,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
         {/* Footer: market + sizes */}
         {(currentMarketName || hasMultipleSizes) && (
-          <div className="border-t border-border/60 bg-white px-3 py-2.5 sm:px-4 space-y-2.5 dark:bg-card">
+          <div className="space-y-2.5 border-t border-border/60 bg-muted/30 px-3.5 py-3">
             {currentMarketName && (
               <div className="flex items-center justify-between gap-2">
                 <Popover open={marketPickerOpen} onOpenChange={setMarketPickerOpen}>
@@ -366,8 +373,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); if (hasMultipleMarkets) setMarketPickerOpen(true); }}
-                      className={`flex min-w-0 items-center gap-1.5 rounded-full bg-primary/5 px-2 py-1 ring-1 ring-primary/15 transition-colors ${
-                        hasMultipleMarkets ? "hover:bg-primary/10 cursor-pointer" : "cursor-default"
+                      className={`flex min-w-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-2 py-1 shadow-sm transition-colors ${
+                        hasMultipleMarkets ? "cursor-pointer hover:border-primary/30 hover:bg-accent" : "cursor-default"
                       }`}
                     >
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
@@ -377,7 +384,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                         {currentMarketName}
                       </span>
                       {autoApplied && !manualOverride && (
-                        <span title="Auto-selected nearest market" className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+                        <span title="Auto-selected nearest market" className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-secondary/20 text-primary">
                           <Navigation className="h-2 w-2" />
                         </span>
                       )}
@@ -441,10 +448,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                           e.preventDefault();
                           setSelectedVariationId(v.id);
                         }}
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-all ${
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
                           active
-                            ? "border-primary bg-primary text-primary-foreground shadow-sm scale-105"
-                          : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"} ${
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"} ${
                           isSellerLocked ? "cursor-not-allowed opacity-50" : ""
                         }`}
                       >

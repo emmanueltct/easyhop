@@ -66,7 +66,7 @@ const Login = () => {
     <div className="flex min-h-screen">
       <Seo
         title="Sign in"
-        description="Sign in to SokoFresh to shop fresh produce from local markets."
+        description="Sign in to E-SOKO to shop fresh produce from local markets."
         path="/login"
         noindex
       />
@@ -135,7 +135,7 @@ const Login = () => {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
                 <Leaf className="h-5 w-5 text-primary-foreground" />
               </div>
-              <span className="text-2xl font-extrabold text-foreground tracking-tight">SokoFresh</span>
+              <span className="text-2xl font-extrabold text-foreground tracking-tight">E-SOKO</span>
             </Link>
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
               <Link to="/"><Home className="h-4 w-4" /> Home</Link>

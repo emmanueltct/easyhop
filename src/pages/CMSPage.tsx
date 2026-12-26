@@ -83,7 +83,7 @@ const CMSPage = () => {
 
   const metaDescription =
     page?.subtitle?.trim() ||
-    (plainText ? plainText.slice(0, 155) : `Read the ${page?.title || "information"} page on SokoFresh.`);
+    (plainText ? plainText.slice(0, 155) : `Read the ${page?.title || "information"} page on E-SOKO.`);
 
   return (
     <div className="min-h-screen bg-background">

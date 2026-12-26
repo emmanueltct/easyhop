@@ -1,13 +1,15 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import Seo from "@/components/seo/Seo";
+import SectionHeading from "@/components/shared/SectionHeading";
+import EmptyState from "@/components/shared/EmptyState";
 import { useProduct } from "@/hooks/useProducts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2, LoaderCircle, Check } from "lucide-react";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2, LoaderCircle, Check, Truck, ShieldCheck, PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
@@ -55,20 +57,42 @@ const ProductDetail = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-20 md:pb-0">
         <Header />
-        <div className="container py-20 text-center text-muted-foreground">Loading...</div>
+        <main className="container py-8" aria-hidden="true">
+          <div className="grid gap-6 md:grid-cols-2 lg:gap-10">
+            <div className="aspect-square animate-pulse rounded-3xl bg-muted" />
+            <div className="space-y-4 py-2">
+              <div className="h-6 w-24 animate-pulse rounded-full bg-muted" />
+              <div className="h-10 w-3/4 animate-pulse rounded-xl bg-muted" />
+              <div className="h-4 w-full animate-pulse rounded-full bg-muted" />
+              <div className="h-4 w-2/3 animate-pulse rounded-full bg-muted" />
+              <div className="h-36 w-full animate-pulse rounded-2xl bg-muted" />
+            </div>
+          </div>
+          <p className="sr-only">Loading product…</p>
+        </main>
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-20 md:pb-0">
         <Header />
-        <div className="container py-20 text-center">
-          <h1 className="text-2xl font-bold">Product not found</h1>
-        </div>
+        <main className="container py-10">
+          <EmptyState
+            icon={PackageSearch}
+            title="Product not found"
+            description="This product may no longer be available. Explore more fresh picks from local markets."
+            action={
+              <Button asChild className="rounded-xl">
+                <Link to="/products">Browse products</Link>
+              </Button>
+            }
+          />
+        </main>
+        <Footer />
       </div>
     );
   }
@@ -136,7 +160,7 @@ const ProductDetail = () => {
         description={
           (product.description && product.description.trim().length > 0
             ? product.description
-            : `${product.name} available on SokoFresh${market?.name ? ` from ${market.name}` : ""}. Order fresh, delivered to your door.`)
+            : `${product.name} available on E-SOKO${market?.name ? ` from ${market.name}` : ""}. Order fresh, delivered to your door.`)
         }
         path={`/products/${product.id}`}
         image={product.image_url || undefined}
@@ -159,10 +183,10 @@ const ProductDetail = () => {
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.name,
-          description: product.description || `${product.name} on SokoFresh`,
+          description: product.description || `${product.name} on E-SOKO`,
           image: product.image_url ? [product.image_url] : undefined,
           category: product.category,
-          brand: { "@type": "Brand", name: market?.name || "SokoFresh" },
+          brand: { "@type": "Brand", name: market?.name || "E-SOKO" },
           offers: variation
             ? {
                 "@type": "Offer",
@@ -178,39 +202,50 @@ const ProductDetail = () => {
         }}
       />
       <Header />
-      <main className="container min-w-0 overflow-x-clip py-8">
-        <div className="grid min-w-0 gap-8 md:grid-cols-2">
+      <main className="container min-w-0 overflow-x-clip py-6 sm:py-8">
+        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:mb-6 sm:text-sm">
+          <Link to="/" className="transition-colors hover:text-primary">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link to="/products" className="transition-colors hover:text-primary">Products</Link>
+          <span aria-hidden="true">/</span>
+          <Link to={`/products?category=${product.categoryId}`} className="transition-colors hover:text-primary">{product.category}</Link>
+        </nav>
+        <div className="grid min-w-0 gap-6 md:grid-cols-2 lg:gap-10">
           {/* Product image */}
           <motion.div
-            className="flex items-center justify-center rounded-2xl bg-muted h-80 md:h-[28rem] overflow-hidden"
-            initial={{ opacity: 0, x: -20 }}
+            className="relative flex h-80 items-center justify-center overflow-hidden rounded-3xl border border-border/70 bg-card p-1.5 shadow-soft md:h-[28rem] lg:h-[32rem]"
+            initial={{ opacity: 0, x: -16 }}
             animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
           >
             {displayImage ? (
-              <img src={displayImage} alt={product.name} className="h-full w-full object-cover" />
+              <img src={displayImage} alt={product.name} className="h-full w-full rounded-[1.35rem] object-cover" />
             ) : (
-              <span className="text-9xl">🛒</span>
+              <span className="flex h-full w-full items-center justify-center rounded-[1.35rem] bg-accent/60 text-primary/50">
+                <PackageSearch className="h-14 w-14" aria-hidden="true" />
+              </span>
             )}
           </motion.div>
 
           {/* Product info */}
           <motion.div
             className="min-w-0"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
+            transition={{ delay: 0.08, duration: 0.4 }}
           >
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
               {product.category}
             </span>
-            <h1 className="mt-3 break-words text-2xl font-bold text-foreground sm:text-3xl">{product.name}</h1>
+            <h1 className="mt-3 break-words text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">{product.name}</h1>
             {isAdmin && <p className="mt-1 text-sm text-muted-foreground">{pricing?.sellerName}</p>}
 
-            <p className="mt-4 break-words text-muted-foreground">{product.description}</p>
+            <p className="mt-3 break-words text-[15px] leading-relaxed text-muted-foreground">{product.description}</p>
 
             {/* Market selector */}
             <div className="mt-6">
-              <h3 className="mb-2 text-sm font-semibold text-foreground">Select Market</h3>
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Select Market</h3>
               <div className="flex flex-wrap gap-2">
                 {uniqueMarketIds.map((marketId) => {
                   const m = markets.find((mk) => mk.id === marketId);
@@ -218,10 +253,10 @@ const ProductDetail = () => {
                     <button
                       key={marketId}
                       onClick={() => handleSelectMarket(marketId)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                      className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all ${
                         selectedMarket === marketId
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border text-muted-foreground hover:border-primary/40"
+                          ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
                       }`}
                     >
                       <MapPin className="h-3.5 w-3.5" />
@@ -235,17 +270,17 @@ const ProductDetail = () => {
             {/* Seller selector — show when multiple sellers in same market */}
             {marketListings.length > 1 && (
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-foreground">{isAdmin ? "Select Seller" : "Select Option"}</h3>
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">{isAdmin ? "Select Seller" : "Select Option"}</h3>
                 <div className="flex flex-wrap gap-2">
                   {marketListings.map((ml, idx) => (
                     <button
                       key={ml.listingId}
                       disabled={sellerLocksLoading || !!sellerLockMessages[ml.sellerId]}
                       onClick={() => handleSelectSeller(ml.listingId)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
+                      className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all ${
                         selectedListingId === ml.listingId
-                          ? "border-accent bg-accent/10 text-accent-foreground"
-                          : "border-border text-muted-foreground hover:border-accent/40"
+                          ? "border-primary bg-accent text-primary"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
                       } ${sellerLocksLoading || sellerLockMessages[ml.sellerId] ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       <User className="h-3.5 w-3.5" />
@@ -264,7 +299,7 @@ const ProductDetail = () => {
             {/* Variation selector */}
             {pricing && pricing.variations.length > 0 && (
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-foreground">Select Size</h3>
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Select Size</h3>
                 <div className="flex flex-wrap gap-2">
                   {pricing.variations.map((v, i) => {
                     const vCommissionPrice = applyCommission(v.price, selectedMarket, pricing?.sellerId);
@@ -278,10 +313,10 @@ const ProductDetail = () => {
                         key={v.id}
                         disabled={optionLocked}
                         onClick={() => { setSelectedVariation(i); setOptionDetail({ listingId: pricing.listingId, variationId: v.id }); }}
-                        className={`flex max-w-full items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
+                        className={`flex max-w-full items-stretch gap-2 rounded-2xl border p-2 text-left text-sm font-medium transition-all ${
                           selectedVariation === i
-                            ? "border-accent bg-accent/10 text-accent-foreground"
-                            : "border-border text-muted-foreground hover:border-accent/40"
+                            ? "border-primary bg-accent text-foreground shadow-soft ring-1 ring-primary/20"
+                            : "border-border bg-card text-muted-foreground hover:border-primary/40"
                         } ${optionLocked ? "cursor-not-allowed opacity-50" : ""}`}
                       >
                         {v.optionImage && (
@@ -318,8 +353,8 @@ const ProductDetail = () => {
                 <button
                   disabled={sellerPurchaseLocked}
                   onClick={() => setAmountMode(!amountMode)}
-                  className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
-                    amountMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-all ${
+                    amountMode ? "border-primary bg-accent text-primary" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
                   }`}
                 >
                   <Banknote className="h-4 w-4" /> Buy by amount (e.g., 200 RWF worth)
@@ -367,10 +402,10 @@ const ProductDetail = () => {
 
             {/* Price and add to cart */}
             {variation && !amountMode && (
-              <div className="mt-6 rounded-2xl border bg-muted/50 p-4">
+              <div className="mt-6 rounded-2xl border border-border/70 bg-card p-4 shadow-card sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-2xl font-extrabold text-foreground">
+                    <span className="text-3xl font-extrabold tracking-tight text-foreground">
                       {(variation.price * quantity).toLocaleString()} RWF
                     </span>
                     {discountInfo.hasDiscount && (
@@ -402,15 +437,15 @@ const ProductDetail = () => {
                     <button
                       disabled={sellerPurchaseLocked}
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border bg-background text-foreground shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
-                    <span className="w-8 text-center font-bold">{quantity}</span>
+                    <span className="w-8 text-center text-base font-bold text-foreground">{quantity}</span>
                     <button
                       disabled={sellerPurchaseLocked}
                       onClick={() => setQuantity(quantity + 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border bg-background text-foreground shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -418,7 +453,7 @@ const ProductDetail = () => {
                 </div>
 
                 {pricing?.closed && (
-                  <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="mt-4 rounded-xl border border-border bg-muted p-3 text-sm text-foreground">
                     <p className="font-semibold">This vendor is temporarily closed</p>
                     <p className="mt-0.5 text-xs">
                       {pricing.closedNote || "The vendor has paused sales for this product. Try another vendor or market."}
@@ -433,7 +468,7 @@ const ProductDetail = () => {
 
                 <div className="mt-4 flex gap-2 sm:gap-3">
                   <Button
-                    className={`min-w-0 flex-1 rounded-xl ${selectedVariationInCart ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`}
+                    className={`h-12 min-w-0 flex-1 rounded-xl ${selectedVariationInCart ? "bg-accent text-accent-foreground ring-1 ring-primary/20 hover:bg-accent/80" : ""}`}
                     size="lg"
                     disabled={pricing?.status !== "active" || !!pricing?.closed || sellerPurchaseLocked || isAddingSelectedVariation}
                     onClick={() => {
@@ -453,13 +488,13 @@ const ProductDetail = () => {
                     {isAddingSelectedVariation ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : selectedVariationInCart ? <Check className="mr-2 h-5 w-5" /> : <ShoppingCart className="mr-2 h-5 w-5" />}
                     {isAddingSelectedVariation ? "Adding…" : selectedVariationInCart ? "Added to Cart" : "Add to Cart"}
                   </Button>
-                  <Button variant="outline" size="lg" className="shrink-0 rounded-xl px-3 sm:px-8" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
+                  <Button variant="outline" size="lg" className="h-12 w-12 shrink-0 rounded-xl px-0" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
                     <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
                   </Button>
                   <Button
                     variant="outline"
                     size="lg"
-                    className="shrink-0 rounded-xl px-3 sm:px-8"
+                    className="h-12 w-12 shrink-0 rounded-xl px-0"
                     aria-label="Share product"
                     onClick={async () => {
                       // Share the public site URL so users see the branded domain.
@@ -469,7 +504,7 @@ const ProductDetail = () => {
                       const url = `https://sokofresh.rw/products/${product.id}`;
                       const shareData = {
                         title: product.name,
-                        text: product.description || `${product.name} on SokoFresh`,
+                        text: product.description || `${product.name} on E-SOKO`,
                         url,
                       };
                       try {
@@ -490,11 +525,19 @@ const ProductDetail = () => {
                   </Button>
                 </div>
 
-                {market && (
-                  <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="h-3 w-3" /> Shopping from {market.name}
-                  </p>
-                )}
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                  {market && (
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Shopping from {market.name}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1.5">
+                    <Truck className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Delivery calculated at checkout
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Secure checkout
+                  </span>
+                </div>
               </div>
             )}
           </motion.div>
@@ -508,8 +551,7 @@ const ProductDetail = () => {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-xl font-bold text-foreground">Price Comparison Across Markets</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Compare prices and packaging across vendors in different markets.</p>
+            <SectionHeading kicker="Compare prices" title="Price Comparison Across Markets" subtitle="Compare prices and packaging across vendors in different markets." />
             <div ref={compareRef} className="mt-5 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-3 [scrollbar-width:thin] md:mx-0 md:px-0">
               {[...product.marketPrices, ...product.marketPrices].map((mp, loopIndex) => {
                 const idx = loopIndex % product.marketPrices.length;
@@ -522,7 +564,7 @@ const ProductDetail = () => {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: idx * 0.05 }}
-                    className="group flex w-[82%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all hover:shadow-md sm:w-[46%] lg:w-[31.5%]"
+                    className="group flex w-[82%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift sm:w-[46%] lg:w-[31.5%]"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
                       {(mp.sellerImageUrl || product.image_url) ? (
@@ -552,7 +594,7 @@ const ProductDetail = () => {
                           const vPrice = applyCommission(v.price, mp.marketId, mp.sellerId);
                           const isDisabled = mp.status !== "active" || !!mp.closed || sellerLocksLoading || !!sellerLockMessages[mp.sellerId];
                           return (
-                            <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+                            <div key={v.id} className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-sm">
                               {(() => {
                                 const src = v.optionImage || mp.sellerImageUrl || product.image_url;
                                 if (!src) return null;
@@ -615,7 +657,7 @@ const ProductDetail = () => {
         {product && <ProductReviews productId={product.id} />}
       </main>
       <Dialog open={!!optionDetail} onOpenChange={(o) => !o && setOptionDetail(null)}>
-        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-2xl p-4 sm:p-6">
           {(() => {
             const mp = product.marketPrices.find((x) => x.listingId === optionDetail?.listingId);
             const v = mp?.variations.find((x) => x.id === optionDetail?.variationId);

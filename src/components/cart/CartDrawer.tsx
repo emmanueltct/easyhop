@@ -886,7 +886,7 @@ const CartDrawer = () => {
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
           side="right"
-          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30 shadow-2xl sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
+          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-background shadow-lift sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -894,29 +894,30 @@ const CartDrawer = () => {
           </div>
 
           {/* Header */}
-          <div className="shrink-0 flex items-center justify-between px-4 pb-3 pt-2 sm:pt-4 sm:border-b">
-            <button
-              onClick={() => setIsOpen(false)}
-              aria-label="Close cart"
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
-            >
-              <Trash2 className="h-0 w-0" />
-              <span className="text-2xl leading-none">—</span>
-            </button>
-            <div className="flex flex-col items-center min-w-0">
-              <h2 className="text-lg font-bold text-foreground leading-tight">Your cart</h2>
+          <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 pb-3 pt-2 sm:pt-4">
+            <div className="w-9" />
+            <div className="flex min-w-0 flex-col items-center">
+              <h2 className="text-lg font-extrabold leading-tight tracking-tight text-foreground">Your cart</h2>
               {marketName && (
-                <p className="text-xs text-muted-foreground truncate max-w-[200px]">{marketName}</p>
+                <p className="max-w-[200px] truncate text-xs text-muted-foreground">{marketName}</p>
               )}
             </div>
             <div className="w-9" />
           </div>
 
           {!cart || cart.items.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground px-6">
-              <ShoppingBag className="h-16 w-16 opacity-30" />
-              <p className="text-lg font-medium">Your cart is empty</p>
-              <p className="text-sm text-center">Add items from any market to get started</p>
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-primary">
+                <ShoppingBag className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <p className="text-lg font-bold text-foreground">Your cart is empty</p>
+              <p className="max-w-xs text-sm">Add items from any market to get started</p>
+              <Button
+                className="mt-2 rounded-xl"
+                onClick={() => { setIsOpen(false); navigate("/products"); }}
+              >
+                Start shopping
+              </Button>
             </div>
           ) : (
             <>
@@ -959,7 +960,7 @@ const CartDrawer = () => {
                           initial={{ opacity: 0, x: 20 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -20 }}
-                          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-2xl border border-border/70 bg-card p-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-shadow sm:flex sm:items-center sm:gap-3 sm:p-3 sm:hover:shadow-md"
+                          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-2xl border border-border/70 bg-card p-2.5 shadow-soft transition-shadow sm:flex sm:items-center sm:gap-3 sm:p-3 sm:hover:shadow-md"
                         >
                           {/* Image */}
                           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-20 sm:rounded-2xl">
@@ -1045,8 +1046,8 @@ const CartDrawer = () => {
               </div>
 
               {/* Footer */}
-              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(15,23,42,0.06)] sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
-                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/60 bg-card p-3 text-xs shadow-sm sm:space-y-2 sm:p-4 sm:text-sm">
+              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-soft sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
+                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/70 bg-card p-3 text-xs shadow-soft sm:space-y-2 sm:p-4 sm:text-sm">
                   <div className="flex min-w-0 items-center justify-between gap-2 text-muted-foreground">
                     <span className="min-w-0">Subtotal ({itemCount} items)</span>
                     <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{total.toLocaleString()} RWF</span>
@@ -1081,7 +1082,7 @@ const CartDrawer = () => {
                 )}
                 <Button
                   size="lg"
-                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-[0_8px_20px_rgba(35,110,80,0.22)] transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
+                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-card transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
                   onClick={handleCheckout}
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
                 >
@@ -1099,10 +1100,10 @@ const CartDrawer = () => {
       {/* Checkout Dialog */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="flex max-h-[94dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col overflow-hidden rounded-2xl p-0 sm:max-h-[90dvh] sm:rounded-2xl">
-          <div className="shrink-0 border-b bg-background px-3 pb-3 pt-3 pr-12 sm:px-6 sm:pt-5 sm:pr-14">
+          <div className="shrink-0 border-b border-border/70 bg-background px-3 pb-3 pt-3 pr-12 sm:px-6 sm:pt-5 sm:pr-14">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-primary" />
+            <DialogTitle className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-primary"><ShoppingBag className="h-4 w-4" /></span>
               Checkout
             </DialogTitle>
             <DialogDescription>
@@ -1459,7 +1460,7 @@ const CartDrawer = () => {
             {checkoutStep === 2 && (
             <>
             {/* Order Summary */}
-            <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-5">
               <h4 className="font-semibold text-foreground">Order from: {marketName || "Market"}</h4>
               <p className="mb-3 mt-1 text-xs text-muted-foreground">Order summary</p>
               {cart?.items.map(item => (
@@ -1487,7 +1488,7 @@ const CartDrawer = () => {
             </div>
 
             {/* Delivery recap */}
-            <div className="space-y-2 rounded-2xl border bg-card p-4 text-sm shadow-sm">
+            <div className="space-y-2 rounded-2xl border border-border/70 bg-card p-4 text-sm shadow-soft">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold text-foreground text-sm">Delivery details</h4>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCheckoutStep(1)}>Edit</Button>
@@ -1571,8 +1572,8 @@ const CartDrawer = () => {
           <DialogTitle className="sr-only">Order Placed</DialogTitle>
           <DialogDescription className="sr-only">Your order was placed and is awaiting payment confirmation.</DialogDescription>
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
-              <CheckCircle2 className="h-8 w-8 text-amber-600" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent">
+              <CheckCircle2 className="h-8 w-8 text-primary" />
             </div>
             <h3 className="text-xl font-bold text-foreground">Order Placed!</h3>
             <p className="text-sm text-muted-foreground">

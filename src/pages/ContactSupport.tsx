@@ -60,7 +60,7 @@ const ContactSupport = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Seo title="Contact Support" description="Reach the SokoFresh team by form, email or WhatsApp." path="/contact" />
+      <Seo title="Contact Support" description="Reach the E-SOKO team by form, email or WhatsApp." path="/contact" />
       <Header />
       <main className="container py-8 max-w-2xl">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

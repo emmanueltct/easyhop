@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useProducts } from "@/hooks/useProducts";
 import ProductCard from "@/components/home/ProductCard";
@@ -56,21 +56,55 @@ export default function PromotionsSection() {
   if (loading || productsLoading || promotedProducts.length === 0) return null;
 
   return (
-    <section className="soko-promo-section border-y bg-gradient-to-r from-primary/5 via-background to-secondary/10 py-6">
+    <section className="border-y border-border/70 bg-brand-surface py-10 sm:py-12">
       <div className="container">
-        <div className="soko-section-heading">
-          <div>
-            <span className="soko-kicker">A LITTLE SOMETHING SPECIAL</span>
-            <h2><Sparkles className="mr-2 inline h-5 w-5 text-primary" />Fresh finds & good deals</h2>
-            <p>Customer favorites from trusted local sellers</p>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+          <div className="max-w-2xl">
+            <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
+              A little something special
+            </p>
+            <h2 className="text-balance text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              Fresh finds &amp; good deals
+            </h2>
+            <p className="mt-1.5 text-pretty text-sm text-muted-foreground sm:text-[15px]">
+              Customer favorites from trusted local sellers
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="Previous offers" onClick={() => scrollBy(-1)} className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground sm:flex"><ChevronLeft className="h-4 w-4" /></button>
-            <button type="button" aria-label="Next offers" onClick={() => scrollBy(1)} className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground sm:flex"><ChevronRight className="h-4 w-4" /></button>
-            <Link to="/products" className="soko-text-link">See all <ArrowRight size={15} /></Link>
+            <button
+              type="button"
+              aria-label="Previous offers"
+              onClick={() => scrollBy(-1)}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-soft transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground sm:flex"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next offers"
+              onClick={() => scrollBy(1)}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-soft transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground sm:flex"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <Link
+              to="/products"
+              className="group inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-primary shadow-soft transition-all hover:border-primary hover:bg-primary hover:text-primary-foreground"
+            >
+              See all
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
-        <div ref={scrollerRef} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onTouchStart={() => setPaused(true)} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
+
+        <div
+          ref={scrollerRef}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onTouchStart={() => setPaused(true)}
+          className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-none sm:mx-0 sm:gap-4 sm:px-0"
+        >
           {promotedProducts.map((product, index) => product ? (
             <div key={product.id} className="w-[48%] shrink-0 snap-start sm:w-[31%] lg:w-[23%]">
               <ProductCard product={product} index={index} />
