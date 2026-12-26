@@ -75,6 +75,7 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
   const [saving, setSaving] = useState(false);
   const [shippingVariations, setShippingVariations] = useState<{ id: string; unit: string; quantity: number; productId: string; marketId: string | null; label: string }[]>([]);
   const [shippingProfiles, setShippingProfiles] = useState<ShippingProfile[]>([]);
+  const [shippingDraft, setShippingDraft] = useState({ weight: "", volume: "" });
   const [transportRules, setTransportRules] = useState<ProductTransportRule[]>([]);
   const [eligibleTransportModes, setEligibleTransportModes] = useState<{ variation_id: string; mode_id: string }[]>([]);
   const [productQuantityRules, setProductQuantityRules] = useState<ProductQuantityRule[]>([]);
@@ -91,6 +92,7 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
   const [ruleForm, setRuleForm] = useState({ id: "", market_id: "", mode_id: "", unit: "kg", min_quantity: "0", max_quantity: "", fixed_fee: "0", active: true });
   const [distanceForm, setDistanceForm] = useState({ id: "", market_id: "", mode_id: "", min_distance_km: "0", max_distance_km: "", fee_per_km: "0", active: true, previousRangeId: "" });
   const selectedShippingVariation = shippingVariations.find(item => item.id === selectedVariation);
+  const selectedShippingProfile = shippingProfiles.find(profile => profile.variation_id === selectedVariation);
   const visibleProductQuantityRules = productQuantityRules.filter(rule => {
     const variation = shippingVariations.find(item => item.id === rule.variation_id);
     const marketName = rule.scope === "global_product" ? "global product" : rule.scope === "market_product"
@@ -278,6 +280,11 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
     const rule = transportRules.find(item => item.variation_id === variationId);
     const configuredModes = eligibleTransportModes.filter(item => item.variation_id === variationId).map(item => item.mode_id);
     const modeId = rule?.secondary_mode_id || "";
+    const profile = shippingProfiles.find(item => item.variation_id === variationId);
+    setShippingDraft({
+      weight: profile?.weight_kg_per_unit != null ? String(profile.weight_kg_per_unit) : "",
+      volume: profile?.volume_liters_per_unit != null ? String(profile.volume_liters_per_unit) : "",
+    });
     setTransportRuleForm({ canShareMain: rule?.can_share_main ?? true, quantityThreshold: rule?.separate_quantity_threshold?.toString() || "", weightThreshold: rule?.separate_weight_threshold_kg?.toString() || "", modeId, eligibleModeIds: configuredModes.length ? configuredModes : modeId ? [modeId] : [], ownVehicle: rule?.requires_own_vehicle ?? false, shareSecondary: rule?.can_share_secondary ?? true, compatibility: rule?.compatibility_group || "" });
   };
   const saveProductTransportRule = async () => {
@@ -299,6 +306,41 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
     });
     if (error) { toast.error(error.message); return; }
     toast.success("Product transport rule saved"); await load(); selectShippingVariation(selectedVariation);
+  };
+  const saveShippingMeasurement = async () => {
+    if (!selectedVariation) { toast.error("Select a product variation"); return; }
+    const weightText = shippingDraft.weight.trim();
+    const volumeText = shippingDraft.volume.trim();
+    const weight = weightText === "" ? null : Number(weightText);
+    const volume = volumeText === "" ? null : Number(volumeText);
+    if ((weight !== null && (!Number.isFinite(weight) || weight < 0)) || (volume !== null && (!Number.isFinite(volume) || volume < 0))) {
+      toast.error("Enter valid weight and volume measurements");
+      return;
+    }
+    if (weight === null && volume === null) {
+      toast.error("Enter a weight or volume measurement first");
+      return;
+    }
+    const existing = shippingProfiles.find(profile => profile.variation_id === selectedVariation);
+    const profile = {
+      variation_id: selectedVariation,
+      weight_kg_per_unit: weight,
+      volume_liters_per_unit: volume,
+      handling_fee: existing?.handling_fee ?? 0,
+      handling_category: existing?.handling_category ?? null,
+    };
+    const { error } = await supabase.from("product_shipping_profiles").upsert(profile, { onConflict: "variation_id" });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Shipping measurements saved");
+    await load();
+  };
+  const removeShippingMeasurement = async () => {
+    if (!selectedVariation) { toast.error("Select a product variation"); return; }
+    const { error } = await supabase.from("product_shipping_profiles").delete().eq("variation_id", selectedVariation);
+    if (error) { toast.error(error.message); return; }
+    setShippingDraft({ weight: "", volume: "" });
+    toast.success("Shipping measurements removed");
+    await load();
   };
   const resetQuantityRuleDraft = (variationId = selectedVariation) => setQuantityRuleDraft({ id: "", min: "0", max: "", shared: true, dedicated: false, active: true, description: "", compatibility: "", modeIds: [], scope: "market_product", marketId: shippingVariations.find(item => item.id === variationId)?.marketId || "" });
   const editProductQuantityRule = (rule?: ProductQuantityRule) => {
@@ -507,6 +549,24 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
       </div>
       {!selectedVariation && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">Choose a variation to view and manage its rules.</p>}
       {selectedVariation && <>
+        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <h5 className="text-sm font-medium">Shipping measurements for this variation</h5>
+            <p className="text-xs text-muted-foreground">Add weight and volume for every selling unit, including bunches, trays, pieces, bags, and packs. Weight and volume charges and capacity limits use these measurements.</p>
+          </div>
+          <div>
+            <Label>Weight per sold unit (kg)</Label>
+            <Input type="number" min="0" step="any" value={shippingDraft.weight} onChange={e => setShippingDraft(draft => ({ ...draft, weight: e.target.value }))} />
+          </div>
+          <div>
+            <Label>Volume per sold unit (liters)</Label>
+            <Input type="number" min="0" step="any" value={shippingDraft.volume} onChange={e => setShippingDraft(draft => ({ ...draft, volume: e.target.value }))} />
+          </div>
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+            <Button onClick={() => void saveShippingMeasurement()}>Save measurements</Button>
+            {selectedShippingProfile && <Button variant="outline" onClick={() => void removeShippingMeasurement()}>Remove measurements</Button>}
+          </div>
+        </div>
         <div id="product-quantity-rule-editor" className="grid gap-3 rounded-md bg-muted/30 p-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><h5 className="text-sm font-medium">{quantityRuleDraft.id ? "Edit quantity range" : "Add quantity range"} · unit: {selectedShippingVariation?.unit}</h5></div>
           <div><Label>Rule applies to</Label><select className="mt-1 w-full rounded-md border bg-background p-2" value={quantityRuleDraft.scope} onChange={e => { const scope = e.target.value as ProductQuantityRule["scope"]; changeQuantityRuleScope(scope, scope === "market_product" ? quantityRuleDraft.marketId || selectedShippingVariation?.marketId || "" : ""); }}><option value="market_product">This product in a market</option><option value="global_product">This product in all markets</option><option value="variation">This variation only (legacy)</option></select></div>
@@ -519,7 +579,7 @@ export default function AdminTransportModes({ onDefaultPricingChange }: { onDefa
           <div><Label>Compatibility group (optional)</Label><Input maxLength={80} value={quantityRuleDraft.compatibility} onChange={e => setQuantityRuleDraft(f => ({ ...f, compatibility: e.target.value }))} /></div>
           <div><Label>Admin description (optional)</Label><Input maxLength={500} value={quantityRuleDraft.description} onChange={e => setQuantityRuleDraft(f => ({ ...f, description: e.target.value }))} /></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={quantityRuleDraft.active} onChange={e => setQuantityRuleDraft(f => ({ ...f, active: e.target.checked }))} />Active for new quotes</label>
-          <div className="flex items-end gap-2"><Button onClick={() => void saveProductQuantityRule()}>{quantityRuleDraft.id ? "Save changes" : "Add range"}</Button>{quantityRuleDraft.id && <Button variant="outline" onClick={resetQuantityRuleDraft}>Cancel</Button>}</div>
+          <div className="flex items-end gap-2"><Button onClick={() => void saveProductQuantityRule()}>{quantityRuleDraft.id ? "Save changes" : "Add range"}</Button>{quantityRuleDraft.id && <Button variant="outline" onClick={() => resetQuantityRuleDraft()}>Cancel</Button>}</div>
         </div>
       </>}
     </section>

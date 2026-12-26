@@ -27,7 +27,7 @@ describe("customer-selected product-specific transport", () => {
   });
 
   it("shows model image, capacity, fee, product assignment, and recalculated choices", () => {
-    expect(checkout).toMatch(/Product-specific transport/);
+    expect(checkout).toMatch(/Choose transport for these products/);
     expect(checkout).toMatch(/Capacity:/);
     expect(checkout).toMatch(/chooseProductTransport/);
     expect(checkout).toMatch(/Recalculating transport fees/);
@@ -36,7 +36,7 @@ describe("customer-selected product-specific transport", () => {
 
   it("shows merchandise prices and stores bounded delivery instructions on the order", () => {
     const cart = readFileSync("src/contexts/CartContext.tsx", "utf8");
-    expect(checkout).toMatch(/Unit price \(\{item\.unit_quantity\} \{item\.unit\}\)/);
+    expect(checkout).toMatch(/Unit price: \{item\.unit_price\.toLocaleString\(\)\} RWF/);
     expect(checkout).toMatch(/Item total: \{\(item\.quantity \* item\.unit_price\)/);
     expect(checkout).toMatch(/Cart total: \{total\.toLocaleString\(\)\}/);
     expect(cart).toMatch(/i\.unit_price \* i\.quantity/);
