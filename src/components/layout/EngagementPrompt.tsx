@@ -120,7 +120,7 @@ export default function EngagementPrompt() {
       : "Enable notifications and install the app to get real-time order updates, even when your browser is closed.";
 
   return (
-    <div className="fixed bottom-4 right-4 z-[60] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300">
+    <div className="fixed bottom-40 right-4 z-[60] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300 md:bottom-6 md:right-24">
       <div className="rounded-xl border bg-background shadow-lg overflow-hidden">
         <div className="flex items-start gap-3 p-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">

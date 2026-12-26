@@ -100,7 +100,7 @@ const HeroSection = () => {
                 <img
                   src={heroImage}
                   alt="A colorful selection of fresh produce at a local market"
-                  fetchPriority="high"
+                  {...({ fetchpriority: "high" } as Record<string, string>)}
                   className="h-[250px] w-full object-cover sm:h-[340px] lg:h-[430px]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-brand-ink/65 via-brand-ink/5 to-transparent" aria-hidden="true" />
