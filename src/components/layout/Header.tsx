@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList, Wallet, Store, Tag, Package, ChevronRight } from "lucide-react";
+import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList, Wallet, Store, Tag, Package, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -301,7 +301,7 @@ const Header = () => {
             {/* <MapPin className="h-5 w-5 text-primary-foreground" /> */}
             <img
             src="/SokoFresh_Full_HD_Logo.png"
-            alt="Logo"
+            alt="E-SOKO"
             className="block h-full w-full object-contain p-1 sm:p-2"
           />
           </div>
@@ -407,6 +407,15 @@ const Header = () => {
             </motion.div>
           </Button>
         </div>
+      </div>
+
+      <div className="soko-mobile-search px-3 pb-3 md:hidden">
+        <Link to="/markets" className="soko-location-row"><MapPin size={15} /><span><small>DELIVERING TO</small><b>Kigali, Rwanda</b></span><ChevronRight size={15} /></Link>
+        <form onSubmit={submitSearch} className="soko-mobile-searchbox">
+          <Search size={17} aria-hidden="true" />
+          <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search fresh groceries..." aria-label="Search products" />
+          <button type="submit" aria-label="Search"><ArrowRight size={16} /></button>
+        </form>
       </div>
 
       {/* Mobile menu */}

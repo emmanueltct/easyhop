@@ -8,19 +8,20 @@ const FeaturedProducts = () => {
   const { products, loading } = useProducts();
 
   return (
-    <section className="container py-12">
-      <div className="mb-8 flex items-end justify-between">
+    <section className="container soko-products-section">
+      <div className="soko-section-heading">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
         >
-          <h2 className="text-2xl font-bold text-foreground md:text-3xl">Popular Products</h2>
-          <p className="mt-1 text-muted-foreground">Best-selling items from local markets</p>
+          <span className="soko-kicker">FRESH FROM THE MARKET</span>
+          <h2>Popular today</h2>
+          <p>Everyday favorites, picked for you</p>
         </motion.div>
         <Link
           to="/products"
-          className="hidden items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80 sm:flex"
+          className="soko-text-link"
         >
           View All <ArrowRight className="h-4 w-4" />
         </Link>

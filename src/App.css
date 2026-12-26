@@ -1,42 +1,39 @@
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
-}
+#root { min-height: 100vh; }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
-}
+.soko-hero-wrap { padding: 22px 0 0; background: linear-gradient(180deg,#f7f9f7 0%,#fff 100%); }
+.soko-hero { position: relative; display: grid; grid-template-columns: 1.04fr .96fr; align-items: center; gap: 26px; min-height: 410px; padding: 42px 52px 58px; overflow: hidden; border-radius: 28px; background: #edf4e9; }
+.soko-hero::before { position: absolute; content: ""; width: 380px; height: 380px; right: 30%; bottom: -270px; border-radius: 50%; background: #dcebd8; }
+.soko-hero-copy { position: relative; z-index: 1; max-width: 540px; }
+.soko-eyebrow,.soko-hero-perks,.soko-hero-perks span,.soko-shop-hours { display: flex; align-items: center; }
+.soko-eyebrow { gap: 9px; color: #075b2a; font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.soko-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #39b54a; box-shadow: 0 0 0 4px #39b54a22; }
+.soko-hero h1 { margin: 15px 0 12px; color: #173b29; font-size: clamp(42px,5vw,66px); font-weight: 800; line-height: .99; letter-spacing: -.055em; }
+.soko-hero h1 span { color: #278b41; }
+.soko-hero-copy>p { max-width: 410px; margin: 0; color: #5f7565; font-size: 15px; line-height: 1.65; }
+.soko-hero-search { display: flex; align-items: center; gap: 11px; max-width: 440px; height: 52px; margin-top: 22px; padding: 5px 6px 5px 15px; color: #66806b; border: 1px solid #e3eae1; border-radius: 15px; background: white; box-shadow: 0 8px 24px #174c2510; }
+.soko-hero-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #183c28; font-size: 13px; }
+.soko-hero-search button { display: grid; width: 40px; height: 40px; place-items: center; color: #fff; border: 0; border-radius: 12px; background: #075b2a; cursor: pointer; }
+.soko-hero-perks { flex-wrap: wrap; gap: 16px; margin-top: 18px; color: #557060; font-size: 11px; font-weight: 600; }
+.soko-hero-perks span { gap: 6px; }.soko-hero-perks svg { color: #39a34a; }
+.soko-shop-hours { gap: 6px; margin-top: 11px; color: #748477; font-size: 11px; }
+.soko-hero-art { position: relative; z-index: 1; min-width: 0; height: 305px; }
+.soko-hero-art>img { width: 100%; height: 100%; object-fit: cover; border-radius: 22px; box-shadow: 0 18px 48px #173b292b; }
+.soko-hero-art::after { position: absolute; inset: 45% 0 0; content: ""; border-radius: 0 0 22px 22px; background: linear-gradient(transparent,#13281955); pointer-events: none; }
+.soko-hero-note { position: absolute; z-index: 2; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border: 1px solid #ffffff99; border-radius: 14px; background: #fffffff0; box-shadow: 0 8px 24px #10281520; }
+.soko-note-icon { display: grid; width: 34px; height: 34px; place-items: center; color: #075b2a; border-radius: 11px; background: #e6f3e5; }
+.soko-hero-note b,.soko-hero-note small { display: block; }.soko-hero-note b { color: #1d3f2b; font-size: 11px; }.soko-hero-note small { margin-top: 2px; color: #728174; font-size: 10px; }
+.soko-hero-stamp { position: absolute; z-index: 2; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 62px; height: 62px; color: white; border: 1px solid #ffffff9e; border-radius: 50%; background: #075b2adb; transform: rotate(9deg); }.soko-hero-stamp b { font-size: 11px; letter-spacing: .06em; }.soko-hero-stamp span { font-size: 8px; }
+.soko-delivery-pill { position: absolute; z-index: 2; right: 52px; bottom: 18px; display: flex; align-items: center; gap: 7px; color: #687c6c; font-size: 10px; }.soko-delivery-pill svg { color: #22843b; }.soko-delivery-pill a { color: #075b2a; font-weight: 700; text-decoration: none; }
+.soko-section { padding-top: 46px; padding-bottom: 12px; }.soko-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 20px; }.soko-section-heading h2 { margin: 4px 0 2px; color: #193b28; font-size: clamp(22px,3vw,28px); font-weight: 800; letter-spacing: -.035em; }.soko-section-heading p { margin: 0; color: #7c897f; font-size: 12px; }.soko-kicker { color: #278b41; font-size: 9px; font-weight: 800; letter-spacing: .15em; }.soko-text-link { display: flex; align-items: center; gap: 5px; padding-bottom: 3px; color: #075b2a; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.soko-category-rail { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 12px; }.soko-category-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; padding: 13px 8px 12px; border: 1px solid #edf0eb; border-radius: 17px; background: white; box-shadow: 0 3px 12px #15351c08; cursor: pointer; transition: transform .18s,border-color .18s,box-shadow .18s; }.soko-category-card:hover { transform: translateY(-3px); border-color: #cfe3ce; box-shadow: 0 9px 22px #15351c10; }.soko-category-art { display: grid; width: 55px; height: 55px; place-items: center; border-radius: 16px; font-size: 28px; }.soko-category-name { overflow: hidden; max-width: 100%; color: #2d4334; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }.soko-category-arrow { position: absolute; top: 8px; right: 8px; display: grid; width: 21px; height: 21px; place-items: center; color: #85a08b; border-radius: 50%; background: #f6f8f5; }.soko-category-loading { height: 110px; border-radius: 16px; background: linear-gradient(90deg,#f2f5f0,#f9faf8,#f2f5f0); }
+.soko-product-card { height: 100%; border-color: #eef0ed !important; border-radius: 17px !important; background: #fff !important; box-shadow: 0 3px 14px #173b290a !important; }.soko-product-card:hover { border-color: #d6e6d5 !important; box-shadow: 0 10px 24px #173b2914 !important; }
+.soko-products-section { padding-top: 44px; }.soko-products-section .soko-section-heading { margin-bottom: 18px; }
+.soko-promo-section { margin-top: 28px; padding: 23px 0; border: 0 !important; background: #f5f8f3 !important; }.soko-promo-section .container>div:first-child { margin-bottom: 14px !important; }
+.soko-mobile-search { display: none; }
+.soko-location-row { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 0 10px 2px; color: #26803c; text-decoration: none; }.soko-location-row span { display: flex; flex-direction: column; gap: 1px; }.soko-location-row small { color: #829086; font-size: 7px; font-weight: 800; letter-spacing: .12em; }.soko-location-row b { color: #294535; font-size: 10px; }.soko-location-row>svg:last-child { margin-left: 2px; color: #87968b; }
+.soko-mobile-searchbox { display: flex; align-items: center; gap: 9px; height: 42px; padding: 4px 5px 4px 12px; color: #7e8d80; border: 1px solid #edf0ec; border-radius: 13px; background: #f7f9f6; }.soko-mobile-searchbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #23412e; font-size: 11px; }.soko-mobile-searchbox button { display: grid; width: 33px; height: 33px; place-items: center; color: white; border: 0; border-radius: 10px; background: #075b2a; }.soko-mobile-nav { border-color: #e9eee8 !important; background: #ffffffed !important; backdrop-filter: blur(18px); box-shadow: 0 -7px 22px #18371a0d; }
 
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
-}
-
-.card {
-  padding: 2em;
-}
-
-.read-the-docs {
-  color: #888;
+@media (max-width: 767px) {
+  .soko-hero-wrap { padding: 7px 0 0; }.soko-hero { display: flex; flex-direction: column; align-items: stretch; gap: 15px; min-height: 0; padding: 23px 19px 47px; border-radius: 21px; }.soko-hero-copy { max-width: none; }.soko-eyebrow { font-size: 9px; }.soko-hero h1 { margin: 11px 0 8px; font-size: 43px; }.soko-hero-copy>p { max-width: 290px; font-size: 12px; line-height: 1.5; }.soko-hero-search { height: 47px; margin-top: 14px; border-radius: 13px; }.soko-hero-search button { width: 36px; height: 36px; }.soko-hero-perks { gap: 12px; margin-top: 12px; font-size: 9px; }.soko-shop-hours { margin-top: 8px; font-size: 9px; }.soko-hero-art { position: absolute; right: 20px; bottom: 18px; width: 96px; height: 88px; opacity: .18; }.soko-hero-art>img { border-radius: 15px; }.soko-hero-art::after,.soko-hero-note,.soko-hero-stamp { display: none; }.soko-delivery-pill { right: auto; bottom: 13px; left: 20px; gap: 5px; font-size: 9px; }.soko-mobile-search { display: block; }
+  .soko-section { padding-top: 31px; padding-bottom: 4px; }.soko-section-heading { margin-bottom: 14px; }.soko-section-heading h2 { font-size: 21px; }.soko-section-heading p { font-size: 10px; }.soko-kicker { font-size: 8px; }.soko-text-link { font-size: 10px; }.soko-category-rail { display: flex; gap: 9px; overflow-x: auto; margin-right: -12px; padding: 1px 12px 8px 1px; scrollbar-width: none; scroll-snap-type: x mandatory; }.soko-category-rail::-webkit-scrollbar { display:none; }.soko-category-card { flex: 0 0 86px; gap: 7px; padding: 9px 5px; border-radius: 14px; scroll-snap-align: start; }.soko-category-art { width: 48px; height: 48px; border-radius: 14px; font-size: 25px; }.soko-category-name { font-size: 9px; }.soko-category-arrow { top: 5px; right: 5px; width: 18px; height: 18px; }.soko-products-section { padding-top: 30px; }.soko-products-section .grid { gap: 9px !important; }.soko-product-card { border-radius: 14px !important; }.soko-promo-section { margin-top: 23px; padding: 17px 0; }.soko-promo-section .container { padding-left: 14px; padding-right: 14px; }
 }

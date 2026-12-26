@@ -9,9 +9,11 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+       allowedHosts: ["sb-66ssn7ovscry.vercel.run"],
     hmr: {
       overlay: false,
     },
+   
   },
   plugins: [
     react(),

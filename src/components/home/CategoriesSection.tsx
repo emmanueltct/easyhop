@@ -1,69 +1,30 @@
-import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { useCategories } from "@/hooks/useProducts";
-import { useAutoSlide } from "@/hooks/useAutoSlide";
+
+const categoryColors = ["#f4efe3", "#e9f3e8", "#fbefeb", "#eaf3f5", "#f5f1e6", "#edf3e9", "#f5ece5", "#eff1e8"];
 
 const CategoriesSection = () => {
   const navigate = useNavigate();
   const { categories, loading } = useCategories();
-  const scrollRef = useAutoSlide(categories.length, 1500);
-  const mobileCategories = [...categories, ...categories];
-  const goTo = (id: string) => navigate(`/products?category=${encodeURIComponent(id)}`);
-
-  if (loading) return null;
 
   return (
-    <section className="container py-12">
-      <motion.h2
-        className="mb-8 text-2xl font-bold text-foreground md:text-3xl"
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-      >
-        Shop by Category
-      </motion.h2>
-
-      {/* Mobile: horizontal scroll with auto-slide + manual scroll */}
-      <div
-        ref={scrollRef}
-        className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
-        style={{ WebkitOverflowScrolling: "touch" }}
-      >
-        {mobileCategories.map((cat, i) => (
-          <motion.button
-            key={`${cat.id}-${i < categories.length ? "original" : "loop"}`}
-            className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 transition-all hover:shadow-card-hover hover:border-primary/30 snap-start shrink-0 min-w-[90px]"
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.3, delay: i * 0.05 }}
-            whileHover={{ y: -4 }}
-            onClick={() => goTo(cat.id)}
-          >
-            <span className="text-3xl">{cat.icon}</span>
-            <span className="text-xs font-semibold text-card-foreground whitespace-nowrap">{cat.name}</span>
-          </motion.button>
-        ))}
+    <section className="container soko-section soko-category-section" id="categories">
+      <div className="soko-section-heading">
+        <div><span className="soko-kicker">GOODNESS IN EVERY AISLE</span><h2>Shop by category</h2><p>Find everything your kitchen needs</p></div>
+        <Link to="/products" className="soko-text-link">All categories <ArrowRight size={16} /></Link>
       </div>
-
-      {/* Desktop: grid */}
-      <div className="hidden sm:grid grid-cols-4 gap-3 lg:grid-cols-8">
-        {categories.map((cat, i) => (
-          <motion.button
-            key={cat.id}
-            className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 transition-all hover:shadow-card-hover hover:border-primary/30"
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.3, delay: i * 0.05 }}
-            whileHover={{ y: -4 }}
-            onClick={() => goTo(cat.id)}
-          >
-            <span className="text-3xl">{cat.icon}</span>
-            <span className="text-xs font-semibold text-card-foreground">{cat.name}</span>
-          </motion.button>
-        ))}
-      </div>
+      {loading ? <div className="soko-category-loading" /> : categories.length ? (
+        <div className="soko-category-rail">
+          {categories.map((category, index) => (
+            <button className="soko-category-card" key={category.id} onClick={() => navigate(`/products?category=${encodeURIComponent(category.id)}`)}>
+              <span className="soko-category-art" style={{ backgroundColor: categoryColors[index % categoryColors.length] }}>{category.icon || "🥬"}</span>
+              <span className="soko-category-name">{category.name}</span>
+              <span className="soko-category-arrow"><ArrowRight size={14} /></span>
+            </button>
+          ))}
+        </div>
+      ) : <p className="py-8 text-sm text-muted-foreground">Categories will appear here as they become available.</p>}
     </section>
   );
 };

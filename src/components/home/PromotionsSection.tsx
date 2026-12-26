@@ -1,138 +1,81 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Flame, Tag, ThumbsUp, TrendingUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useProducts } from "@/hooks/useProducts";
+import ProductCard from "@/components/home/ProductCard";
 
 interface PromoRow {
   id: string;
-  reason: string;
-  score: number;
-  product: {
-    id: string;
-    name: string;
-    image_url: string | null;
-    description: string | null;
-  } | null;
+  product: { id: string } | null;
 }
-
-const REASON_META: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
-  discount: { label: "Discount", icon: Tag, className: "bg-rose-100 text-rose-700 border-rose-200" },
-  promotional: { label: "Promotional", icon: Sparkles, className: "bg-amber-100 text-amber-700 border-amber-200" },
-  recommended: { label: "Recommended", icon: ThumbsUp, className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
-  trending_today: { label: "Trending today", icon: Flame, className: "bg-orange-100 text-orange-700 border-orange-200" },
-  trending_yesterday: { label: "Trending yesterday", icon: TrendingUp, className: "bg-sky-100 text-sky-700 border-sky-200" },
-};
 
 export default function PromotionsSection() {
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const { products, loading: productsLoading } = useProducts();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       const { data } = await supabase
         .from("product_promotions")
-        .select("id, reason, score, product:products(id, name, image_url, description)")
+        .select("id, product:products(id)")
         .eq("hidden", false)
         .order("score", { ascending: false })
         .limit(16);
-      setPromos(((data as any) || []).filter((r: PromoRow) => r.product));
-      setLoading(false);
+      if (!cancelled) {
+        setPromos(((data as any) || []).filter((row: PromoRow) => row.product));
+        setLoading(false);
+      }
     })();
+    return () => { cancelled = true; };
   }, []);
 
-  const scrollBy = (dir: 1 | -1) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const step = el.clientWidth * 0.9;
-    const next = el.scrollLeft + dir * step;
-    const max = el.scrollWidth - el.clientWidth - 4;
-    el.scrollTo({ left: next > max ? 0 : next < 0 ? max : next, behavior: "smooth" });
-  };
+  const promotedProducts = promos
+    .map((promo) => products.find((product) => product.id === promo.product?.id))
+    .filter((product) => product && product.marketPrices.some((market) => market.status === "active" && market.variations.length > 0));
 
-  // Auto slide
+  const scrollBy = useCallback((direction: 1 | -1) => {
+    const element = scrollerRef.current;
+    if (!element) return;
+    const step = element.clientWidth * 0.9;
+    const next = element.scrollLeft + direction * step;
+    const max = element.scrollWidth - element.clientWidth - 4;
+    element.scrollTo({ left: next > max ? 0 : next < 0 ? max : next, behavior: "smooth" });
+  }, []);
+
   useEffect(() => {
-    if (paused || promos.length < 2) return;
-    const t = setInterval(() => scrollBy(1), 4000);
-    return () => clearInterval(t);
-  }, [paused, promos.length]);
+    if (paused || promotedProducts.length < 2) return;
+    const timer = setInterval(() => scrollBy(1), 5000);
+    return () => clearInterval(timer);
+  }, [paused, promotedProducts.length, scrollBy]);
 
-  if (loading) return null;
-  if (promos.length === 0) return null;
+  if (loading || productsLoading || promotedProducts.length === 0) return null;
 
   return (
-    <section className="border-y bg-gradient-to-r from-primary/5 via-background to-secondary/10 py-6">
+    <section className="soko-promo-section border-y bg-gradient-to-r from-primary/5 via-background to-secondary/10 py-6">
       <div className="container">
-        <div className="mb-3 flex items-end justify-between gap-3">
+        <div className="soko-section-heading">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
-              <Sparkles className="h-5 w-5 text-primary" />
-              On promotion now
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Discounted, trending and recommended picks</p>
+            <span className="soko-kicker">A LITTLE SOMETHING SPECIAL</span>
+            <h2><Sparkles className="mr-2 inline h-5 w-5 text-primary" />Fresh finds & good deals</h2>
+            <p>Customer favorites from trusted local sellers</p>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Previous promotions"
-              onClick={() => scrollBy(-1)}
-              className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:text-foreground sm:flex"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next promotions"
-              onClick={() => scrollBy(1)}
-              className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:text-foreground sm:flex"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <Link to="/products" className="whitespace-nowrap text-sm font-semibold text-primary hover:underline">
-              See all →
-            </Link>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Previous offers" onClick={() => scrollBy(-1)} className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground sm:flex"><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" aria-label="Next offers" onClick={() => scrollBy(1)} className="hidden h-8 w-8 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground sm:flex"><ChevronRight className="h-4 w-4" /></button>
+            <Link to="/products" className="soko-text-link">See all <ArrowRight size={15} /></Link>
           </div>
         </div>
-
-        <div
-          ref={scrollerRef}
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onTouchStart={() => setPaused(true)}
-          className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
-        >
-          {promos.map((p) => {
-            const meta = REASON_META[p.reason] || REASON_META.recommended;
-            const Icon = meta.icon;
-            return (
-              <Link
-                key={p.id}
-                to={`/products/${p.product!.id}`}
-                className="group relative w-[46%] shrink-0 snap-start overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow hover:shadow-md sm:w-[31%] lg:w-[23%]"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
-                  {p.product!.image_url ? (
-                    <img
-                      src={p.product!.image_url}
-                      alt={p.product!.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-3xl">🛒</div>
-                  )}
-                </div>
-                <span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.className}`}>
-                  <Icon className="h-3 w-3" />
-                  {meta.label}
-                </span>
-                <div className="p-2.5">
-                  <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{p.product!.name}</p>
-                </div>
-              </Link>
-            );
-          })}
+        <div ref={scrollerRef} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onTouchStart={() => setPaused(true)} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
+          {promotedProducts.map((product, index) => product ? (
+            <div key={product.id} className="w-[48%] shrink-0 snap-start sm:w-[31%] lg:w-[23%]">
+              <ProductCard product={product} index={index} />
+            </div>
+          ) : null)}
         </div>
       </div>
     </section>

@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "SokoFresh",
-  "short_name": "SokoFresh",
+  "name": "E-SOKO Grocery Market",
+  "short_name": "E-SOKO",
   "description": "Order fresh produce from local markets and get it delivered.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#16a34a",
+  "theme_color": "#075B2A",
   "categories": ["shopping", "food"],
   "icons": [
     { "src": "/sokofresh_favicon.ico", "sizes": "64x64", "type": "image/x-icon", "purpose": "any" },

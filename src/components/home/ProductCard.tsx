@@ -248,7 +248,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
     >
       <Link
         to={`/products/${product.id}`}
-        className={`group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
+        className={`soko-product-card group block overflow-hidden rounded-2xl border bg-card shadow-market transition-all hover:shadow-card-hover hover:-translate-y-0.5 ${
           discountInfo.hasDiscount ? "border-destructive/30" : ""
         }`}
       >
