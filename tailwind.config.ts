@@ -54,6 +54,7 @@ export default {
           DEFAULT: "hsl(var(--brand-deep))",
           deep: "hsl(var(--brand-deep))",
           fresh: "hsl(var(--brand-fresh))",
+          citrus: "hsl(var(--brand-citrus))",
           mint: "hsl(var(--brand-mint))",
           ink: "hsl(var(--brand-ink))",
           surface: "hsl(var(--brand-surface))",
