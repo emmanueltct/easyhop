@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Home } from "lucide-react";
 import { useMarkets } from "@/hooks/useMarkets";
@@ -21,6 +21,9 @@ const Login = () => {
   const { signIn } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const rawReturnTo = searchParams.get("returnTo") || "";
+  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/";
   const { markets } = useMarkets();
   const marketPills = (markets.length > 0 ? markets.slice(0, 4).map((m) => m.name) : ["Loading markets…"]);
 
@@ -33,7 +36,7 @@ const Login = () => {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Welcome back!" });
-      navigate("/");
+      navigate(returnTo, { replace: true });
     }
   };
 
@@ -44,7 +47,7 @@ const Login = () => {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback${returnTo !== "/" ? `?next=${encodeURIComponent(returnTo)}` : ""}`,
         },
       });
   
@@ -231,7 +234,7 @@ const Login = () => {
 
           <p className="mt-8 text-center text-sm text-muted-foreground">
             Don't have an account?{" "}
-            <Link to="/signup" className="font-semibold text-primary hover:text-primary/80 transition-colors">
+            <Link to={returnTo !== "/" ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"} className="font-semibold text-primary hover:text-primary/80 transition-colors">
               Create one free
             </Link>
           </p>

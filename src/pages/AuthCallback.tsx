@@ -1,8 +1,11 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
 const AuthCallback = () => {
   const { session, loading } = useAuth();
+  const [searchParams] = useSearchParams();
+  const rawNext = searchParams.get("next") || "";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
 
   if (loading) {
     return (
@@ -15,7 +18,12 @@ const AuthCallback = () => {
     );
   }
 
-  return <Navigate to={session ? "/dashboard" : "/login"} replace />;
+  return (
+    <Navigate
+      to={session ? next : `/login${next !== "/" ? `?returnTo=${encodeURIComponent(next)}` : ""}`}
+      replace
+    />
+  );
 };
 
 export default AuthCallback;
