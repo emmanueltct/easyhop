@@ -15,7 +15,7 @@ const trustItems: TrustItem[] = [
 ];
 
 const TrustStrip = () => (
-  <section className="container pt-4 sm:pt-6">
+  <section className="container pt-4 sm:pt-6 lg:hidden">
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 lg:gap-4">
       {trustItems.map((item) => (
         <div
