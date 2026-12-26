@@ -24,16 +24,16 @@ describe("seller purchase locks", () => {
     expect(productCard).toMatch(/isSellerLocked \? "cursor-not-allowed opacity-50"/);
     expect(productDetail).toMatch(/sellerLocksLoading \|\| !!sellerLockMessages\[ml\.sellerId\]/);
     expect(productDetail).toMatch(/const optionLocked = sellerLocksLoading \|\| !!sellerLockMessages\[pricing\.sellerId\]/);
-    expect(productDetail).toMatch(/disabled=\{pricing\?\.status !== "active" \|\| !!pricing\?\.closed \|\| sellerPurchaseLocked\}/);
-    expect(productDetail).toMatch(/disabled=\{isDisabled\}/);
+    expect(productDetail).toMatch(/disabled=\{pricing\?\.status !== "active" \|\| !!pricing\?\.closed \|\| sellerPurchaseLocked/);
+    expect(productDetail).toMatch(/disabled=\{isDisabled \|\| addingVariationIds\.includes\(v\.id\)\}/);
   });
 
   it("checks seller locks before cart inserts and quantity increases", () => {
     expect(cart).toMatch(/\.select\("message"\)\.eq\("seller_id", listing\.seller_id\)/);
     expect(cart).toMatch(/if \(sellerLock\?\.message\) \{[\s\S]*?return;[\s\S]*?\}/);
-    expect(cart).toMatch(/if \(quantity > currentItem\.quantity\) \{[\s\S]*?sellerLock/);
+    expect(cart).toMatch(/if \(quantity > previousQuantity\) \{[\s\S]*?sellerLock/);
     expect(cart).toMatch(/Could not add item to cart/);
-    expect(cartDrawer).toMatch(/disabled=\{!!sellerLockMessage\}/);
+    expect(cartDrawer).toMatch(/disabled=\{!!sellerLockMessage \|\| isUpdatingQuantity\}/);
   });
 
   it("rejects unresolved listing matches and locked sellers in the database trigger", () => {

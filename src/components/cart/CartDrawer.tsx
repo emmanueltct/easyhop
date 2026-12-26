@@ -62,7 +62,7 @@ interface TransportOption {
   quantity_strategy?: "legacy" | "primary_unit" | "sum_unit_ranges" | "highest_unit_range";
   unit_quantities?: Record<string, number>;
   main_transport_fee?: number;
-  additional_transports?: { group_key: string; reason: string; mode_id: string; mode_name?: string; image_url?: string | null; selection_required?: boolean; items: { variation_id: string; quantity: number }[]; transport_fee?: number; trip_count?: number; model_options?: { mode_id: string; mode_name: string; image_url?: string | null; description?: string; max_weight_kg?: number | null; max_volume_liters?: number | null; available: boolean; message?: string; delivery_mode?: "calculated" | "negotiable"; transport_fee?: number; trip_count?: number; weight_kg?: number; volume_liters?: number }[] }[];
+  additional_transports?: { group_key: string; reason: string; mode_id: string; mode_name?: string; image_url?: string | null; selection_required?: boolean; delivery_mode?: "calculated" | "negotiable"; items: { variation_id: string; quantity: number }[]; transport_fee?: number; trip_count?: number; model_options?: { mode_id: string; mode_name: string; image_url?: string | null; description?: string; max_weight_kg?: number | null; max_volume_liters?: number | null; available: boolean; message?: string; delivery_mode?: "calculated" | "negotiable"; transport_fee?: number; trip_count?: number; weight_kg?: number; volume_liters?: number }[] }[];
 }
 
 function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -1401,6 +1401,7 @@ const CartDrawer = () => {
                                 <span className="min-w-0 flex-1 text-xs">
                                   <span className="block font-semibold text-foreground">{model.mode_name}</span>
                                   <span className="mt-1 block font-semibold text-foreground">{model.delivery_mode === "negotiable" ? "Fee to be agreed on delivery" : `${Number(model.transport_fee || 0).toLocaleString()} RWF for this group`}</span>
+                                  {(model.max_weight_kg != null || model.max_volume_liters != null) && <span className="mt-0.5 block text-muted-foreground">Capacity: {[model.max_weight_kg != null ? `${model.max_weight_kg} kg` : null, model.max_volume_liters != null ? `${model.max_volume_liters} L` : null].filter(Boolean).join(" / ")}</span>}
                                   {!model.available && model.message && <span className="mt-0.5 block text-destructive">{model.message}</span>}
                                 </span>
                               </label>)}
