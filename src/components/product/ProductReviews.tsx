@@ -27,22 +27,25 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const fetchReviews = async () => {
     setLoading(true);
     const { data } = await supabase
-      .from("product_reviews_public" as any)
-      .select("id, product_id, rating, comment, created_at, reviewer_name, is_mine")
+      .from("product_reviews" as any)
+      .select("id, product_id, rating, comment, created_at")
       .eq("product_id", productId)
       .order("created_at", { ascending: false });
-    setReviews((data || []).map((r: any) => ({
+    setReviews(((data as any[]) || []).map((r: any) => ({
       id: r.id,
       rating: r.rating,
       comment: r.comment,
       created_at: r.created_at,
-      reviewer_name: r.reviewer_name || "Anonymous",
-      is_mine: !!r.is_mine,
+      reviewer_name: "Verified buyer",
+      is_mine: false,
     })));
     setLoading(false);
   };
 
-  useEffect(() => { fetchReviews(); }, [productId]);
+  useEffect(() => {
+    fetchReviews();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
 
   const handleSubmit = async () => {
     if (!user) { toast.error("Please sign in to leave a review"); return; }

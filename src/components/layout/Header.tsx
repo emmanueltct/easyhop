@@ -3,8 +3,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart, ShoppingBag, Heart, User, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList,
-  Wallet, Store, Tag, Package, ChevronRight, ArrowRight, Truck,
+  Wallet, Store, Tag, Package, ChevronRight, ArrowRight, Truck, Home, LayoutGrid, PackageSearch, CreditCard,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,7 +13,6 @@ import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
-import InstallAppButton from "@/components/layout/InstallAppButton";
 import BrandLogo from "@/components/shared/BrandLogo";
 import CategoryIcon from "@/components/shared/CategoryIcon";
 
@@ -36,9 +36,12 @@ const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
-  const { itemCount, setIsOpen } = useCart();
+  const { itemCount, setIsOpen, isOpen: cartOpen } = useCart();
   const { wishlistIds } = useWishlist();
   const wishlistCount = wishlistIds.size;
+  const [lastViewedProduct, setLastViewedProduct] = useState<string | null>(() => {
+    try { return localStorage.getItem("sokofresh.lastProduct"); } catch { return null; }
+  });
   const [profileName, setProfileName] = useState<string | null>(null);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -46,7 +49,6 @@ const Header = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
-  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Lock body scroll while mobile menu open
   useEffect(() => {
@@ -102,20 +104,26 @@ const Header = () => {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  // Keyboard shortcut: Ctrl/Cmd + K focuses the desktop search
+  // Remember the most recent product so the "Product details" tab can return to it.
+  useEffect(() => {
+    const match = location.pathname.match(/^\/products\/([^/]+)$/);
+    if (match?.[1]) {
+      setLastViewedProduct(match[1]);
+      try { localStorage.setItem("sokofresh.lastProduct", match[1]); } catch { /* ignore */ }
+    }
+  }, [location.pathname]);
+
+  // Keyboard shortcut: Ctrl/Cmd + K opens the product search
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        const input = desktopSearchInputRef.current;
-        if (!input || input.offsetParent === null) return;
         event.preventDefault();
-        input.focus();
-        setSearchOpen(true);
+        navigate("/products?focus=search");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     if (user) {
@@ -307,76 +315,79 @@ const Header = () => {
     </DropdownMenu>
   );
 
+  const appTabs: Array<{
+    key: string;
+    label: string;
+    icon: LucideIcon;
+    to?: string;
+    action?: () => void;
+    active: boolean;
+  }> = [
+    { key: "home", label: "Homepage", icon: Home, to: "/", active: location.pathname === "/" },
+    { key: "products", label: "Product listing", icon: LayoutGrid, to: "/products", active: location.pathname === "/products" },
+    { key: "details", label: "Product details", icon: PackageSearch, to: lastViewedProduct ? `/products/${lastViewedProduct}` : "/products", active: /^\/products\/[^/]+/.test(location.pathname) },
+    { key: "cart", label: "Shopping cart", icon: ShoppingBag, action: () => setIsOpen(true), active: cartOpen },
+    { key: "checkout", label: "Checkout", icon: CreditCard, action: () => setIsOpen(true), active: false },
+    { key: "tracking", label: "Order tracking", icon: Truck, to: "/my-orders", active: location.pathname.startsWith("/my-orders") },
+  ];
+
   return (
-    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background`}>
-      <div className="hidden bg-primary text-primary-foreground md:block">
-        <div className="container flex h-9 items-center justify-between gap-4 text-xs">
-          <p className="flex items-center gap-2 font-medium">
-            <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-            Fresher • Cheaper • Closer to you — fresh picks from Rwanda&apos;s local markets, delivered to your door
-          </p>
-          <Link to="/markets" className="inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-90">
-            Explore markets <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/90 backdrop-blur-xl`}>
+      <div className="container flex h-16 items-center justify-between gap-3 sm:gap-4 md:h-[4.75rem]">
+        <BrandLogo className="min-w-0 shrink-0" />
 
-      <div className="container flex h-16 items-center justify-between gap-3 sm:gap-4 md:h-[4.5rem]">
-        <BrandLogo className="min-w-0" />
-
-        <nav className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/80 p-1 shadow-soft md:flex" aria-label="Main">
-          {navLinks.map((link) => {
-            const active = link.to === "/" ? location.pathname === "/" : location.pathname.startsWith(link.to);
-            return (
+        <nav
+          className="hidden items-center gap-1 rounded-full border border-border/70 bg-card p-1 shadow-soft md:flex"
+          aria-label="Shared app screens"
+        >
+          {appTabs.map((tab) => {
+            const className = `inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[12.5px] font-semibold transition-all duration-200 xl:px-3.5 ${
+              tab.active
+                ? "bg-primary text-primary-foreground shadow-soft"
+                : "text-muted-foreground hover:bg-accent hover:text-primary"
+            }`;
+            const content = (
+              <>
+                <tab.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden whitespace-nowrap xl:inline">{tab.label}</span>
+              </>
+            );
+            return tab.to ? (
               <Link
-                key={link.to}
-                to={link.to}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-soft"
-                    : "text-muted-foreground hover:bg-accent hover:text-primary"
-                }`}
+                key={tab.key}
+                to={tab.to}
+                className={className}
+                title={tab.label}
+                aria-label={tab.label}
+                aria-current={tab.active ? "page" : undefined}
               >
-                {link.label}
+                {content}
               </Link>
+            ) : (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={tab.action}
+                className={className}
+                title={tab.label}
+                aria-label={tab.label}
+              >
+                {content}
+              </button>
             );
           })}
         </nav>
 
-        <div ref={searchRef} className="relative hidden flex-1 md:block md:max-w-xl">
-          <form onSubmit={submitSearch}>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
-                ref={desktopSearchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
-                onFocus={() => setSearchOpen(true)}
-                placeholder="Search products, markets, categories..."
-                aria-label="Search products"
-                className="h-11 w-full rounded-full border border-border bg-muted/60 pl-10 pr-[7.5rem] text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
-              />
-              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-                <kbd className="hidden rounded-md border border-border bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground lg:inline-block">
-                  Ctrl K
-                </kbd>
-                <button
-                  type="submit"
-                  aria-label="Search"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
-                >
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </form>
-          {renderSearchResults()}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-          <span className="hidden sm:block"><InstallAppButton /></span>
-          {user && <NotificationBell />}
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <button
+            type="button"
+            onClick={() => navigate("/products?focus=search")}
+            aria-label="Search products"
+            title="Search products (Ctrl K)"
+            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary md:flex"
+          >
+            <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+          </button>
           <Link
             to="/wishlist"
             aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
@@ -384,11 +395,16 @@ const Header = () => {
           >
             <Heart className="h-5 w-5" aria-hidden="true" />
             {wishlistCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-secondary px-1 text-[11px] font-bold text-secondary-foreground ring-2 ring-background">
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-citrus px-1 text-[11px] font-bold text-brand-ink ring-2 ring-background">
                 {wishlistCount}
               </span>
             )}
           </Link>
+          {user && (
+            <span className="hidden xl:block">
+              <NotificationBell />
+            </span>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -407,10 +423,10 @@ const Header = () => {
           {user ? (
             <div className="hidden sm:block">{userMenu}</div>
           ) : (
-            <Link to="/login" className="hidden sm:block" aria-label="Sign in to your account">
-              <Button variant="outline" size="sm" className="h-10 rounded-full border-primary/25 px-4 text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground">
+            <Link to="/login" className="hidden md:block" aria-label="Sign in to your account">
+              <Button variant="outline" size="sm" className="h-10 rounded-full border-primary/25 px-3 text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground xl:px-4">
                 <User className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden lg:inline">Sign in</span>
+                <span className="hidden xl:inline">Sign in</span>
               </Button>
             </Link>
           )}
