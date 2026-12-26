@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, ArrowLeft, MapPin } from "lucide-react";
+import { Mail, ArrowLeft } from "lucide-react";
+import BrandLogo from "@/components/shared/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,12 +36,7 @@ const ForgotPassword = () => {
         className="w-full max-w-md"
       >
         <div className="mb-8 text-center">
-          <Link to="/" className="mb-4 inline-flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <MapPin className="h-6 w-6 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold text-foreground">SokoFresh</span>
-          </Link>
+          <BrandLogo className="mb-4" />
           <h1 className="mt-4 text-2xl font-bold text-foreground">Reset your password</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {sent ? "Check your email for the reset link" : "Enter your email to receive a reset link"}

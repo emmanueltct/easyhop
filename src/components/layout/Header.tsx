@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, Heart, User, Menu, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList, Wallet, Store, Tag, Package, ChevronRight, ArrowRight } from "lucide-react";
+import {
+  ShoppingCart, ShoppingBag, Heart, User, X, MapPin, Search, LogOut, LayoutDashboard, ClipboardList,
+  Wallet, Store, Tag, Package, ChevronRight, ArrowRight, Truck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,6 +13,8 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { supabase } from "@/integrations/supabase/client";
 import NotificationBell from "@/components/layout/NotificationBell";
 import InstallAppButton from "@/components/layout/InstallAppButton";
+import BrandLogo from "@/components/shared/BrandLogo";
+import CategoryIcon from "@/components/shared/CategoryIcon";
 
 import {
   DropdownMenu,
@@ -41,6 +46,7 @@ const Header = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Lock body scroll while mobile menu open
   useEffect(() => {
@@ -96,6 +102,21 @@ const Header = () => {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  // Keyboard shortcut: Ctrl/Cmd + K focuses the desktop search
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const input = desktopSearchInputRef.current;
+        if (!input || input.offsetParent === null) return;
+        event.preventDefault();
+        input.focus();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   useEffect(() => {
     if (user) {
       supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).maybeSingle().then(({ data }) => {
@@ -140,7 +161,7 @@ const Header = () => {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.15 }}
-          className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border bg-card shadow-xl"
+          className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-lift"
         >
           {searching && (
             <div className="p-4 text-center text-sm text-muted-foreground">Searching…</div>
@@ -149,70 +170,70 @@ const Header = () => {
             <div className="p-4 text-center text-sm text-muted-foreground">No results for "{searchQuery}"</div>
           )}
           {!searching && totalResults > 0 && (
-            <div className="divide-y">
+            <div className="divide-y divide-border/70">
               {searchResults!.products.length > 0 && (
-                <div className="p-2">
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                    <Package className="h-3 w-3" /> Products
+                <div className="p-1.5">
+                  <p className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                    <Package className="h-3.5 w-3.5" /> Products
                   </p>
                   {searchResults!.products.map((p) => (
                     <button
                       key={p.id}
                       onClick={() => handleResultClick(`/products/${p.id}`)}
-                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
+                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-accent"
                     >
-                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted">
+                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted">
                         {p.image_url ? (
                           <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-base">🛒</div>
+                          <div className="flex h-full w-full items-center justify-center bg-accent/60 text-primary"><ShoppingBag className="h-4 w-4" /></div>
                         )}
                       </div>
-                      <span className="flex-1 truncate text-sm text-foreground">{p.name}</span>
+                      <span className="flex-1 truncate text-sm font-medium text-foreground">{p.name}</span>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </button>
                   ))}
                 </div>
               )}
               {searchResults!.markets.length > 0 && (
-                <div className="p-2">
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                    <Store className="h-3 w-3" /> Markets
+                <div className="p-1.5">
+                  <p className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                    <Store className="h-3.5 w-3.5" /> Markets
                   </p>
                   {searchResults!.markets.map((m) => (
                     <button
                       key={m.id}
                       onClick={() => handleResultClick(`/markets/${m.id}`)}
-                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
+                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-accent"
                     >
-                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted">
+                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted">
                         {m.image_url ? (
                           <img src={m.image_url} alt={m.name} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center"><Store className="h-4 w-4 text-muted-foreground" /></div>
                         )}
                       </div>
-                      <span className="flex-1 truncate text-sm text-foreground">{m.name}</span>
+                      <span className="flex-1 truncate text-sm font-medium text-foreground">{m.name}</span>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </button>
                   ))}
                 </div>
               )}
               {searchResults!.categories.length > 0 && (
-                <div className="p-2">
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                    <Tag className="h-3 w-3" /> Categories
+                <div className="p-1.5">
+                  <p className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                    <Tag className="h-3.5 w-3.5" /> Categories
                   </p>
                   {searchResults!.categories.map((c) => (
                     <button
                       key={c.id}
                       onClick={() => handleResultClick(`/products?category=${c.id}`)}
-                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
+                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-accent"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-lg">
-                        {c.icon || "📦"}
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                        <CategoryIcon name={c.name} className="h-4 w-4" />
                       </div>
-                      <span className="flex-1 truncate text-sm text-foreground">{c.name}</span>
+                      <span className="flex-1 truncate text-sm font-medium text-foreground">{c.name}</span>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </button>
                   ))}
@@ -220,7 +241,7 @@ const Header = () => {
               )}
               <button
                 onClick={() => submitSearch()}
-                className="flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-primary hover:bg-muted"
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
               >
                 <Search className="h-4 w-4" /> See all results for "{searchQuery}"
               </button>
@@ -238,48 +259,48 @@ const Header = () => {
       <DropdownMenuTrigger asChild>
         <button
           aria-label={`Account menu for ${profileName || "your account"}`}
-          className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
-          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/10">
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent ring-2 ring-card">
             {profileAvatar ? (
               <img src={profileAvatar} alt={profileName || "User"} className="h-full w-full object-cover" />
             ) : (
-              <span className="text-xs font-semibold text-primary">{userInitials}</span>
+              <span className="text-xs font-bold text-primary">{userInitials}</span>
             )}
           </div>
           <div className="hidden sm:flex flex-col items-start">
-            <span className="text-xs font-medium text-foreground leading-tight max-w-[120px] truncate">{profileName || "User"}</span>
+            <span className="max-w-[120px] truncate text-xs font-semibold leading-tight text-foreground">{profileName || "User"}</span>
             {role && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 capitalize">{role}</Badge>
+              <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px] capitalize text-primary">{role}</Badge>
             )}
           </div>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 z-[60]">
+      <DropdownMenuContent align="end" className="w-60 z-[60] rounded-2xl border-border p-1.5 shadow-lift">
         <DropdownMenuLabel className="flex flex-col">
           <span className="truncate">{profileName || "User"}</span>
-          <span className="text-xs font-normal text-muted-foreground truncate">{user?.email}</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">{user?.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate("/profile")}>
+        <DropdownMenuItem onClick={() => navigate("/profile")} className="rounded-xl">
           <User className="mr-2 h-4 w-4" /> My Profile
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/my-orders")}>
+        <DropdownMenuItem onClick={() => navigate("/my-orders")} className="rounded-xl">
           <ClipboardList className="mr-2 h-4 w-4" /> My Orders
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/wallet")}>
+        <DropdownMenuItem onClick={() => navigate("/wallet")} className="rounded-xl">
           <Wallet className="mr-2 h-4 w-4" /> My Wallet
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/wishlist")}>
+        <DropdownMenuItem onClick={() => navigate("/wishlist")} className="rounded-xl">
           <Heart className="mr-2 h-4 w-4" /> Wishlist
         </DropdownMenuItem>
         {dashboardPath && (
-          <DropdownMenuItem onClick={() => navigate(dashboardPath)}>
+          <DropdownMenuItem onClick={() => navigate(dashboardPath)} className="rounded-xl">
             <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
+        <DropdownMenuItem onClick={handleSignOut} className="rounded-xl text-destructive focus:text-destructive">
           <LogOut className="mr-2 h-4 w-4" /> Sign Out
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -287,72 +308,97 @@ const Header = () => {
   );
 
   return (
-    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} glass border-b`}>
-      <div className="container flex h-16 items-center justify-between gap-2 px-3 sm:gap-4">
-        {/* <Link to="/" className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <MapPin className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="text-xl font-bold text-foreground">SokoFresh</span>
-        </Link> */}
+    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background`}>
+      <div className="hidden bg-primary text-primary-foreground md:block">
+        <div className="container flex h-9 items-center justify-between gap-4 text-xs">
+          <p className="flex items-center gap-2 font-medium">
+            <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+            Fresher • Cheaper • Closer to you — fresh picks from Rwanda&apos;s local markets, delivered to your door
+          </p>
+          <Link to="/markets" className="inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-90">
+            Explore markets <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
 
-          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
-          <div className="flex h-full w-[clamp(5.5rem,32vw,8.25rem)] sm:w-52">
-            {/* <MapPin className="h-5 w-5 text-primary-foreground" /> */}
-            <img
-            src="/SokoFresh_Full_HD_Logo.png"
-            alt="E-SOKO"
-            className="block h-full w-full object-contain p-1 sm:p-2"
-          />
-          </div>
-          {/* <span className="text-xl font-bold text-foreground">SokoFresh</span> */}
-        </Link>
+      <div className="container flex h-16 items-center justify-between gap-3 sm:gap-4 md:h-[4.5rem]">
+        <BrandLogo className="min-w-0" />
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-muted ${
-                location.pathname === link.to ? "bg-primary/10 text-primary" : "text-muted-foreground"
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
+        <nav className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/80 p-1 shadow-soft md:flex" aria-label="Main">
+          {navLinks.map((link) => {
+            const active = link.to === "/" ? location.pathname === "/" : location.pathname.startsWith(link.to);
+            return (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                  active
+                    ? "bg-primary text-primary-foreground shadow-soft"
+                    : "text-muted-foreground hover:bg-accent hover:text-primary"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div ref={searchRef} className="relative hidden flex-1 max-w-md md:block">
+        <div ref={searchRef} className="relative hidden flex-1 md:block md:max-w-xl">
           <form onSubmit={submitSearch}>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
+                ref={desktopSearchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
                 onFocus={() => setSearchOpen(true)}
                 placeholder="Search products, markets, categories..."
-                className="w-full rounded-xl border bg-muted/50 py-2 pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
+                aria-label="Search products"
+                className="h-11 w-full rounded-full border border-border bg-muted/60 pl-10 pr-[7.5rem] text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
               />
+              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                <kbd className="hidden rounded-md border border-border bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground lg:inline-block">
+                  Ctrl K
+                </kbd>
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </form>
           {renderSearchResults()}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
-          
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <InstallAppButton />
           {user && <NotificationBell />}
+          <Link
+            to="/wishlist"
+            aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
+            className="relative hidden h-10 w-10 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary sm:flex"
+          >
+            <Heart className="h-5 w-5" aria-hidden="true" />
+            {wishlistCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-secondary px-1 text-[11px] font-bold text-secondary-foreground ring-2 ring-background">
+                {wishlistCount}
+              </span>
+            )}
+          </Link>
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-9 shrink-0 p-0"
+            className="relative size-10 shrink-0 rounded-full p-0 text-foreground/80 hover:bg-accent hover:text-primary"
             onClick={() => setIsOpen(true)}
             aria-label={itemCount > 0 ? `Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}` : "Open cart"}
           >
             <ShoppingCart className="h-5 w-5" aria-hidden="true" />
             {itemCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground ring-2 ring-background">
                 {itemCount}
               </span>
             )}
@@ -362,8 +408,9 @@ const Header = () => {
             <div className="hidden sm:block">{userMenu}</div>
           ) : (
             <Link to="/login" className="hidden sm:block" aria-label="Sign in to your account">
-              <Button variant="ghost" size="icon" aria-label="Sign in to your account">
-                <User className="h-5 w-5" aria-hidden="true" />
+              <Button variant="outline" size="sm" className="h-10 rounded-full border-primary/25 px-4 text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground">
+                <User className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden lg:inline">Sign in</span>
               </Button>
             </Link>
           )}
@@ -372,7 +419,7 @@ const Header = () => {
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-9 shrink-0 p-0 md:hidden"
+            className="relative size-10 shrink-0 rounded-full p-0 md:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
@@ -382,26 +429,17 @@ const Header = () => {
             >
               <motion.span
                 className="absolute left-0 top-1 h-0.5 w-5 rounded bg-foreground"
-                variants={{
-                  closed: { rotate: 0, y: 0 },
-                  open: { rotate: 45, y: 6 },
-                }}
+                variants={{ closed: { rotate: 0, y: 0 }, open: { rotate: 45, y: 6 } }}
                 transition={{ duration: 0.25 }}
               />
               <motion.span
                 className="absolute left-0 top-[10px] h-0.5 w-5 rounded bg-foreground"
-                variants={{
-                  closed: { opacity: 1, x: 0 },
-                  open: { opacity: 0, x: -10 },
-                }}
+                variants={{ closed: { opacity: 1, x: 0 }, open: { opacity: 0, x: -10 } }}
                 transition={{ duration: 0.2 }}
               />
               <motion.span
                 className="absolute left-0 top-[18px] h-0.5 w-5 rounded bg-foreground"
-                variants={{
-                  closed: { rotate: 0, y: 0 },
-                  open: { rotate: -45, y: -6 },
-                }}
+                variants={{ closed: { rotate: 0, y: 0 }, open: { rotate: -45, y: -6 } }}
                 transition={{ duration: 0.25 }}
               />
             </motion.div>
@@ -409,12 +447,27 @@ const Header = () => {
         </div>
       </div>
 
-      <div className="soko-mobile-search px-3 pb-3 md:hidden">
-        <Link to="/markets" className="soko-location-row"><MapPin size={15} /><span><small>DELIVERING TO</small><b>Kigali, Rwanda</b></span><ChevronRight size={15} /></Link>
-        <form onSubmit={submitSearch} className="soko-mobile-searchbox">
-          <Search size={17} aria-hidden="true" />
-          <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search fresh groceries..." aria-label="Search products" />
-          <button type="submit" aria-label="Search"><ArrowRight size={16} /></button>
+      <div className="px-4 pb-3 md:hidden">
+        <Link to="/markets" className="mb-2 flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          Delivering in Kigali, Rwanda
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+        <form
+          onSubmit={submitSearch}
+          className="flex h-11 items-center gap-2 rounded-full border border-border bg-muted/60 pl-3.5 pr-1.5 transition-colors focus-within:border-primary/40 focus-within:bg-card"
+        >
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search fresh groceries..."
+            aria-label="Search products"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/80"
+          />
+          <button type="submit" aria-label="Search" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </form>
       </div>
 
@@ -435,43 +488,43 @@ const Header = () => {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 280 }}
-              className="fixed right-0 top-0 z-[101] flex h-[100dvh] w-[88%] max-w-sm flex-col overflow-y-auto border-l bg-background shadow-2xl md:hidden"
+              className="fixed right-0 top-0 z-[101] flex h-[100dvh] w-[88%] max-w-sm flex-col overflow-y-auto border-l border-border bg-background shadow-2xl md:hidden"
             >
               {/* Close bar */}
-              <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur">
-                <span className="text-sm font-semibold text-foreground">Menu</span>
+              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/70 bg-background/95 px-4 py-3 backdrop-blur">
+                <span className="text-sm font-bold text-foreground">Menu</span>
                 <button
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-accent"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
               {/* User block */}
               {user ? (
-                <div className="border-b bg-muted/30 p-4">
+                <div className="border-b border-border/70 bg-accent/40 p-4">
                   <button
                     onClick={() => { setMobileOpen(false); navigate("/profile"); }}
-                    className="flex w-full items-center gap-3 rounded-xl bg-background p-3 text-left shadow-sm hover:bg-muted"
+                    className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-soft transition-colors hover:bg-card/80"
                   >
-                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-primary/10">
+                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-accent">
                       {profileAvatar ? (
                         <img src={profileAvatar} alt={profileName || "User"} className="h-full w-full object-cover" />
                       ) : (
-                        <span className="text-base font-semibold text-primary">{userInitials}</span>
+                        <span className="text-base font-bold text-primary">{userInitials}</span>
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col min-w-0">
+                    <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-semibold text-foreground">{profileName || "User"}</span>
                       <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                      {role && <Badge variant="outline" className="mt-1 w-fit text-[10px] capitalize">{role}</Badge>}
+                      {role && <Badge variant="outline" className="mt-1 w-fit text-[10px] capitalize text-primary">{role}</Badge>}
                     </div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </button>
                 </div>
               ) : (
-                <div className="border-b p-4 flex gap-2">
+                <div className="flex gap-2 border-b border-border/70 p-4">
                   <Button variant="outline" className="flex-1" size="sm" onClick={() => { setMobileOpen(false); navigate("/login"); }}>
                     Sign In
                   </Button>
@@ -482,18 +535,19 @@ const Header = () => {
               )}
 
               {/* Mobile search */}
-              <div className="border-b p-3" ref={searchRef}>
+              <div className="border-b border-border/70 p-3" ref={searchRef}>
                 <div className="relative">
                   <form onSubmit={submitSearch}>
                     <div className="relative">
-                      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
                         onFocus={() => setSearchOpen(true)}
                         placeholder="Search..."
-                        className="w-full rounded-xl border bg-muted/50 py-2 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-background"
+                        aria-label="Search products"
+                        className="h-11 w-full rounded-full border border-border bg-muted/60 pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary/40 focus:bg-card"
                       />
                     </div>
                   </form>
@@ -502,32 +556,35 @@ const Header = () => {
               </div>
 
               {/* Nav links */}
-              <nav className="flex flex-col gap-1 p-3">
-                {navLinks.map((link, idx) => (
-                  <motion.div
-                    key={link.to}
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * idx }}
-                  >
-                    <Link
-                      to={link.to}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
-                        location.pathname === link.to ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
-                      }`}
+              <nav className="flex flex-col gap-1 p-3" aria-label="Mobile">
+                {navLinks.map((link, idx) => {
+                  const active = link.to === "/" ? location.pathname === "/" : location.pathname.startsWith(link.to);
+                  return (
+                    <motion.div
+                      key={link.to}
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.05 * idx }}
                     >
-                      {link.label}
-                      <ChevronRight className="h-4 w-4 opacity-50" />
-                    </Link>
-                  </motion.div>
-                ))}
+                      <Link
+                        to={link.to}
+                        onClick={() => setMobileOpen(false)}
+                        className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
+                          active ? "bg-accent text-primary" : "text-foreground hover:bg-accent/60"
+                        }`}
+                      >
+                        {link.label}
+                        <ChevronRight className="h-4 w-4 opacity-50" />
+                      </Link>
+                    </motion.div>
+                  );
+                })}
               </nav>
 
               {user && (
                 <>
-                  <div className="my-2 border-t" />
-                  <nav className="flex flex-col gap-1 p-3">
+                  <div className="mx-4 my-2 border-t border-border/70" />
+                  <nav className="flex flex-col gap-1 p-3" aria-label="Account">
                     {[
                       { to: "/my-orders", label: "My Orders", icon: ClipboardList },
                       { to: "/wallet", label: "My Wallet", icon: Wallet },
@@ -542,9 +599,9 @@ const Header = () => {
                       >
                         <button
                           onClick={() => { setMobileOpen(false); navigate(item.to); }}
-                          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-accent/60"
                         >
-                          <item.icon className="h-4 w-4 text-muted-foreground" />
+                          <item.icon className="h-4 w-4 text-primary" />
                           <span className="flex-1 text-left">{item.label}</span>
                           <ChevronRight className="h-4 w-4 opacity-50" />
                         </button>
@@ -552,10 +609,10 @@ const Header = () => {
                     ))}
                   </nav>
 
-                  <div className="mt-auto border-t p-3">
+                  <div className="mt-auto border-t border-border/70 p-3">
                     <Button
-                      variant="destructive"
-                      className="w-full"
+                      variant="outline"
+                      className="w-full text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                       onClick={() => { setMobileOpen(false); handleSignOut(); }}
                     >
                       <LogOut className="mr-2 h-4 w-4" /> Sign Out

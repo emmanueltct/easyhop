@@ -27,6 +27,21 @@ import { mapsReverse, mapsGeocode, mapsRoute, googleMapsLink, type ResolvedPlace
 import { useOrderFees, applicableFees } from "@/hooks/useOrderFees";
 import { usePaymentSettings, useSellerPaymentAccounts, resolvePaymentTarget } from "@/hooks/usePaymentSettings";
 
+const pluralizeUnit = (unit: string, count: number) => {
+  if (count <= 1) return unit;
+  const lower = unit.trim().toLowerCase();
+  if (lower.endsWith("s") || ["kg", "g", "mg", "ml", "l"].includes(lower)) return unit;
+  if (/(ch|sh|x|z)$/.test(lower)) return `${unit}es`;
+  if (/[^aeiou]y$/.test(lower)) return `${unit.slice(0, -1)}ies`;
+  return `${unit}s`;
+};
+
+const withPlaceSuffix = (value: string, suffix: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.toLowerCase().endsWith(suffix) ? trimmed : `${trimmed} ${suffix}`;
+};
+
 interface SavedAddress {
   id: string;
   label: string;
@@ -430,6 +445,7 @@ const CartDrawer = () => {
   const [cartItemsPage, setCartItemsPage] = useState(1);
   const cartItemsPerPage = 4;
   const cartItemCount = cart?.items.length || 0;
+  const cartTotalQuantity = cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0;
   const cartItemsPageCount = Math.max(1, Math.ceil(cartItemCount / cartItemsPerPage));
   const currentCartItemsPage = Math.min(cartItemsPage, cartItemsPageCount);
   const visibleCartItems = (cart?.items || []).slice(
@@ -447,7 +463,13 @@ const CartDrawer = () => {
     (fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other") &&
     (deliveryMode === "current" || deliveryMode === "new");
 
-  const structuredAddress = [addrStreet, addrVillage && `${addrVillage} village`, addrCell && `${addrCell} cell`, addrSector && `${addrSector} sector`, addrDistrict && `${addrDistrict} district`]
+  const structuredAddress = [
+    addrStreet,
+    withPlaceSuffix(addrVillage, "village"),
+    withPlaceSuffix(addrCell, "cell"),
+    withPlaceSuffix(addrSector, "sector"),
+    withPlaceSuffix(addrDistrict, "district"),
+  ]
     .filter(Boolean)
     .join(", ");
 
@@ -886,7 +908,7 @@ const CartDrawer = () => {
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
           side="right"
-          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30 shadow-2xl sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
+          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-background shadow-lift sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -894,29 +916,30 @@ const CartDrawer = () => {
           </div>
 
           {/* Header */}
-          <div className="shrink-0 flex items-center justify-between px-4 pb-3 pt-2 sm:pt-4 sm:border-b">
-            <button
-              onClick={() => setIsOpen(false)}
-              aria-label="Close cart"
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
-            >
-              <Trash2 className="h-0 w-0" />
-              <span className="text-2xl leading-none">—</span>
-            </button>
-            <div className="flex flex-col items-center min-w-0">
-              <h2 className="text-lg font-bold text-foreground leading-tight">Your cart</h2>
+          <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 pb-3 pt-2 sm:pt-4">
+            <div className="w-9" />
+            <div className="flex min-w-0 flex-col items-center">
+              <SheetTitle className="text-lg font-extrabold leading-tight tracking-tight text-foreground">Your cart</SheetTitle>
               {marketName && (
-                <p className="text-xs text-muted-foreground truncate max-w-[200px]">{marketName}</p>
+                <p className="max-w-[200px] truncate text-xs text-muted-foreground">{marketName}</p>
               )}
             </div>
             <div className="w-9" />
           </div>
 
           {!cart || cart.items.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground px-6">
-              <ShoppingBag className="h-16 w-16 opacity-30" />
-              <p className="text-lg font-medium">Your cart is empty</p>
-              <p className="text-sm text-center">Add items from any market to get started</p>
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-primary">
+                <ShoppingBag className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <p className="text-lg font-bold text-foreground">Your cart is empty</p>
+              <p className="max-w-xs text-sm">Add items from any market to get started</p>
+              <Button
+                className="mt-2 rounded-xl"
+                onClick={() => { setIsOpen(false); navigate("/products"); }}
+              >
+                Start shopping
+              </Button>
             </div>
           ) : (
             <>
@@ -959,14 +982,14 @@ const CartDrawer = () => {
                           initial={{ opacity: 0, x: 20 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -20 }}
-                          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-2xl border border-border/70 bg-card p-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-shadow sm:flex sm:items-center sm:gap-3 sm:p-3 sm:hover:shadow-md"
+                          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-2xl border border-border/70 bg-card p-2.5 shadow-soft transition-shadow sm:flex sm:items-center sm:gap-3 sm:p-3 sm:hover:shadow-md"
                         >
                           {/* Image */}
                           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-20 sm:rounded-2xl">
                             {img ? (
                               <img src={img} alt={item.product_name} className="h-full w-full object-cover" />
                             ) : (
-                              <div className="flex h-full w-full items-center justify-center text-2xl">🛒</div>
+                              <div className="flex h-full w-full items-center justify-center bg-accent/60 text-primary"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></div>
                             )}
                           </div>
                           {/* Name + stepper */}
@@ -1020,6 +1043,14 @@ const CartDrawer = () => {
                                 {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Plus className="h-4 w-4" />}
                               </button>
                               <NoteButton itemId={item.id} initial={item.note || ""} onSave={updateNote} />
+                              <button
+                                onClick={() => removeItem(item.id)}
+                                aria-label="Remove item"
+                                disabled={isUpdatingQuantity}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 sm:hidden"
+                              >
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                              </button>
                             </div>
                           </div>
                           {/* Price + delete */}
@@ -1045,10 +1076,10 @@ const CartDrawer = () => {
               </div>
 
               {/* Footer */}
-              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(15,23,42,0.06)] sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
-                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/60 bg-card p-3 text-xs shadow-sm sm:space-y-2 sm:p-4 sm:text-sm">
+              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-soft sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
+                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/70 bg-card p-3 text-xs shadow-soft sm:space-y-2 sm:p-4 sm:text-sm">
                   <div className="flex min-w-0 items-center justify-between gap-2 text-muted-foreground">
-                    <span className="min-w-0">Subtotal ({itemCount} items)</span>
+                    <span className="min-w-0">Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</span>
                     <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{total.toLocaleString()} RWF</span>
                   </div>
                   {showCommissionToBuyer && buyerCommission > 0 && (
@@ -1081,7 +1112,7 @@ const CartDrawer = () => {
                 )}
                 <Button
                   size="lg"
-                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-[0_8px_20px_rgba(35,110,80,0.22)] transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
+                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-card transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
                   onClick={handleCheckout}
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
                 >
@@ -1099,10 +1130,10 @@ const CartDrawer = () => {
       {/* Checkout Dialog */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="flex max-h-[94dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col overflow-hidden rounded-2xl p-0 sm:max-h-[90dvh] sm:rounded-2xl">
-          <div className="shrink-0 border-b bg-background px-3 pb-3 pt-3 pr-12 sm:px-6 sm:pt-5 sm:pr-14">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-primary" />
+          <div className="shrink-0 border-b border-border/70 bg-background px-3 pb-3 pt-3 pr-12 sm:px-6 sm:pt-5 sm:pr-14">
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-primary"><ShoppingBag className="h-4 w-4" /></span>
               Checkout
             </DialogTitle>
             <DialogDescription>
@@ -1129,7 +1160,7 @@ const CartDrawer = () => {
             <section className="overflow-hidden rounded-xl border bg-card">
               <div className="border-b px-3 py-3 sm:px-4">
                 <h3 className="text-sm font-semibold leading-snug text-foreground sm:text-base">Order from: {marketName || "Market"}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">{cartItemCount} {cartItemCount === 1 ? "item" : "items"} in your cart</p>
+                <p className="mt-1 text-xs text-muted-foreground">{cartTotalQuantity} {cartTotalQuantity === 1 ? "item" : "items"} in your cart</p>
               </div>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground sm:px-4">
                 <span>Product</span>
@@ -1154,7 +1185,7 @@ const CartDrawer = () => {
                       </span>
                     </span>
                     <span className="whitespace-nowrap rounded-md bg-muted/70 px-2 py-1 text-right text-xs font-medium text-foreground sm:min-w-24 sm:bg-transparent sm:px-0 sm:text-sm">
-                      {(item.quantity * item.unit_quantity).toLocaleString()} {item.unit}
+                      {(item.quantity * item.unit_quantity).toLocaleString()} {pluralizeUnit(item.unit, item.quantity * item.unit_quantity)}
                     </span>
                   </div>
                 ))}
@@ -1361,7 +1392,7 @@ const CartDrawer = () => {
                                   const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id);
                                   return <li key={item.variation_id} className="list-inside list-disc text-xs">
                                     <span className="font-medium text-foreground">{cartItem?.product_name || "Product"}</span>
-                                    <span className="text-muted-foreground"> · {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {cartItem?.unit || "unit"}</span>
+                                    <span className="text-muted-foreground"> · {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {pluralizeUnit(cartItem?.unit || "unit", (cartItem?.unit_quantity || 1) * item.quantity)}</span>
                                   </li>;
                                 })}
                               </ul>}
@@ -1389,7 +1420,7 @@ const CartDrawer = () => {
                             <div className="space-y-2">
                               {group.items.map(item => {
                               const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id);
-                              return <div key={item.variation_id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm"><span className="min-w-0 font-medium">{cartItem?.product_name || "Product"}<span className="ml-1 font-normal text-muted-foreground">· {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {cartItem?.unit || "unit"}</span></span><span className="shrink-0 text-xs text-muted-foreground">Separate delivery</span></div>;
+                              return <div key={item.variation_id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm"><span className="min-w-0 font-medium">{cartItem?.product_name || "Product"}<span className="ml-1 font-normal text-muted-foreground">· {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {pluralizeUnit(cartItem?.unit || "unit", (cartItem?.unit_quantity || 1) * item.quantity)}</span></span><span className="shrink-0 text-xs text-muted-foreground">Separate delivery</span></div>;
                             })}
                             </div>
                             <p className="text-xs text-muted-foreground">{group.reason}</p>
@@ -1459,12 +1490,12 @@ const CartDrawer = () => {
             {checkoutStep === 2 && (
             <>
             {/* Order Summary */}
-            <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-5">
               <h4 className="font-semibold text-foreground">Order from: {marketName || "Market"}</h4>
               <p className="mb-3 mt-1 text-xs text-muted-foreground">Order summary</p>
               {cart?.items.map(item => (
                 <div key={item.id} className="flex items-start justify-between gap-3 border-t py-2.5 text-sm">
-                  <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{item.product_name}<span className="ml-1 text-xs text-muted-foreground">· {item.quantity} × {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}</span><span className="mt-1 block text-xs text-muted-foreground">Unit price: {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}</span></span>
+                  <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{item.product_name}{" "}<span className="text-xs text-muted-foreground">· {item.quantity} × {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{pluralizeUnit(item.unit, item.quantity * item.unit_quantity)}</span><span className="mt-1 block text-xs text-muted-foreground">Unit price: {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}</span></span>
                   <span className="shrink-0 text-right font-medium text-foreground"><span className="block text-[10px] font-normal text-muted-foreground">Line total</span>{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
                 </div>
               ))}
@@ -1487,7 +1518,7 @@ const CartDrawer = () => {
             </div>
 
             {/* Delivery recap */}
-            <div className="space-y-2 rounded-2xl border bg-card p-4 text-sm shadow-sm">
+            <div className="space-y-2 rounded-2xl border border-border/70 bg-card p-4 text-sm shadow-soft">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold text-foreground text-sm">Delivery details</h4>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCheckoutStep(1)}>Edit</Button>
@@ -1571,8 +1602,8 @@ const CartDrawer = () => {
           <DialogTitle className="sr-only">Order Placed</DialogTitle>
           <DialogDescription className="sr-only">Your order was placed and is awaiting payment confirmation.</DialogDescription>
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
-              <CheckCircle2 className="h-8 w-8 text-amber-600" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent">
+              <CheckCircle2 className="h-8 w-8 text-primary" />
             </div>
             <h3 className="text-xl font-bold text-foreground">Order Placed!</h3>
             <p className="text-sm text-muted-foreground">

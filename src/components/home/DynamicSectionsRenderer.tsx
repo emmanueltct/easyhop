@@ -36,7 +36,7 @@ const Card = ({ s, type }: { s: Section; type: string }) => {
   const showStars = type !== "partners";
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10">
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-5 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-lift">
       {/* Decorative quote watermark */}
       <Quote className="absolute -right-2 -top-2 h-16 w-16 rotate-180 text-primary/5 transition-colors group-hover:text-primary/10" />
 
@@ -45,11 +45,11 @@ const Card = ({ s, type }: { s: Section; type: string }) => {
           <img
             src={s.image_url}
             alt={s.title}
-            className="h-12 w-12 rounded-full border-2 border-primary/20 object-cover"
+            className="h-12 w-12 rounded-full border-2 border-primary/15 object-cover"
             loading="lazy"
           />
         ) : (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-primary">
             {initials(author) || <Quote className="h-5 w-5" />}
           </div>
         )}
@@ -59,7 +59,7 @@ const Card = ({ s, type }: { s: Section; type: string }) => {
           {showStars && (
             <div className="mt-0.5 flex gap-0.5" aria-label="5 star review">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Star key={i} className="h-3 w-3 fill-amber-400 text-amber-400" />
+                <Star key={i} className="h-3 w-3 fill-secondary text-secondary" />
               ))}
             </div>
           )}
@@ -132,20 +132,20 @@ const SectionGroup = ({ type, items }: { type: string; items: Section[] }) => {
   const resume = () => { setTimeout(() => { pausedRef.current = false; }, 1500); };
 
   return (
-    <section className="container py-10">
+    <section className="container py-10 sm:py-14">
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="mb-6 flex items-end justify-between gap-3"
+        className="mb-6 flex flex-wrap items-end justify-between gap-3 sm:mb-8"
       >
         <div>
-          <div className="mb-1 flex items-center gap-2">
-            <span className="h-1 w-8 rounded-full bg-primary" />
-            <span className="h-1 w-3 rounded-full bg-primary/40" />
+          <div className="mb-2 flex items-center gap-2" aria-hidden="true">
+            <span className="h-1.5 w-6 rounded-full bg-primary" />
+            <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
           </div>
-          <h2 className="text-2xl font-bold text-foreground md:text-3xl">{meta.heading}</h2>
-          {meta.subheading && <p className="mt-1 text-sm text-muted-foreground">{meta.subheading}</p>}
+          <h2 className="text-balance text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">{meta.heading}</h2>
+          {meta.subheading && <p className="mt-1.5 text-sm text-muted-foreground sm:text-[15px]">{meta.subheading}</p>}
         </div>
         {autoSlide && (
           <div className="hidden gap-1.5 md:flex">

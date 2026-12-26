@@ -18,18 +18,24 @@ interface Msg {
 const STORAGE_KEY = "sokofresh.support.btn.pos";
 const BTN_SIZE = 56;
 
+const bottomInset = (width: number) => (width < 768 ? 96 : 20);
+
 const SupportChatWidget = () => {
   const { user } = useAuth();
   const { isOpen: cartOpen } = useCart();
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window === "undefined") return { x: 20, y: 100 };
+    const defaultY = window.innerHeight - BTN_SIZE - bottomInset(window.innerWidth);
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        return { x: saved.x, y: Math.min(saved.y, defaultY) };
+      }
     } catch {}
     return {
       x: window.innerWidth - BTN_SIZE - 20,
-      y: window.innerHeight - BTN_SIZE - 20,
+      y: defaultY,
     };
   });
   const [open, setOpen] = useState(false);
@@ -44,7 +50,7 @@ const SupportChatWidget = () => {
   // Clamp position to viewport on resize
   const clamp = useCallback((x: number, y: number) => {
     const w = window.innerWidth - BTN_SIZE - 8;
-    const h = window.innerHeight - BTN_SIZE - 8;
+    const h = window.innerHeight - BTN_SIZE - (window.innerWidth < 768 ? 88 : 8);
     return { x: Math.max(8, Math.min(w, x)), y: Math.max(8, Math.min(h, y)) };
   }, []);
 

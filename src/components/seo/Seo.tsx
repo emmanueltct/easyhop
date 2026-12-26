@@ -24,7 +24,7 @@ const toAbsolute = (u?: string | null) => {
 
 const Seo = ({
   title,
-  description = "SokoFresh — fresh food and goods from your local markets, delivered to your door.",
+  description = "SokoFresh — Fresher, cheaper, closer to you. Fresh food and goods from your local markets, delivered to your door.",
   path,
   image,
   imageAlt,

@@ -10,10 +10,10 @@ const VillageShopCTA = () => {
     <Button
       asChild
       size="lg"
-      className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-base font-semibold px-8"
+      className="rounded-2xl text-base font-semibold"
     >
       <Link to="/village">
-        <Home className="mr-2 h-5 w-5" /> Shop in Your Village
+        <Home className="h-5 w-5" aria-hidden="true" /> Shop in Your Village
       </Link>
     </Button>
   );

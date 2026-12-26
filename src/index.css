@@ -1,86 +1,107 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
 @layer base {
   :root {
-    --background: 120 14% 98%;
-    --foreground: 147 36% 15%;
+    /* SokoFresh core palette — deep green, fresh green, white, soft green-tinted neutrals */
+    --background: 140 25% 99%;
+    --foreground: 150 32% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 147 36% 15%;
+    --card-foreground: 150 32% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 195 50% 15%;
+    --popover-foreground: 150 32% 12%;
 
-    --primary: 141 86% 19%;
-    --primary-foreground: 40 33% 98%;
+    --primary: 145 86% 19%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 126 51% 47%;
+    --secondary: 128 52% 47%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 40 20% 94%;
-    --muted-foreground: 145 10% 43%;
+    --muted: 140 18% 95%;
+    --muted-foreground: 150 10% 38%;
 
-    --accent: 126 51% 47%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 130 50% 93%;
+    --accent-foreground: 145 75% 17%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 69% 47%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 40 15% 89%;
-    --input: 40 15% 89%;
-    --ring: 141 86% 19%;
+    --border: 140 16% 88%;
+    --input: 140 16% 85%;
+    --ring: 145 86% 22%;
 
-    --radius: 0.75rem;
+    --radius: 0.875rem;
 
-    --market-green: 141 86% 19%;
-    --market-amber: 40 80% 55%;
-    --market-brown: 195 50% 15%;
-    --market-cream: 40 33% 98%;
-    --market-warm: 25 60% 52%;
-    --market-leaf: 142 50% 42%;
+    /* Brand scale */
+    --brand-deep: 145 86% 19%;
+    --brand-fresh: 128 52% 47%;
+    --brand-citrus: 38 92% 55%;
+    --brand-mint: 130 50% 93%;
+    --brand-ink: 150 32% 12%;
+    --brand-surface: 140 25% 97%;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 153 40% 30%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 40 20% 94%;
-    --sidebar-accent-foreground: 195 50% 15%;
-    --sidebar-border: 40 15% 89%;
-    --sidebar-ring: 153 40% 30%;
+    /* Legacy aliases kept for existing utilities and charts */
+    --market-green: 145 86% 19%;
+    --market-leaf: 128 52% 47%;
+    --market-amber: 128 52% 47%;
+    --market-brown: 150 32% 12%;
+    --market-cream: 140 25% 99%;
+    --market-warm: 145 70% 24%;
+
+    --sidebar-background: 140 25% 99%;
+    --sidebar-foreground: 150 32% 12%;
+    --sidebar-primary: 145 86% 19%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 130 50% 93%;
+    --sidebar-accent-foreground: 145 75% 17%;
+    --sidebar-border: 140 16% 88%;
+    --sidebar-ring: 145 86% 22%;
   }
 
   .dark {
-    --background: 195 50% 8%;
-    --foreground: 40 33% 95%;
-    --card: 195 40% 12%;
-    --card-foreground: 40 33% 95%;
-    --popover: 195 40% 12%;
-    --popover-foreground: 40 33% 95%;
-    --primary: 153 45% 45%;
-    --primary-foreground: 195 50% 8%;
-    --secondary: 40 40% 30%;
-    --secondary-foreground: 40 33% 95%;
-    --muted: 195 30% 18%;
-    --muted-foreground: 40 15% 65%;
-    --accent: 40 70% 50%;
-    --accent-foreground: 195 50% 8%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 195 30% 20%;
-    --input: 195 30% 20%;
-    --ring: 153 45% 45%;
-    --sidebar-background: 195 50% 8%;
-    --sidebar-foreground: 40 33% 95%;
-    --sidebar-primary: 153 45% 45%;
-    --sidebar-primary-foreground: 195 50% 8%;
-    --sidebar-accent: 195 30% 18%;
-    --sidebar-accent-foreground: 40 33% 95%;
-    --sidebar-border: 195 30% 20%;
-    --sidebar-ring: 153 45% 45%;
+    --background: 150 30% 7%;
+    --foreground: 130 25% 95%;
+    --card: 150 24% 11%;
+    --card-foreground: 130 25% 95%;
+    --popover: 150 24% 11%;
+    --popover-foreground: 130 25% 95%;
+    --primary: 128 52% 47%;
+    --primary-foreground: 150 32% 8%;
+    --secondary: 145 70% 26%;
+    --secondary-foreground: 130 25% 95%;
+    --muted: 150 18% 17%;
+    --muted-foreground: 140 12% 70%;
+    --accent: 150 20% 18%;
+    --accent-foreground: 130 25% 95%;
+    --destructive: 0 62% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 150 16% 20%;
+    --input: 150 16% 22%;
+    --ring: 128 52% 47%;
+    --brand-deep: 145 70% 26%;
+    --brand-fresh: 128 52% 47%;
+    --brand-citrus: 38 92% 58%;
+    --brand-mint: 150 20% 18%;
+    --brand-ink: 130 25% 95%;
+    --brand-surface: 150 24% 10%;
+    --sidebar-background: 150 30% 7%;
+    --sidebar-foreground: 130 25% 95%;
+    --sidebar-primary: 128 52% 47%;
+    --sidebar-primary-foreground: 150 32% 8%;
+    --sidebar-accent: 150 20% 18%;
+    --sidebar-accent-foreground: 130 25% 95%;
+    --sidebar-border: 150 16% 20%;
+    --sidebar-ring: 128 52% 47%;
   }
 }
 
@@ -89,30 +110,89 @@
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply tracking-tight;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: hsl(var(--brand-fresh) / 0.28);
+    color: hsl(var(--brand-ink));
+  }
+
+  :focus-visible {
+    outline: none;
   }
 }
 
 @layer utilities {
   .gradient-hero {
-    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--market-leaf)) 50%, hsl(var(--market-amber)) 100%);
+    background: linear-gradient(135deg, hsl(var(--brand-deep)) 0%, hsl(145 70% 24%) 48%, hsl(var(--brand-fresh)) 100%);
   }
 
   .gradient-warm {
-    background: linear-gradient(135deg, hsl(var(--market-warm)) 0%, hsl(var(--market-amber)) 100%);
+    background: linear-gradient(135deg, hsl(var(--brand-fresh)) 0%, hsl(var(--brand-deep)) 100%);
   }
 
   .glass {
-    backdrop-filter: blur(12px);
-    background: hsl(var(--background) / 0.8);
+    background: hsl(0 0% 100% / 0.82);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
   }
 
   .shadow-market {
-    box-shadow: 0 4px 24px -4px hsl(var(--primary) / 0.12);
+    box-shadow: 0 1px 2px hsl(var(--brand-ink) / 0.04), 0 10px 30px -14px hsl(var(--brand-deep) / 0.2);
   }
 
   .shadow-card-hover {
-    box-shadow: 0 12px 32px -8px hsl(var(--primary) / 0.18);
+    box-shadow: 0 2px 6px hsl(var(--brand-ink) / 0.05), 0 22px 44px -18px hsl(var(--brand-deep) / 0.3);
+  }
+
+  .shadow-soft {
+    box-shadow: 0 1px 2px hsl(var(--brand-ink) / 0.04), 0 6px 18px -10px hsl(var(--brand-deep) / 0.16);
+  }
+
+  .shadow-lift {
+    box-shadow: 0 2px 6px hsl(var(--brand-ink) / 0.05), 0 20px 40px -18px hsl(var(--brand-deep) / 0.26);
+  }
+
+  .scrollbar-hide,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .surface-tint {
+    background: hsl(var(--brand-surface));
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
   }
 }

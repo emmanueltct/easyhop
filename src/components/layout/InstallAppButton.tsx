@@ -17,7 +17,7 @@ export default function InstallAppButton() {
 
   const handleClick = async () => {
     if (showIOSSafariInstructions) {
-      toast.info("Add E-SOKO to your Home Screen", {
+      toast.info("Add SokoFresh to your Home Screen", {
         description: "In Safari, tap Share, then choose Add to Home Screen.",
       });
       return;
@@ -25,7 +25,7 @@ export default function InstallAppButton() {
 
     const res = await promptInstall();
     if (res.ok) {
-      toast.success("E-SOKO installed");
+      toast.success("SokoFresh installed");
     } else if (res.reason === "unavailable") {
       toast.info("Install not available", {
         description: "Use your browser's menu to add this app to your device.",
@@ -49,7 +49,7 @@ export default function InstallAppButton() {
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="max-w-[220px]">
-          <p className="text-xs">Install E-SOKO for quick access from your device.</p>
+          <p className="text-xs">Install SokoFresh for quick access from your device.</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
