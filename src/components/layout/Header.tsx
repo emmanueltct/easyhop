@@ -296,7 +296,7 @@ const Header = () => {
         <div className="container flex h-9 items-center justify-between gap-4 text-xs">
           <p className="flex items-center gap-2 font-medium">
             <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-            Fresh picks from Rwanda&apos;s local markets, delivered to your door
+            Fresher • Cheaper • Closer to you — fresh picks from Rwanda&apos;s local markets, delivered to your door
           </p>
           <Link to="/markets" className="inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-90">
             Explore markets <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

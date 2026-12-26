@@ -11,7 +11,7 @@
 
 @layer base {
   :root {
-    /* E-SOKO core palette — deep green, fresh green, white, soft green-tinted neutrals */
+    /* SokoFresh core palette — deep green, fresh green, white, soft green-tinted neutrals */
     --background: 140 25% 99%;
     --foreground: 150 32% 12%;
 

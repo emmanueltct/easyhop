@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Lock, Eye, EyeOff, MapPin } from "lucide-react";
+import { Lock, Eye, EyeOff } from "lucide-react";
+import BrandLogo from "@/components/shared/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,12 +73,7 @@ const ResetPassword = () => {
         className="w-full max-w-md"
       >
         <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <MapPin className="h-6 w-6 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold text-foreground">E-SOKO</span>
-          </div>
+          <BrandLogo className="mb-4" />
           <h1 className="mt-4 text-2xl font-bold text-foreground">Set new password</h1>
         </div>
 

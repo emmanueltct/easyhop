@@ -87,7 +87,7 @@ const MarketDetail = () => {
         title={market.name}
         description={
           market.description ||
-          `Shop fresh items from ${market.name} on E-SOKO — ${products.length} products from ${sellerIds.size} sellers.`
+          `Shop fresh items from ${market.name} on SokoFresh — ${products.length} products from ${sellerIds.size} sellers.`
         }
         path={`/markets/${market.id}`}
         image={market.image_url || undefined}

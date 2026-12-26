@@ -15,7 +15,7 @@ const Markets = () => {
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <Seo
         title="Local Markets"
-        description="Browse and shop fresh produce from your favourite local markets on E-SOKO."
+        description="Browse and shop fresh produce from your favourite local markets on SokoFresh."
         path="/markets"
         jsonLd={{
           "@context": "https://schema.org",
@@ -53,7 +53,7 @@ const Markets = () => {
             className="mt-6"
             icon={Store}
             title="No markets available yet"
-            description="New markets will appear here as soon as they open on E-SOKO."
+            description="New markets will appear here as soon as they open on SokoFresh."
           />
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

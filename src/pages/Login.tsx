@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, Home } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Home } from "lucide-react";
 import { useMarkets } from "@/hooks/useMarkets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Seo from "@/components/seo/Seo";
+import BrandLogo from "@/components/shared/BrandLogo";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -66,7 +67,7 @@ const Login = () => {
     <div className="flex min-h-screen">
       <Seo
         title="Sign in"
-        description="Sign in to E-SOKO to shop fresh produce from local markets."
+        description="Sign in to SokoFresh to shop fresh produce from local markets."
         path="/login"
         noindex
       />
@@ -95,12 +96,11 @@ const Login = () => {
           transition={{ duration: 0.8 }}
           className="relative z-10 text-center text-primary-foreground"
         >
-          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-primary-foreground/20 backdrop-blur-sm">
-            {/* <Leaf className="h-10 w-10" /> */}
-             <img
-              src="/sokofresh_favicon.ico"
-              alt="Logo"
-              className="h-full w-full object-cover p-2"
+          <div className="mx-auto mb-8 inline-flex rounded-2xl bg-primary-foreground px-5 py-3 shadow-lift">
+            <img
+              src="/sokofresh-logo.png"
+              alt="SokoFresh — Fresher, cheaper, closer to you"
+              className="h-12 w-auto sm:h-14"
             />
           </div>
           <h2 className="text-4xl font-extrabold leading-tight">
@@ -131,12 +131,7 @@ const Login = () => {
           className="w-full max-w-md"
         >
           <div className="mb-2 flex items-center justify-between">
-            <Link to="/" className="inline-flex items-center gap-2.5 group">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
-                <Leaf className="h-5 w-5 text-primary-foreground" />
-              </div>
-              <span className="text-2xl font-extrabold text-foreground tracking-tight">E-SOKO</span>
-            </Link>
+            <BrandLogo className="transition-transform hover:scale-[1.02]" />
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
               <Link to="/"><Home className="h-4 w-4" /> Home</Link>
             </Button>

@@ -160,7 +160,7 @@ const ProductDetail = () => {
         description={
           (product.description && product.description.trim().length > 0
             ? product.description
-            : `${product.name} available on E-SOKO${market?.name ? ` from ${market.name}` : ""}. Order fresh, delivered to your door.`)
+            : `${product.name} available on SokoFresh${market?.name ? ` from ${market.name}` : ""}. Order fresh, delivered to your door.`)
         }
         path={`/products/${product.id}`}
         image={product.image_url || undefined}
@@ -183,10 +183,10 @@ const ProductDetail = () => {
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.name,
-          description: product.description || `${product.name} on E-SOKO`,
+          description: product.description || `${product.name} on SokoFresh`,
           image: product.image_url ? [product.image_url] : undefined,
           category: product.category,
-          brand: { "@type": "Brand", name: market?.name || "E-SOKO" },
+          brand: { "@type": "Brand", name: market?.name || "SokoFresh" },
           offers: variation
             ? {
                 "@type": "Offer",
@@ -504,7 +504,7 @@ const ProductDetail = () => {
                       const url = `https://sokofresh.rw/products/${product.id}`;
                       const shareData = {
                         title: product.name,
-                        text: product.description || `${product.name} on E-SOKO`,
+                        text: product.description || `${product.name} on SokoFresh`,
                         url,
                       };
                       try {

@@ -14,7 +14,7 @@ interface Section {
 
 const SECTION_META: Record<string, { heading: string; subheading: string }> = {
   partners: { heading: "Trusted Partners", subheading: "Working with the best to serve you" },
-  clients: { heading: "Happy Clients", subheading: "Real people, real love for E-SOKO" },
+  clients: { heading: "Happy Clients", subheading: "Real people, real love for SokoFresh" },
   testimonials: { heading: "What Customers Say", subheading: "Hear it from them" },
 };
 

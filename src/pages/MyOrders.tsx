@@ -176,7 +176,7 @@ const MyOrders = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-background pb-20 md:pb-0">
-      <Seo title="My Orders" description="Track and confirm your E-SOKO orders." path="/my-orders" noindex />
+      <Seo title="My Orders" description="Track and confirm your SokoFresh orders." path="/my-orders" noindex />
       <Header />
       <main className="container flex-1 py-6 sm:py-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>

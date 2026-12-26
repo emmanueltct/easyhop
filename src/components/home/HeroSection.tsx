@@ -20,16 +20,16 @@ const HeroSection = () => {
     <section className="bg-background pt-4 sm:pt-6">
       <div className="container">
         <div className="relative overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-card sm:rounded-[2rem]">
-          <div className="grid items-center gap-8 p-5 sm:p-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:p-12">
+          <div className="grid grid-cols-1 items-center gap-8 p-5 sm:p-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:p-12">
             <motion.div
-              className="relative z-10"
+              className="relative z-10 min-w-0"
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                <span className="h-2 w-2 rounded-full bg-secondary" aria-hidden="true" />
-                Fresh picks from Rwanda
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-primary sm:text-[11px] sm:tracking-[0.16em]">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-secondary" aria-hidden="true" />
+                Fresher • Cheaper • Closer to you
               </span>
 
               <h1 className="mt-4 text-balance text-[2.4rem] font-extrabold leading-[1.03] tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[3.55rem]">
@@ -91,7 +91,7 @@ const HeroSection = () => {
             </motion.div>
 
             <motion.div
-              className="relative"
+              className="relative min-w-0"
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}

@@ -101,8 +101,8 @@ const Products = () => {
   const activeCategory = categories.find((c) => c.id === selectedCategory);
   const seoTitle = activeCategory ? `${activeCategory.name} — Products` : "All Products";
   const seoDesc = activeCategory
-    ? `Browse ${activeCategory.name.toLowerCase()} from all local markets on E-SOKO.`
-    : "Browse all fresh products available from local markets on E-SOKO.";
+    ? `Browse ${activeCategory.name.toLowerCase()} from all local markets on SokoFresh.`
+    : "Browse all fresh products available from local markets on SokoFresh.";
   const seoImage = (activeCategory as any)?.image_url || undefined;
   const hasActiveFilters = selectedCategory !== "all" || selectedMarket !== "all" || query.trim() !== "";
 

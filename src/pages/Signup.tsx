@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Leaf, User, ShoppingBasket, Truck, Store, Phone, Home } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, User, ShoppingBasket, Truck, Store, Phone, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { lovable } from "@/integrations/lovable/index";
+import BrandLogo from "@/components/shared/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 
 const Signup = () => {
@@ -120,12 +121,16 @@ const Signup = () => {
           transition={{ duration: 0.8 }}
           className="relative z-10 text-primary-foreground max-w-md"
         >
-          <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-foreground/15 backdrop-blur-sm">
-            <Leaf className="h-8 w-8" />
+          <div className="mb-8 inline-flex rounded-2xl bg-primary-foreground px-5 py-3 shadow-lift">
+            <img
+              src="/sokofresh-logo.png"
+              alt="SokoFresh — Fresher, cheaper, closer to you"
+              className="h-12 w-auto sm:h-14"
+            />
           </div>
           <h2 className="text-4xl font-extrabold leading-tight">
             Join the <br />
-            <span className="text-accent">E-SOKO</span> <br />
+            <span className="text-accent">SokoFresh</span> <br />
             Community
           </h2>
           <p className="mt-4 text-lg text-primary-foreground/75">
@@ -169,12 +174,7 @@ const Signup = () => {
           </div>
 
           {/* Logo */}
-          <Link to="/" className="mb-2 inline-flex items-center gap-2.5 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-market transition-transform group-hover:scale-105">
-              <Leaf className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-extrabold text-foreground tracking-tight">E-SOKO</span>
-          </Link>
+          <BrandLogo className="mb-2 transition-transform hover:scale-[1.02]" />
 
           <h1 className="mt-6 text-3xl font-bold text-foreground">Create your account</h1>
           <p className="mt-1 text-muted-foreground">Start shopping from local markets today</p>

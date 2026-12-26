@@ -12,10 +12,10 @@ import Seo from "@/components/seo/Seo";
 const Index = () => (
   <div className="min-h-screen bg-background pb-20 md:pb-0">
     <Seo
-      title="E-SOKO — Fresh groceries from Rwanda's local markets"
+      title="SokoFresh — Fresh groceries from Rwanda's local markets"
       description="Shop fresh produce, meat and groceries from Rwanda's local markets. Convenient delivery, clear prices and trusted local sellers."
       path="/"
-      jsonLd={{ "@context": "https://schema.org", "@type": "WebSite", name: "E-SOKO", url: "https://sokofresh.rw" }}
+      jsonLd={{ "@context": "https://schema.org", "@type": "WebSite", name: "SokoFresh", url: "https://sokofresh.rw" }}
     />
     <Header />
     <main>

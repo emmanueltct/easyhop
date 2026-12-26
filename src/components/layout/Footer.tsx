@@ -9,7 +9,7 @@ const Footer = () => (
         <div>
           <BrandLogo variant="light" className="mb-4" />
           <p className="max-w-sm text-sm leading-relaxed text-primary-foreground/75">
-            Connecting you to the freshest local produce from markets across Rwanda — picked with care by trusted sellers and delivered to your door.
+            Fresher, cheaper, closer to you. Connecting you to the freshest local produce from markets across Rwanda — picked with care by trusted sellers and delivered to your door.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/10 px-3 py-1.5 text-xs font-medium text-primary-foreground/90">
@@ -61,7 +61,7 @@ const Footer = () => (
       </div>
 
       <div className="mt-10 flex flex-col gap-2 border-t border-primary-foreground/15 pt-6 text-xs text-primary-foreground/65 sm:flex-row sm:items-center sm:justify-between">
-        <span>© 2026 E-SOKO. All rights reserved.</span>
+        <span>© 2026 SokoFresh. All rights reserved.</span>
         <span className="inline-flex items-center gap-1.5">
           <MapPin className="h-3.5 w-3.5 text-secondary" aria-hidden="true" /> Kigali, Rwanda
         </span>

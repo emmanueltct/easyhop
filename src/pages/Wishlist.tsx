@@ -119,7 +119,7 @@ const Wishlist = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
-      <Seo title="Wishlist" description="Your saved E-SOKO items." path="/wishlist" noindex />
+      <Seo title="Wishlist" description="Your saved SokoFresh items." path="/wishlist" noindex />
       <Header />
       <main className="container py-6 sm:py-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
