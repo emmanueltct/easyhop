@@ -11,14 +11,14 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus, UserRound, UserRoundPlus, Store, Truck, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { useCommissionCalculator, commissionModeLabels, scopeLabels, getCalculationMethodLabel } from "@/hooks/useCommissionCalculator";
+import { useCommissionCalculator } from "@/hooks/useCommissionCalculator";
 import { notifyEvent, shortOrderId } from "@/lib/notify";
 import { useShopStatus } from "@/hooks/useShopStatus";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
@@ -34,6 +34,35 @@ interface SavedAddress {
   description: string;
   lat: number;
   lng: number;
+}
+
+interface TransportOption {
+  available: boolean;
+  message?: string;
+  mode_id: string;
+  mode_name?: string;
+  image_url?: string | null;
+  description?: string;
+  delivery_mode?: "calculated" | "negotiable";
+  distance_cost?: number;
+  weight_cost?: number;
+  volume_cost?: number;
+  legacy_quantity_cost?: number;
+  transport_fee?: number;
+  weight_kg?: number;
+  volume_liters?: number;
+  max_weight_kg?: number | null;
+  max_volume_liters?: number | null;
+  free_delivery?: boolean;
+  base_fee?: number;
+  handling_fee?: number;
+  per_trip_fee?: number;
+  trip_count?: number;
+  quantity_range_fee?: number;
+  quantity_strategy?: "legacy" | "primary_unit" | "sum_unit_ranges" | "highest_unit_range";
+  unit_quantities?: Record<string, number>;
+  main_transport_fee?: number;
+  additional_transports?: { group_key: string; reason: string; mode_id: string; mode_name?: string; image_url?: string | null; selection_required?: boolean; items: { variation_id: string; quantity: number }[]; transport_fee?: number; trip_count?: number; model_options?: { mode_id: string; mode_name: string; image_url?: string | null; description?: string; max_weight_kg?: number | null; max_volume_liters?: number | null; available: boolean; message?: string; delivery_mode?: "calculated" | "negotiable"; transport_fee?: number; trip_count?: number; weight_kg?: number; volume_liters?: number }[] }[];
 }
 
 function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -66,12 +95,12 @@ const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: stri
       <PopoverContent className="w-80 p-3" align="end">
         <Label className="text-xs font-semibold">{initial ? "Edit note" : "Add note for vendor"}</Label>
         <p className="text-[10px] text-muted-foreground mt-0.5">
-          Tell the seller anything specific about this item — max {MAX_WORDS} words.
+          Tell the seller anything specific about this item max {MAX_WORDS} words.
         </p>
         <Textarea
           value={val}
           onChange={(e) => setVal(e.target.value.slice(0, 2400))}
-          placeholder="e.g. choose ripe ones, deliver in a plastic bag…"
+          placeholder="e.g. choose ripe ones, deliver in a plastic bag..."
           rows={4}
           className={`mt-2 text-sm ${over ? "border-destructive focus-visible:ring-destructive" : ""}`}
         />
@@ -107,7 +136,7 @@ const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: stri
 
 const CartDrawer = () => {
   const navigate = useNavigate();
-  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updateNote, removeItem, clearCart } = useCart();
+  const { cart, isOpen, setIsOpen, itemCount, total, updateQuantity, updatingCartItemIds, updateNote, removeItem, clearCart } = useCart();
   const { status: shopStatus } = useShopStatus();
   const { user } = useAuth();
   type FulfillmentType = "deliver_self" | "deliver_other" | "self_pickup";
@@ -124,6 +153,7 @@ const CartDrawer = () => {
   const [deliveryMode, setDeliveryMode] = useState<"saved" | "current" | "new">("saved");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryDescription, setDeliveryDescription] = useState("");
+  const [additionalDeliveryInstructions, setAdditionalDeliveryInstructions] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
@@ -135,15 +165,18 @@ const CartDrawer = () => {
   const [newAddressLabel, setNewAddressLabel] = useState("");
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
-  const [transportRules, setTransportRules] = useState<any[]>([]);
+  const [transportOptions, setTransportOptions] = useState<TransportOption[]>([]);
+  const [selectedTransportModeId, setSelectedTransportModeId] = useState("");
+  const [transportPlanAcknowledged, setTransportPlanAcknowledged] = useState(false);
+  const [transportOptionsError, setTransportOptionsError] = useState<string | null>(null);
+  const [transportOptionsLoading, setTransportOptionsLoading] = useState(false);
+  const [updatingTransportGroup, setUpdatingTransportGroup] = useState<string | null>(null);
   const [sellerMap, setSellerMap] = useState<Record<string, string>>({});
+  const [sellerLockMessages, setSellerLockMessages] = useState<Record<string, string>>({});
   const { calculateCommission, loading: commissionLoading } = useCommissionCalculator();
 
   useEffect(() => {
-    Promise.all([
-      supabase.from("platform_fees").select("*").limit(1).single(),
-      supabase.from("transport_quantity_rules").select("*").order("min_qty", { ascending: true }),
-    ]).then(([{ data: feesData }, { data: rulesData }]) => {
+    supabase.from("platform_fees").select("*").limit(1).single().then(({ data: feesData }) => {
       if (feesData) setFees({
         delivery_mode: (feesData as any).delivery_mode || "calculated",
         delivery_base_price: (feesData as any).delivery_base_price || 1500,
@@ -152,7 +185,6 @@ const CartDrawer = () => {
         min_order_amount: (feesData as any).min_order_amount || 0,
         free_delivery_threshold: Number((feesData as any).free_delivery_threshold || 0),
       });
-      setTransportRules(rulesData || []);
     });
   }, []);
 
@@ -186,6 +218,27 @@ const CartDrawer = () => {
       }
     }
   }, [cart?.market_id, cart?.items.length]);
+
+  useEffect(() => {
+    const sellerIds = [...new Set(Object.values(sellerMap))];
+    if (sellerIds.length === 0) {
+      setSellerLockMessages({});
+      return;
+    }
+    let active = true;
+    (supabase as any).from("cart_purchase_locks").select("seller_id, message").in("seller_id", sellerIds)
+      .then(({ data, error }: any) => {
+        if (!active) return;
+        if (error) {
+          setSellerLockMessages({});
+          return;
+        }
+        const messages: Record<string, string> = {};
+        (data || []).forEach((lock: any) => { messages[lock.seller_id] = lock.message; });
+        setSellerLockMessages(messages);
+      });
+    return () => { active = false; };
+  }, [sellerMap]);
 
   // Fetch saved addresses
   useEffect(() => {
@@ -234,30 +287,106 @@ const CartDrawer = () => {
     }
   }, [deliveryLat, deliveryLng, cart?.market_id]);
 
-  // Calculate distance-based transport
-  const calculateDistanceCost = () => {
-    if (fees.delivery_mode === "negotiable") return 0;
-    if (distanceKm <= 0) return 0;
-    const baseKm = Number(fees.delivery_base_km);
-    if (distanceKm <= baseKm) return fees.delivery_base_price;
-    return fees.delivery_base_price + Math.round((distanceKm - baseKm) * fees.delivery_extra_per_km);
+  useEffect(() => {
+    let cancelled = false;
+    const loadTransportOptions = async () => {
+      if (!quoteId || !cart?.market_id) { setTransportOptions([]); setSelectedTransportModeId(""); setTransportOptionsError(null); setTransportOptionsLoading(false); return; }
+      const snapshot = cart.items.map(item => ({ variation_id: item.variation_id, quantity: item.quantity }));
+      setTransportOptionsLoading(true);
+      try {
+        const { data, error } = await supabase.rpc("get_transport_options", {
+          p_market_id: cart.market_id, p_quote_id: quoteId, p_subtotal: total, p_cart_snapshot: snapshot,
+          p_transport_selections: {},
+        });
+        if (cancelled) return;
+        if (error) { setTransportOptions([]); setTransportOptionsError(error.message); return; }
+        const options = Array.isArray(data) ? data as unknown as TransportOption[] : [];
+        setTransportPlanAcknowledged(false);
+        setTransportOptions(options);
+        setTransportOptionsError(null);
+        setSelectedTransportModeId(current => options.some(o => o.mode_id === current && o.available)
+          ? current : options.find(o => o.available)?.mode_id || "");
+      } catch (error) {
+        if (!cancelled) {
+          setTransportOptions([]);
+          setTransportOptionsError(error instanceof Error ? error.message : "Could not load delivery choices. Please retry your address.");
+        }
+      } finally {
+        if (!cancelled) setTransportOptionsLoading(false);
+      }
+    };
+    void loadTransportOptions();
+    return () => { cancelled = true; };
+  }, [quoteId, cart?.market_id, cart?.items, total]);
+
+  const selectedTransportOption = transportOptions.find(o => o.mode_id === selectedTransportModeId && o.available);
+  const freeDeliveryActive = Boolean(selectedTransportOption?.free_delivery);
+  const negotiableDelivery = fulfillmentType !== "self_pickup" && selectedTransportOption?.delivery_mode === "negotiable";
+  const additionalPlanGroups = selectedTransportOption?.additional_transports?.filter(group => group.group_key !== "main") || [];
+  const productTransportSelectionPending = additionalPlanGroups.some(group => group.selection_required);
+  const transportFee = negotiableDelivery ? 0 : Number(selectedTransportOption?.transport_fee || 0);
+
+  const chooseProductTransport = async (groupKey: string, modeId: string) => {
+    if (!cart || !quoteId || !selectedTransportOption) return;
+    const selections = Object.fromEntries(
+      (selectedTransportOption.additional_transports || [])
+        .filter(group => group.group_key !== "main")
+        .filter(group => !group.selection_required)
+        .map(group => [group.group_key, group.mode_id]),
+    );
+    selections[groupKey] = modeId;
+    setUpdatingTransportGroup(groupKey);
+    try {
+      const { data, error } = await supabase.rpc("get_transport_options", {
+        p_market_id: cart.market_id,
+        p_quote_id: quoteId,
+        p_subtotal: total,
+        p_cart_snapshot: cart.items.map(item => ({ variation_id: item.variation_id, quantity: item.quantity })),
+        p_transport_selections: selections,
+      });
+      if (error) throw error;
+      const options = Array.isArray(data) ? data as unknown as TransportOption[] : [];
+      const updatedOption = options.find(option => option.mode_id === selectedTransportModeId);
+      if (!updatedOption?.available) throw new Error(updatedOption?.message || "That transport model cannot carry this product group.");
+      setTransportOptions(options);
+      setTransportPlanAcknowledged(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update the product-specific transport.");
+    } finally {
+      setUpdatingTransportGroup(null);
+    }
   };
 
-  // Calculate quantity-based transport fee
-  const calculateQuantityFee = () => {
-    if (!cart || transportRules.length === 0) return 0;
-    const totalQty = cart.items.reduce((s, i) => s + i.quantity * i.unit_quantity, 0);
-    const match = transportRules.find((r: any) => totalQty >= Number(r.min_qty) && totalQty <= Number(r.max_qty));
-    return match ? Number(match.extra_cost) : 0;
+  const chooseMainTransport = async (modeId: string) => {
+    if (!cart || !quoteId) return;
+    const currentOption = transportOptions.find(option => option.mode_id === selectedTransportModeId);
+    const selections = Object.fromEntries((currentOption?.additional_transports || [])
+      .filter(group => group.group_key !== "main" && !group.selection_required)
+      .map(group => [group.group_key, group.mode_id]));
+    setUpdatingTransportGroup("main");
+    try {
+      const { data, error } = await supabase.rpc("get_transport_options", {
+        p_market_id: cart.market_id,
+        p_quote_id: quoteId,
+        p_subtotal: total,
+        p_cart_snapshot: cart.items.map(item => ({ variation_id: item.variation_id, quantity: item.quantity })),
+        p_transport_selections: selections,
+      });
+      if (error) throw error;
+      const options = Array.isArray(data) ? data as unknown as TransportOption[] : [];
+      const updatedOption = options.find(option => option.mode_id === modeId && option.available);
+      if (!updatedOption) throw new Error("That delivery mode is no longer available for this order. Refresh delivery choices and try again.");
+      setTransportOptions(options);
+      setSelectedTransportModeId(modeId);
+      setTransportPlanAcknowledged(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not recalculate delivery charges.");
+    } finally {
+      setUpdatingTransportGroup(null);
+    }
   };
 
-  const distanceCost = calculateDistanceCost();
-  const quantityFee = calculateQuantityFee();
-  const rawTransportFee = distanceCost + quantityFee;
-  const freeDeliveryActive = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
-  const transportFee = freeDeliveryActive ? 0 : rawTransportFee;
-
-  // Commission calculation — pass unit prices + sellerId for per-product calculation
+  // Commission calculation pass unit prices + sellerId for per-product calculation
   const perItemData = cart?.items.map(i => ({
     unitPrice: i.unit_price,
     quantity: i.quantity,
@@ -282,6 +411,7 @@ const CartDrawer = () => {
   const extraFeesTotal = activeExtraFees.reduce((s, f) => s + f.amount, 0);
   const effectiveTransport = isDeliveryChoice ? transportFee : 0;
   const grandTotal = total + effectiveTransport + buyerCommission + extraFeesTotal;
+  const cartTotalBeforeDelivery = total + buyerCommission + extraFeesTotal;
 
   const cartSellerIds = (cart?.items || []).map(i => sellerMap[i.variation_id] || sellerMap[i.product_id]).filter(Boolean) as string[];
   const { settings: paymentSettings } = usePaymentSettings();
@@ -297,6 +427,15 @@ const CartDrawer = () => {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [pickupNote, setPickupNote] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  const [cartItemsPage, setCartItemsPage] = useState(1);
+  const cartItemsPerPage = 4;
+  const cartItemCount = cart?.items.length || 0;
+  const cartItemsPageCount = Math.max(1, Math.ceil(cartItemCount / cartItemsPerPage));
+  const currentCartItemsPage = Math.min(cartItemsPage, cartItemsPageCount);
+  const visibleCartItems = (cart?.items || []).slice(
+    (currentCartItemsPage - 1) * cartItemsPerPage,
+    currentCartItemsPage * cartItemsPerPage,
+  );
   // Structured Rwandan address parts (used for "current location" and "different location")
   const [addrDistrict, setAddrDistrict] = useState("");
   const [addrSector, setAddrSector] = useState("");
@@ -357,7 +496,7 @@ const CartDrawer = () => {
       if (!navigator.geolocation) {
         throw new Error("Location is not supported on this device. Please search your address instead.");
       }
-      // Fresh, high-accuracy device GPS only — never a cached, IP or default position.
+      // Fresh, high-accuracy device GPS only never a cached, IP or default position.
       const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
@@ -377,7 +516,7 @@ const CartDrawer = () => {
       } catch {
         setDeliveryAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
       }
-      // Reverse geocoding returns the nearest address point — keep the exact device coordinates.
+      // Reverse geocoding returns the nearest address point keep the exact device coordinates.
       exact();
       setLocationError(null);
 
@@ -403,6 +542,7 @@ const CartDrawer = () => {
     setDeliveryMode(savedAddresses.length > 0 ? "saved" : "current");
     setDeliveryAddress("");
     setDeliveryDescription("");
+    setAdditionalDeliveryInstructions("");
     setDeliveryLat(null);
     setDeliveryLng(null);
     setSelectedSavedAddress("");
@@ -414,6 +554,7 @@ const CartDrawer = () => {
     setRecipientName("");
     setRecipientPhone("");
     setPickupNote("");
+    setCartItemsPage(1);
     setAddrDistrict("");
     setAddrSector("");
     setAddrCell("");
@@ -427,7 +568,7 @@ const CartDrawer = () => {
 
   /** Validates step 1 (delivery details). Returns an error message or null. */
   const validateDelivery = (): string | null => {
-    const transportPaidOnDelivery = fees.delivery_mode === "negotiable";
+    const transportPaidOnDelivery = selectedTransportOption?.delivery_mode === "negotiable";
     const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
     if (requiresAddress) {
       if (needsStructuredAddress) {
@@ -447,10 +588,17 @@ const CartDrawer = () => {
     if (fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())) {
       return "Please provide the recipient's name and phone";
     }
-    if (requiresAddress && !transportPaidOnDelivery) {
+    if (requiresAddress) {
       if (deliveryLat == null || deliveryLng == null) return "Please share your location or pick your address from the Google Maps search so we can calculate delivery";
-      if (calculatingDistance) return "Please wait — we're calculating the delivery fee for your location";
+      if (calculatingDistance) return "Please wait we're calculating the delivery fee for your location";
+      if (transportOptionsLoading) return "Please wait while we load available delivery choices";
+      if (updatingTransportGroup) return "Please wait while we recalculate the selected product-specific transport";
       if (distanceError || !quoteId) return distanceError || "Delivery distance is not calculated yet. Please retry or choose another location.";
+      if (transportOptionsLoading) return "Loading delivery choices. Please wait a moment.";
+      if (transportOptionsError) return transportOptionsError;
+      if (!selectedTransportOption) return transportOptions.find(o => !o.available)?.message || "No transport option is configured for this market. Please contact support.";
+      if (additionalPlanGroups.some(group => group.selection_required)) return "Choose a transport model for every product-specific transport group";
+      if (additionalPlanGroups.length > 0 && !transportPlanAcknowledged) return "Please review and accept the proposed additional transport plan";
     }
     return null;
   };
@@ -461,11 +609,13 @@ const CartDrawer = () => {
     setCheckoutStep(2);
   };
 
+  const deliveryValidationError = validateDelivery();
+
   const handleConfirmPayment = async () => {
     if (submitting) return; // guard against duplicate order / payment submissions
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       toast.error("You're offline", {
-        description: "An internet connection is required to place an order. Your cart and details are saved — try again once you're back online.",
+        description: "An internet connection is required to place an order. Your cart and details are saved try again once you're back online.",
       });
       return;
     }
@@ -514,16 +664,15 @@ const CartDrawer = () => {
         });
       }
 
-      const rawFinalDistanceCost = (fees.delivery_mode === "negotiable" || !isDelivery) ? 0 : (
-        finalDistance <= Number(fees.delivery_base_km) ? fees.delivery_base_price :
-        fees.delivery_base_price + Math.round((finalDistance - Number(fees.delivery_base_km)) * fees.delivery_extra_per_km)
-      );
-      const rawFinalQuantityFee = isDelivery ? quantityFee : 0;
-      const rawFinalTransport = rawFinalDistanceCost + rawFinalQuantityFee;
-      const finalFreeDelivery = fees.free_delivery_threshold > 0 && total >= fees.free_delivery_threshold && fees.delivery_mode === "calculated";
-      const finalTransport = finalFreeDelivery ? 0 : rawFinalTransport;
-      const finalDistanceCost = finalFreeDelivery ? 0 : rawFinalDistanceCost;
-      const finalQuantityFee = finalFreeDelivery ? 0 : rawFinalQuantityFee;
+      if (isDelivery && (!selectedTransportModeId || !selectedTransportOption)) {
+        toast.error(transportOptions.find(o => !o.available)?.message || "No priced transport option is available for this market.");
+        setSubmitting(false); return;
+      }
+      const finalTransport = isDelivery ? transportFee : 0;
+      const finalDistanceCost = isDelivery ? Number(selectedTransportOption?.distance_cost || 0) : 0;
+      const finalQuantityFee = isDelivery
+        ? Number(selectedTransportOption?.weight_cost || 0) + Number(selectedTransportOption?.volume_cost || 0) + Number(selectedTransportOption?.legacy_quantity_cost || 0) + Number(selectedTransportOption?.quantity_range_fee || 0)
+        : 0;
       const finalGrand = total + finalTransport + buyerCommission + extraFeesTotal;
       if (finalGrand !== grandTotal || paidAmount !== finalGrand) {
         toast.error("Your total changed. Please review the updated amount and try again.");
@@ -561,6 +710,7 @@ const CartDrawer = () => {
         quantity_fee: finalQuantityFee,
         commission_snapshot: commissionSnapshot,
         delivery_address: finalDeliveryAddress,
+        additional_delivery_instructions: isDelivery ? additionalDeliveryInstructions.trim().slice(0, 1000) : "",
         delivery_description: (() => {
           // Include label (e.g. "Home", "Office") so agent/driver can see address type
           let label = "";
@@ -573,14 +723,22 @@ const CartDrawer = () => {
             label = "Current location";
           }
           const parts: string[] = [];
-          if (label) parts.push(`📍 ${label}`);
-          if (deliveryDescription.trim()) parts.push(deliveryDescription.trim());
+          if (label) parts.push(`Location: ${label}`);
+          if (deliveryDescription.trim()) parts.push(`Directions for the driver: ${deliveryDescription.trim()}`);
+          if (additionalDeliveryInstructions.trim()) parts.push(`Additional delivery instructions: ${additionalDeliveryInstructions.trim()}`);
           return parts.join("\n");
         })(),
         delivery_lat: isDelivery ? finalLat : null,
         delivery_lng: isDelivery ? finalLng : null,
         delivery_distance_km: isDelivery ? finalDistance : null,
         delivery_quote_id: isDelivery ? quoteId : null,
+        transport_mode_id: isDelivery ? selectedTransportModeId : null,
+        delivery_pricing_breakdown: isDelivery ? {
+          transport_selections: Object.fromEntries((selectedTransportOption?.additional_transports || [])
+            .filter(group => group.group_key !== "main")
+            .map(group => [group.group_key, group.mode_id])),
+        } : {},
+        transport_plan_acknowledged: isDelivery && additionalPlanGroups.length > 0 && transportPlanAcknowledged,
         estimated_delivery_minutes: isDelivery ? durationMin : null,
         subtotal: total,
         address_label: isDelivery ? (deliveryMode === "saved" ? (savedAddresses.find(a => a.id === selectedSavedAddress)?.label || null) : deliveryMode === "new" ? (newAddressLabel.trim() || null) : "Current location") : null,
@@ -664,52 +822,57 @@ const CartDrawer = () => {
     setSubmitting(false);
   };
 
-  // Selected option image → seller photo → product image
+  // Selected option image -> seller photo -> product image
   const getItemImage = useItemImages(cart?.items);
 
   const addressFields = (
-    <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+    <div className="space-y-4 rounded-xl border bg-muted/20 p-3 sm:p-4">
       <p className="text-xs text-muted-foreground">
         Tell us exactly where to bring your order. Fill in your administrative location, then add a landmark
         description so the driver can find the door without calling.
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <Label className="text-xs">District <span className="text-destructive">*</span></Label>
-          <Input value={addrDistrict} onChange={e => setAddrDistrict(e.target.value)} placeholder="e.g. Gasabo" className="mt-1" />
+          <Label htmlFor="checkout-district" className="text-xs">District <span className="text-destructive">*</span></Label>
+          <Input id="checkout-district" value={addrDistrict} onChange={e => setAddrDistrict(e.target.value)} placeholder="e.g. Gasabo" className="mt-1 min-h-11" />
         </div>
         <div>
-          <Label className="text-xs">Sector <span className="text-destructive">*</span></Label>
-          <Input value={addrSector} onChange={e => setAddrSector(e.target.value)} placeholder="e.g. Kimironko" className="mt-1" />
+          <Label htmlFor="checkout-sector" className="text-xs">Sector <span className="text-destructive">*</span></Label>
+          <Input id="checkout-sector" value={addrSector} onChange={e => setAddrSector(e.target.value)} placeholder="e.g. Kimironko" className="mt-1 min-h-11" />
         </div>
         <div>
-          <Label className="text-xs">Cell <span className="text-muted-foreground">(optional)</span></Label>
-          <Input value={addrCell} onChange={e => setAddrCell(e.target.value)} placeholder="e.g. Bibare" className="mt-1" />
+          <Label htmlFor="checkout-cell" className="text-xs">Cell <span className="text-muted-foreground">(optional)</span></Label>
+          <Input id="checkout-cell" value={addrCell} onChange={e => setAddrCell(e.target.value)} placeholder="e.g. Bibare" className="mt-1 min-h-11" />
         </div>
         <div>
-          <Label className="text-xs">Village <span className="text-muted-foreground">(optional)</span></Label>
-          <Input value={addrVillage} onChange={e => setAddrVillage(e.target.value)} placeholder="e.g. Nyagatovu" className="mt-1" />
+          <Label htmlFor="checkout-village" className="text-xs">Village <span className="text-muted-foreground">(optional)</span></Label>
+          <Input id="checkout-village" value={addrVillage} onChange={e => setAddrVillage(e.target.value)} placeholder="e.g. Nyagatovu" className="mt-1 min-h-11" />
         </div>
       </div>
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Label className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
+          <Label htmlFor="checkout-street" className="text-xs">Street address or nearest landmark <span className="text-destructive">*</span></Label>
           <Button type="button" variant="ghost" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="h-6 px-2 text-[11px] text-primary">
             {gettingLocation ? (
               <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent mr-1" />
             ) : (
               <Navigation className="h-3 w-3 mr-1" />
             )}
-            📍 Share my location
+            Share my location
           </Button>
         </div>
-        <Input value={addrStreet} onBlur={geocodeTyped} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1" />
-        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from Google Maps / GPS — you can always edit it.</p>
+        <Input id="checkout-street" value={addrStreet} onBlur={geocodeTyped} onChange={e => setAddrStreet(e.target.value)} placeholder="e.g. KG 11 Ave, opposite Simba Supermarket" className="mt-1 min-h-11" />
+        <p className="mt-1 text-[10px] text-muted-foreground">Auto-filled from Google Maps / GPS you can always edit it.</p>
       </div>
 
       <div>
-        <Label className="text-xs">Description <span className="text-destructive">*</span></Label>
-        <Textarea value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} rows={2} placeholder="e.g. Blue gate, third house after the pharmacy. Call when you reach the junction." className="mt-1" />
+        <Label htmlFor="checkout-driver-directions" className="text-xs">Directions for the driver <span className="text-destructive">*</span></Label>
+        <Textarea id="checkout-driver-directions" value={deliveryDescription} onChange={e => setDeliveryDescription(e.target.value)} rows={3} placeholder="e.g. Blue gate, third house after the pharmacy. Call when you reach the junction." className="mt-1" />
+      </div>
+      <div>
+        <Label htmlFor="checkout-extra-instructions" className="text-xs">Additional delivery instructions <span className="text-muted-foreground">(optional)</span></Label>
+        <Textarea id="checkout-extra-instructions" value={additionalDeliveryInstructions} onChange={e => setAdditionalDeliveryInstructions(e.target.value.slice(0, 1000))} rows={3} maxLength={1000} placeholder="e.g. Keep fragile items upright or call before delivery." className="mt-1" />
+        <p className="mt-1 text-[10px] text-muted-foreground">Requests are shared with the delivery team. Availability of special services is not guaranteed.</p>
       </div>
       {structuredAddress && (
         <p className="text-xs text-foreground"><MapPin className="inline h-3 w-3 mr-1 text-primary" />{structuredAddress}</p>
@@ -722,8 +885,8 @@ const CartDrawer = () => {
     <>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
-          side="bottom"
-          className="h-[92vh] sm:h-auto sm:max-h-[100vh] sm:rounded-none sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:w-full sm:max-w-md lg:max-w-lg p-0 rounded-t-3xl flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30"
+          side="right"
+          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-gradient-to-b from-background via-background to-muted/30 shadow-2xl sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -731,14 +894,14 @@ const CartDrawer = () => {
           </div>
 
           {/* Header */}
-          <div className="flex items-center justify-between px-4 pb-3 pt-2 sm:pt-4 sm:border-b">
+          <div className="shrink-0 flex items-center justify-between px-4 pb-3 pt-2 sm:pt-4 sm:border-b">
             <button
               onClick={() => setIsOpen(false)}
               aria-label="Close cart"
               className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
             >
               <Trash2 className="h-0 w-0" />
-              <span className="text-2xl leading-none">×</span>
+              <span className="text-2xl leading-none">—</span>
             </button>
             <div className="flex flex-col items-center min-w-0">
               <h2 className="text-lg font-bold text-foreground leading-tight">Your cart</h2>
@@ -758,12 +921,15 @@ const CartDrawer = () => {
           ) : (
             <>
               {/* Items meta + Add more */}
-              <div className="flex items-center justify-between px-4 pb-2">
-                <span className="text-base font-bold text-foreground">{itemCount} items</span>
+              <div className="shrink-0 flex min-w-0 items-center justify-between gap-3 px-4 pb-1 pt-3">
+                <div>
+                  <p className="text-sm font-bold text-foreground">Your picks</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{itemCount} {itemCount === 1 ? "item" : "items"}</p>
+                </div>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-full border-primary text-primary hover:bg-primary/10 hover:text-primary px-5"
+                  className="h-9 shrink-0 rounded-full border-primary/30 bg-background px-4 text-xs font-semibold text-primary shadow-sm hover:bg-primary/5 hover:text-primary sm:px-5 sm:text-sm"
                   onClick={() => {
                     if (cart?.market_id) {
                       setIsOpen(false);
@@ -773,16 +939,19 @@ const CartDrawer = () => {
                     }
                   }}
                 >
-                  Add more
+                  Add items
                 </Button>
               </div>
 
               {/* Items list */}
-              <div className="flex-1 overflow-y-auto px-4 pt-2">
-                <ul className="space-y-5">
+              <div className="shrink-0 px-3 pb-3 pt-2 sm:px-4">
+                <ul className="space-y-3 sm:space-y-4">
                   <AnimatePresence>
                     {cart.items.map((item) => {
                       const img = getItemImage(item);
+                      const sellerId = sellerMap[item.variation_id] || sellerMap[item.product_id];
+                      const sellerLockMessage = sellerId ? sellerLockMessages[sellerId] : null;
+                      const isUpdatingQuantity = updatingCartItemIds.includes(item.id);
                       return (
                         <motion.li
                           key={item.id}
@@ -790,10 +959,10 @@ const CartDrawer = () => {
                           initial={{ opacity: 0, x: 20 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -20 }}
-                          className="flex items-start gap-3"
+                          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-2xl border border-border/70 bg-card p-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-shadow sm:flex sm:items-center sm:gap-3 sm:p-3 sm:hover:shadow-md"
                         >
                           {/* Image */}
-                          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-muted">
+                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-20 sm:rounded-2xl">
                             {img ? (
                               <img src={img} alt={item.product_name} className="h-full w-full object-cover" />
                             ) : (
@@ -801,24 +970,30 @@ const CartDrawer = () => {
                             )}
                           </div>
                           {/* Name + stepper */}
-                          <div className="flex flex-1 flex-col gap-2 min-w-0">
-                            <p className="text-base font-medium text-foreground line-clamp-2 leading-tight">
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:gap-2">
+                            <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:text-base">
                               {item.product_name}
                             </p>
-                            <p className="text-xs text-muted-foreground">
-                              {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
+                            <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+                              Unit price: {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}
                             </p>
+                            <p className="flex min-w-0 items-baseline justify-between gap-2 sm:hidden">
+                              <span className="shrink-0 text-[10px] font-medium text-muted-foreground">Line total</span>
+                              <span className="whitespace-nowrap text-xs font-bold text-primary">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
+                            </p>
+                            {sellerLockMessage && <p className="text-xs font-medium text-destructive">{sellerLockMessage}</p>}
                             <CartNoteDisplay note={item.note} />
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                               <button
                                 onClick={() => {
                                   if (item.quantity <= 1) removeItem(item.id);
                                   else updateQuantity(item.id, item.quantity - 1);
                                 }}
                                 aria-label="Decrease"
-                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70"
+                                disabled={!!sellerLockMessage || isUpdatingQuantity}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-muted/70 text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60"
                               >
-                                <Minus className="h-4 w-4" />
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Minus className="h-4 w-4" />}
                               </button>
                               <Input
                                 type="number"
@@ -826,36 +1001,40 @@ const CartDrawer = () => {
                                 value={item.quantity}
                                 onChange={(e) => {
                                   const v = parseInt(e.target.value, 10);
-                                  if (!isNaN(v) && v >= 1) updateQuantity(item.id, v);
+                                  if (!sellerLockMessage && !isNaN(v) && v >= 1) updateQuantity(item.id, v);
                                 }}
                                 onBlur={(e) => {
                                   const v = parseInt(e.target.value, 10);
                                   if (isNaN(v) || v < 1) updateQuantity(item.id, 1);
                                 }}
-                                className="h-9 w-16 text-center text-base font-semibold px-1"
+                                className="h-9 w-12 rounded-xl border-border/70 bg-background px-1 text-center text-sm font-semibold sm:w-16"
                                 aria-label="Quantity"
+                                disabled={!!sellerLockMessage || isUpdatingQuantity}
                               />
                               <button
                                 onClick={() => updateQuantity(item.id, item.quantity + 1)}
                                 aria-label="Increase"
-                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70"
+                                disabled={!!sellerLockMessage || isUpdatingQuantity}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-muted/70 text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
                               >
-                                <Plus className="h-4 w-4" />
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Plus className="h-4 w-4" />}
                               </button>
                               <NoteButton itemId={item.id} initial={item.note || ""} onSave={updateNote} />
                             </div>
                           </div>
                           {/* Price + delete */}
-                          <div className="shrink-0 flex flex-col items-end gap-2">
-                            <p className="text-base font-semibold text-foreground whitespace-nowrap">
+                          <div className="hidden shrink-0 flex-col items-end gap-2 sm:flex">
+                            <p className="whitespace-nowrap text-right text-sm font-semibold text-foreground sm:text-base">
+                              <span className="block text-[10px] font-normal text-muted-foreground">Line total</span>
                               RWF {(item.unit_price * item.quantity).toLocaleString()}
                             </p>
                             <button
                               onClick={() => removeItem(item.id)}
                               aria-label="Remove item"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              disabled={isUpdatingQuantity}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                             </button>
                           </div>
                         </motion.li>
@@ -866,11 +1045,11 @@ const CartDrawer = () => {
               </div>
 
               {/* Footer */}
-              <div className="border-t bg-background/95 backdrop-blur px-4 pt-4 pb-5 space-y-3 shadow-[0_-4px_24px_rgba(0,0,0,0.04)]">
-                <div className="rounded-2xl bg-muted/40 p-3 space-y-1.5 text-sm">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Subtotal ({itemCount} items)</span>
-                    <span className="font-medium text-foreground">{total.toLocaleString()} RWF</span>
+              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(15,23,42,0.06)] sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
+                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/60 bg-card p-3 text-xs shadow-sm sm:space-y-2 sm:p-4 sm:text-sm">
+                  <div className="flex min-w-0 items-center justify-between gap-2 text-muted-foreground">
+                    <span className="min-w-0">Subtotal ({itemCount} items)</span>
+                    <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{total.toLocaleString()} RWF</span>
                   </div>
                   {showCommissionToBuyer && buyerCommission > 0 && (
                     <div className="flex justify-between text-muted-foreground">
@@ -878,73 +1057,19 @@ const CartDrawer = () => {
                       <span>{buyerCommission.toLocaleString()} RWF</span>
                     </div>
                   )}
-                  {fees.delivery_mode === "calculated" ? (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Transport {distanceKm > 0 ? `(${distanceKm}km)` : ""}</span>
-                      {freeDeliveryActive ? (
-                        <span className="text-primary font-semibold">FREE 🎉</span>
-                      ) : (
-                        <span>{transportFee.toLocaleString()} RWF</span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex justify-between text-amber-600">
-                      <span>Transport</span><span>Paid on delivery</span>
-                    </div>
-                  )}
-                  {fees.free_delivery_threshold > 0 && !freeDeliveryActive && fees.delivery_mode === "calculated" && (
-                    <div className="text-[11px] text-primary">
-                      Add {(fees.free_delivery_threshold - total).toLocaleString()} RWF more for free delivery
-                    </div>
-                  )}
+                  <div className="rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground sm:text-xs">Delivery fee is calculated after you provide a delivery address.</div>
                   {activeExtraFees.map(f => (
-                    <div key={f.id} className="flex justify-between text-muted-foreground"><span>{f.name}</span><span>{f.amount.toLocaleString()} RWF</span></div>
+                    <div key={f.id} className="flex min-w-0 justify-between gap-2 text-muted-foreground"><span className="min-w-0 [overflow-wrap:anywhere]">{f.name}</span><span className="shrink-0 whitespace-nowrap">{f.amount.toLocaleString()} RWF</span></div>
                   ))}
-                  <div className="flex items-center justify-between border-t pt-2 mt-1">
-                    <span className="text-base font-bold text-foreground">Total to Pay</span>
-                    <span className="text-lg font-extrabold text-primary">
-                      {grandTotal.toLocaleString()} RWF
+                  <div className="mt-1 flex min-w-0 items-center justify-between gap-2 border-t pt-2">
+                    <span className="min-w-0 text-sm font-bold text-foreground sm:text-base">Total before delivery</span>
+                    <span className="shrink-0 whitespace-nowrap text-base font-extrabold text-primary sm:text-lg">
+                      {cartTotalBeforeDelivery.toLocaleString()} RWF
                     </span>
                   </div>
                 </div>
 
-                {/* Live commission breakdown — shows which rule (seller-in-market / market / global) applied */}
-                {(commissionResult.appliedRules?.length || 0) > 0 && commissionResult.totalCommission > 0 && (
-                  <details className="rounded-2xl border bg-muted/20 px-3 py-2 text-xs group">
-                    <summary className="cursor-pointer list-none flex items-center justify-between text-muted-foreground font-medium">
-                      <span>Commission breakdown ({commissionResult.appliedRules!.length} rule{commissionResult.appliedRules!.length > 1 ? "s" : ""} applied)</span>
-                      <span className="text-primary group-open:rotate-180 transition-transform">▾</span>
-                    </summary>
-                    <div className="mt-2 space-y-2">
-                      {commissionResult.appliedRules!.map((r, i) => {
-                        const sellerShort = r.sellerId ? r.sellerId.slice(0, 6) : null;
-                        return (
-                          <div key={i} className="rounded-lg bg-background border p-2">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                  r.scope === "seller-in-market" ? "bg-primary/15 text-primary"
-                                  : r.scope === "market" ? "bg-accent/15 text-accent-foreground"
-                                  : "bg-muted text-muted-foreground"
-                                }`}>{scopeLabels[r.scope]}</span>
-                                {sellerShort && <span className="text-muted-foreground font-mono text-[10px]">seller {sellerShort}</span>}
-                              </div>
-                              <span className="font-semibold text-foreground">{r.commissionTotal.toLocaleString()} RWF</span>
-                            </div>
-                            <p className="text-[10px] text-muted-foreground mt-1">
-                              {commissionModeLabels[r.mode] || r.mode} · {getCalculationMethodLabel(r.method, r.mode)}
-                            </p>
-                          </div>
-                        );
-                      })}
-                      <p className="text-[10px] text-muted-foreground italic pt-1 border-t">
-                        Resolution order: seller-in-market → market → global.
-                      </p>
-                    </div>
-                  </details>
-                )}
-
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="[overflow-wrap:anywhere] text-[11px] leading-snug text-muted-foreground sm:text-xs sm:leading-relaxed">
                   By continuing, you agree to share your cart, profile name and phone number with the
                   business so it can confirm your order and total price, including any tax, fees and
                   discounts
@@ -956,11 +1081,11 @@ const CartDrawer = () => {
                 )}
                 <Button
                   size="lg"
-                  className="w-full h-12 rounded-full text-base font-semibold shadow-lg"
+                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-[0_8px_20px_rgba(35,110,80,0.22)] transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
                   onClick={handleCheckout}
                   disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
                 >
-                  Place order · {grandTotal.toLocaleString()} RWF
+                  Continue to delivery · {cartTotalBeforeDelivery.toLocaleString()} RWF
                 </Button>
                 <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
                   Clear cart
@@ -973,29 +1098,83 @@ const CartDrawer = () => {
 
       {/* Checkout Dialog */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="flex max-h-[94dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col overflow-hidden rounded-2xl p-0 sm:max-h-[90dvh] sm:rounded-2xl">
+          <div className="shrink-0 border-b bg-background px-3 pb-3 pt-3 pr-12 sm:px-6 sm:pt-5 sm:pr-14">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Smartphone className="h-5 w-5 text-primary" />
+              <ShoppingBag className="h-5 w-5 text-primary" />
               Checkout
             </DialogTitle>
             <DialogDescription>
-              {checkoutStep === 1 ? "Step 1 of 2 — Delivery details" : "Step 2 of 2 — Review summary & pay"}
+              {checkoutStep === 1 ? "Step 1 of 2 · Delivery details" : "Step 2 of 2 · Review summary & pay"}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center gap-2 pb-1">
+          <ol className="mt-4 flex items-center gap-2" aria-label="Checkout steps">
             {[1, 2].map((n) => (
-              <div key={n} className="flex items-center gap-2 flex-1">
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${checkoutStep >= n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{n}</span>
-                <span className={`text-xs font-medium ${checkoutStep >= n ? "text-foreground" : "text-muted-foreground"}`}>{n === 1 ? "Delivery" : "Summary & payment"}</span>
-                {n === 1 && <div className={`h-px flex-1 ${checkoutStep > 1 ? "bg-primary" : "bg-border"}`} />}
-              </div>
+              <li key={n} className="flex min-w-0 flex-1 items-center gap-2" aria-current={checkoutStep === n ? "step" : undefined}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${checkoutStep >= n ? "bg-primary text-primary-foreground" : "border bg-background text-muted-foreground"}`}>{n}</span>
+                <span className={`truncate text-xs font-medium sm:text-sm ${checkoutStep === n ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className="sm:hidden">{n === 1 ? "Delivery" : "Payment"}</span>
+                  <span className="hidden sm:inline">{n === 1 ? "Delivery details" : "Summary & payment"}</span>
+                </span>
+                {n === 1 && <div className={`h-px min-w-3 flex-1 ${checkoutStep > 1 ? "bg-primary" : "bg-border"}`} />}
+              </li>
             ))}
+          </ol>
           </div>
-          <div className="space-y-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 pb-4 sm:px-6 sm:py-5">
+          <div className="space-y-4 sm:space-y-6">
             {checkoutStep === 1 && (
             <>
-            {fees.delivery_mode === "negotiable" && (
+            <section className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-3 py-3 sm:px-4">
+                <h3 className="text-sm font-semibold leading-snug text-foreground sm:text-base">Order from: {marketName || "Market"}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{cartItemCount} {cartItemCount === 1 ? "item" : "items"} in your cart</p>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground sm:px-4">
+                <span>Product</span>
+                <span className="text-right">Quantity</span>
+              </div>
+              <div className="divide-y">
+                {visibleCartItems.map(item => (
+                  <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 text-sm sm:gap-3 sm:px-4">
+                    <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                      {getItemImage(item) ? <img src={getItemImage(item)!} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover sm:h-11 sm:w-11" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-11 sm:w-11"><ShoppingBag className="h-4 w-4" aria-hidden="true" /></span>}
+                      <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">
+                        <span className="block text-[13px] font-medium leading-snug sm:text-sm">{item.product_name}</span>
+                        <span className="mt-1 block text-[11px] leading-snug text-muted-foreground sm:text-xs">
+                          Unit {item.unit_quantity} {item.unit}: {Number(item.unit_price).toLocaleString()} RWF
+                        </span>
+                        <span className="block text-[11px] leading-snug text-muted-foreground sm:hidden">
+                          Item total: {(item.quantity * item.unit_price).toLocaleString()} RWF
+                        </span>
+                        <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
+                          Item total: {(item.quantity * item.unit_price).toLocaleString()} RWF
+                        </span>
+                      </span>
+                    </span>
+                    <span className="whitespace-nowrap rounded-md bg-muted/70 px-2 py-1 text-right text-xs font-medium text-foreground sm:min-w-24 sm:bg-transparent sm:px-0 sm:text-sm">
+                      {(item.quantity * item.unit_quantity).toLocaleString()} {item.unit}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2.5 sm:px-4">
+                {cartItemsPageCount > 1 ? (
+                  <div className="flex items-center gap-2">
+                    <Button type="button" size="sm" variant="outline" className="h-8" disabled={currentCartItemsPage <= 1} onClick={() => setCartItemsPage(p => Math.max(1, p - 1))} aria-label="Previous products">
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Products {((currentCartItemsPage - 1) * cartItemsPerPage) + 1}–{Math.min(currentCartItemsPage * cartItemsPerPage, cartItemCount)} of {cartItemCount}</span>
+                    <Button type="button" size="sm" variant="outline" className="h-8" disabled={currentCartItemsPage >= cartItemsPageCount} onClick={() => setCartItemsPage(p => Math.min(cartItemsPageCount, p + 1))} aria-label="Next products">
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : <span className="text-xs text-muted-foreground">{cartItemCount} {cartItemCount === 1 ? "product" : "products"}</span>}
+                <span className="text-sm font-semibold text-foreground">Cart total: {total.toLocaleString()} RWF</span>
+              </div>
+            </section>
+            {selectedTransportOption?.delivery_mode === "negotiable" && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <div className="flex items-start gap-2">
                   <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
@@ -1003,7 +1182,7 @@ const CartDrawer = () => {
                     <p className="font-semibold">Transport is paid on delivery</p>
                     <p className="text-xs mt-0.5">
                       We still need to know where to bring your order. Pick a saved address, use your current
-                      location, or describe a new one — the driver agrees the transport price with you on arrival.
+                      location, or describe a new one the driver agrees the transport price with you on arrival.
                     </p>
                   </div>
                 </div>
@@ -1014,48 +1193,47 @@ const CartDrawer = () => {
 
             <div className="space-y-2">
               <h4 className="font-semibold text-foreground text-sm">How should we get this to you?</h4>
-              <RadioGroup value={fulfillmentType} onValueChange={(v: any) => setFulfillmentType(v)} className="grid gap-2">
+              <RadioGroup value={fulfillmentType} onValueChange={(v) => setFulfillmentType(v as FulfillmentType)} className="grid gap-2 sm:grid-cols-3">
                 {[
                   { v: "deliver_self", title: "Deliver to me", desc: "I will receive the order at my address." },
                   { v: "deliver_other", title: "Deliver to someone else", desc: "Provide the recipient's details." },
                   { v: "self_pickup", title: "I'll pick up from the market", desc: "No delivery needed." },
                 ].map((o) => (
-                  <label
-                    key={o.v}
-                    htmlFor={`ff-${o.v}`}
-                    className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer transition-colors ${fulfillmentType === o.v ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}
-                  >
-                    <RadioGroupItem value={o.v} id={`ff-${o.v}`} className="mt-0.5" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">{o.title}</p>
-                      <p className="text-xs text-muted-foreground">{o.desc}</p>
-                    </div>
-                  </label>
+                  (() => {
+                    const Icon = o.v === "deliver_self" ? UserRound : o.v === "deliver_other" ? UserRoundPlus : Store;
+                    const selected = fulfillmentType === o.v;
+                    return <label key={o.v} htmlFor={`ff-${o.v}`} className={`flex min-h-24 cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40"}`}>
+                      <RadioGroupItem value={o.v} id={`ff-${o.v}`} className="mt-0.5" />
+                      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-foreground">{o.title}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{o.desc}</span>
+                      </span>
+                    </label>;
+                  })()
                 ))}
               </RadioGroup>
               {fulfillmentType === "deliver_other" && (
-                <div className="grid gap-2 sm:grid-cols-2 pt-1">
-                  {true && (
+                  <div className="grid gap-3 rounded-xl border bg-muted/20 p-3 pt-3 sm:grid-cols-2">
                     <div>
-                      <Label className="text-xs">Recipient full name</Label>
-                      <Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="e.g. Jane Uwase" className="mt-1" />
+                      <Label className="text-xs">Recipient full name <span className="text-destructive">*</span></Label>
+                      <Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="e.g. Jane Uwase" className="mt-1 min-h-11" />
                     </div>
-                  )}
                   <div>
-                    <Label className="text-xs">Recipient phone</Label>
-                    <Input value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} placeholder="+250 78…" className="mt-1" />
+                    <Label className="text-xs">Recipient phone <span className="text-destructive">*</span></Label>
+                    <Input value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} placeholder="+250 78..." className="mt-1 min-h-11" inputMode="tel" />
                   </div>
                 </div>
               )}
               {fulfillmentType === "self_pickup" && (
                 <div>
                   <Label className="text-xs">Notes (optional)</Label>
-                  <Textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Anything the vendor should know…" className="mt-1" />
+                  <Textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Anything the vendor should know..." className="mt-1" />
                 </div>
               )}
             </div>
 
-            {/* Delivery Address — hidden when self-pickup / call-pickup */}
+            {/* Delivery Address hidden when self-pickup / call-pickup */}
             {fulfillmentType !== "self_pickup" && (
             <div className="space-y-3">
 
@@ -1063,30 +1241,28 @@ const CartDrawer = () => {
               <h4 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" /> Delivery Address
               </h4>
-              <RadioGroup value={deliveryMode} onValueChange={(v: "saved" | "current" | "new") => {
+              <p className="text-xs text-muted-foreground">Choose where the driver should bring your order.</p>
+              <RadioGroup value={deliveryMode} className="grid gap-2 sm:grid-cols-3" onValueChange={(v: "saved" | "current" | "new") => {
                 setDeliveryMode(v);
                 if (v !== "saved") { setSelectedSavedAddress(""); }
                 if (v === "saved" && selectedSavedAddress) {
                   const addr = savedAddresses.find(a => a.id === selectedSavedAddress);
-                  if (addr) { setDeliveryAddress(addr.description ? `${addr.address} — ${addr.description}` : addr.address); setDeliveryLat(addr.lat); setDeliveryLng(addr.lng); }
+                  if (addr) { setDeliveryAddress(addr.description ? `${addr.address} ${addr.description}` : addr.address); setDeliveryLat(addr.lat); setDeliveryLng(addr.lng); }
                 } else {
                   setDeliveryAddress(""); setDeliveryLat(null); setDeliveryLng(null);
                 }
               }}>
                 {savedAddresses.length > 0 && (
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="saved" id="loc-saved" />
-                    <Label htmlFor="loc-saved" className="text-sm">Saved address</Label>
-                  </div>
+                  <label htmlFor="loc-saved" className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${deliveryMode === "saved" ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
+                    <RadioGroupItem value="saved" id="loc-saved" /><Star className="h-4 w-4 text-primary" aria-hidden="true" /> Saved address
+                  </label>
                 )}
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="current" id="loc-current" />
-                  <Label htmlFor="loc-current" className="text-sm">Use my current location</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="new" id="loc-new" />
-                  <Label htmlFor="loc-new" className="text-sm">Delivery to Different Location</Label>
-                </div>
+                <label htmlFor="loc-current" className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${deliveryMode === "current" ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
+                  <RadioGroupItem value="current" id="loc-current" /><Navigation className="h-4 w-4 text-primary" aria-hidden="true" /> Use my current location
+                </label>
+                <label htmlFor="loc-new" className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${deliveryMode === "new" ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
+                  <RadioGroupItem value="new" id="loc-new" /><MapPin className="h-4 w-4 text-primary" aria-hidden="true" /> Different delivery location
+                </label>
               </RadioGroup>
 
               {deliveryMode === "saved" && savedAddresses.length > 0 && (
@@ -1094,7 +1270,7 @@ const CartDrawer = () => {
                   {savedAddresses.map(addr => (
                     <button key={addr.id} type="button" onClick={() => {
                       setSelectedSavedAddress(addr.id);
-                      setDeliveryAddress(addr.description ? `${addr.address} — ${addr.description}` : addr.address);
+                      setDeliveryAddress(addr.description ? `${addr.address} ${addr.description}` : addr.address);
                       setDeliveryLat(addr.lat); setDeliveryLng(addr.lng);
                     }} className={`w-full text-left rounded-lg border p-3 transition-all ${selectedSavedAddress === addr.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
                       <div className="flex items-start gap-2">
@@ -1102,7 +1278,7 @@ const CartDrawer = () => {
                         <div>
                           <p className="text-sm font-medium text-foreground">{addr.label || "Saved Address"}</p>
                           <p className="text-xs text-muted-foreground">{addr.address}</p>
-                          {addr.description && <p className="text-xs text-primary mt-0.5">📍 {addr.description}</p>}
+                          {addr.description && <p className="text-xs text-primary mt-0.5">{addr.description}</p>}
                         </div>
                       </div>
                     </button>
@@ -1111,16 +1287,16 @@ const CartDrawer = () => {
               )}
 
               {(deliveryMode === "current" || deliveryMode === "new") && (
-                <div className="space-y-3">
+                <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
                   {deliveryMode === "new" && (
                     <div>
                       <Label className="text-xs">Address label (e.g. "Home", "Office")</Label>
                       <Input value={newAddressLabel} onChange={e => setNewAddressLabel(e.target.value)} placeholder="Home" className="mt-1" />
                     </div>
                   )}
-                  <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="w-full">
+                  <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} disabled={gettingLocation} className="min-h-11 w-full justify-center">
                     {gettingLocation ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2" /> : <Navigation className="h-4 w-4 mr-2" />}
-                    {deliveryLat != null && locationSource === "gps" ? "Refresh my shared location" : "📍 Share my location"}
+                    {deliveryLat != null && locationSource === "gps" ? "Refresh my shared location" : "Share my location"}
                   </Button>
                   <AddressSearch onResolved={(p) => applyPlace(p, "google_search")} />
                   {deliveryAddress && (
@@ -1146,7 +1322,7 @@ const CartDrawer = () => {
                   {locationError && (
                     <p className="text-xs text-destructive flex items-start gap-1.5">
                       <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      {locationError} — search your address above instead.
+                      {locationError} search your address above instead.
                     </p>
                   )}
                   {addressFields}
@@ -1159,10 +1335,10 @@ const CartDrawer = () => {
                 </div>
               )}
 
-              {fees.delivery_mode !== "negotiable" && (
+              {String(fulfillmentType) !== "self_pickup" && (
                 <div className={`rounded-lg border p-3 text-sm ${distanceError ? "border-destructive/40 bg-destructive/5" : "bg-muted/30"}`}>
                   {calculatingDistance ? (
-                    <p className="text-muted-foreground flex items-center gap-2"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" /> Calculating driving distance…</p>
+                    <p className="text-muted-foreground flex items-center gap-2"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" /> Calculating driving distance...</p>
                   ) : distanceError ? (
                     <div className="space-y-1.5">
                       <p className="text-destructive text-xs flex items-start gap-1.5"><AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />{distanceError}</p>
@@ -1173,11 +1349,99 @@ const CartDrawer = () => {
                   ) : quoteId ? (
                     <div className="space-y-0.5">
                       <div className="flex justify-between"><span className="text-muted-foreground">Distance</span><span className="font-medium text-foreground">{distanceKm} km{durationMin ? ` · ~${durationMin} min` : ""}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">Delivery fee</span><span className="font-medium text-foreground">{transportFee.toLocaleString()} RWF</span></div>
+                      <div className="space-y-2 py-3">
+                        <p className="text-sm font-semibold">Available delivery choices</p>
+                        {(() => {
+                          const mainGroup = selectedTransportOption?.additional_transports?.find(group => group.group_key === "main");
+                          return <section className="space-y-3 rounded-xl border bg-background p-3 sm:p-4" aria-label="Main load and delivery mode">
+                            <div className="space-y-2">
+                              <h5 className="font-semibold text-foreground">{mainGroup ? "Main load" : "Choose delivery mode"}</h5>
+                              {mainGroup && <ul className="grid gap-1 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
+                                {mainGroup.items.map(item => {
+                                  const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id);
+                                  return <li key={item.variation_id} className="list-inside list-disc text-xs">
+                                    <span className="font-medium text-foreground">{cartItem?.product_name || "Product"}</span>
+                                    <span className="text-muted-foreground"> · {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {cartItem?.unit || "unit"}</span>
+                                  </li>;
+                                })}
+                              </ul>}
+                              {mainGroup && <p className="text-xs text-muted-foreground">Choose one transport mode for all products in this load.</p>}
+                            </div>
+                            <RadioGroup value={selectedTransportModeId} onValueChange={value => void chooseMainTransport(value)} className="grid gap-2 sm:grid-cols-2">
+                          {transportOptions.filter(option => option.available).map(option => <label key={option.mode_id} className={`flex items-start gap-3 rounded-xl border p-3 transition-colors ${selectedTransportModeId === option.mode_id ? "border-primary bg-primary/5 shadow-sm" : "border-border"}`}>
+                            <RadioGroupItem value={option.mode_id || ""} disabled={!!updatingTransportGroup} className="mt-1" />
+                            {option.image_url ? <img src={option.image_url} alt="" className="h-[72px] w-[88px] shrink-0 rounded-xl border object-cover" /> : <span className="flex h-[72px] w-[88px] shrink-0 items-center justify-center rounded-xl border bg-muted text-muted-foreground"><Truck className="h-6 w-6" aria-hidden="true" /></span>}
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold text-foreground">{option.mode_name}</span>
+                                <span className="mt-1 block font-semibold text-foreground">{option.delivery_mode === "negotiable" ? "Fee to be agreed on delivery" : `${Number(option.main_transport_fee ?? option.transport_fee ?? 0).toLocaleString()} RWF`}</span>
+                            </span>
+                          </label>)}
+                            </RadioGroup>
+                          </section>;
+                        })()}
+                        {additionalPlanGroups.length > 0 && <section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/50 p-3 sm:p-4" aria-labelledby="product-specific-transport-title">
+                          <div>
+                            <h5 id="product-specific-transport-title" className="font-semibold text-foreground">Choose transport for these products</h5>
+                            <p className="mt-0.5 text-xs text-muted-foreground">Each group below needs its own transport choice. Prices use that model's market settings and update the delivery total after selection.</p>
+                          </div>
+                          {additionalPlanGroups.map((group, groupIndex) => <fieldset key={group.group_key} className="space-y-3 rounded-xl border bg-background p-3 sm:p-4">
+                            <legend className="px-1 text-sm font-semibold">Separate load {groupIndex + 1}</legend>
+                            <div className="space-y-2">
+                              {group.items.map(item => {
+                              const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id);
+                              return <div key={item.variation_id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm"><span className="min-w-0 font-medium">{cartItem?.product_name || "Product"}<span className="ml-1 font-normal text-muted-foreground">· {((cartItem?.unit_quantity || 1) * item.quantity).toLocaleString()} {cartItem?.unit || "unit"}</span></span><span className="shrink-0 text-xs text-muted-foreground">Separate delivery</span></div>;
+                            })}
+                            </div>
+                            <p className="text-xs text-muted-foreground">{group.reason}</p>
+                            {group.selection_required && <p className="rounded-md bg-amber-100 px-3 py-2 text-xs font-medium text-amber-900">Choose a transport model to calculate this group's delivery fee.</p>}
+                            <RadioGroup value={group.selection_required ? "" : group.mode_id} onValueChange={modeId => void chooseProductTransport(group.group_key, modeId)} className="grid gap-2 sm:grid-cols-2">
+                              {(group.model_options || []).filter(model => model.available).map(model => <label key={model.mode_id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${!group.selection_required && group.mode_id === model.mode_id ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border hover:border-primary/40"}`}>
+                                <RadioGroupItem value={model.mode_id} disabled={!!updatingTransportGroup} className="mt-1" />
+                                {model.image_url ? <img src={model.image_url} alt="" className="h-12 w-14 shrink-0 rounded-md border object-cover" /> : <span className="flex h-12 w-14 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"><Truck className="h-5 w-5" aria-hidden="true" /></span>}
+                                <span className="min-w-0 flex-1 text-xs">
+                                  <span className="block font-semibold text-foreground">{model.mode_name}</span>
+                                  <span className="mt-1 block font-semibold text-foreground">{model.delivery_mode === "negotiable" ? "Fee to be agreed on delivery" : `${Number(model.transport_fee || 0).toLocaleString()} RWF for this group`}</span>
+                                  {!model.available && model.message && <span className="mt-0.5 block text-destructive">{model.message}</span>}
+                                </span>
+                              </label>)}
+                            </RadioGroup>
+                            {!(group.model_options || []).some(model => model.available) && <p role="alert" className="text-xs text-destructive">No configured transport model can carry this product group under the current limits.</p>}
+                          </fieldset>)}
+                          {updatingTransportGroup && <p role="status" className="text-xs text-muted-foreground">Recalculating transport fees...</p>}
+                        </section>}
+                        {transportOptions.length > 0 && !transportOptions.some(option => option.available) && <p role="alert" className="text-sm text-destructive">No active transport mode can serve this cart with its current delivery distance and item limits.</p>}
+                        {!transportOptions.length && (transportOptionsLoading
+                          ? <p role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />Loading delivery choices...</p>
+                          : <p role="alert" className="text-sm text-destructive">{transportOptionsError || "No transport option has an active global or market price."}</p>)}
+                      </div>
+                      {selectedTransportOption?.delivery_mode === "calculated" && <div className="space-y-2 rounded-xl border bg-muted/20 p-3 text-sm sm:p-4">
+                        <p className="font-semibold text-foreground">Delivery cost breakdown</p>
+                        {selectedTransportOption.additional_transports?.filter(group => group.group_key !== "main").map((group, groupIndex) => <div key={group.group_key} className="rounded-lg border bg-background p-3 text-xs">
+                          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 font-semibold"><span>Separate load {groupIndex + 1}: {group.selection_required ? "Choose a model" : group.mode_name || "Selected model"}</span><span>{group.selection_required ? "Pending choice" : group.delivery_mode === "negotiable" ? "Fee to be agreed" : `${Number(group.transport_fee || 0).toLocaleString()} RWF`}</span></div>
+                          <p className="mt-1 text-muted-foreground">{group.reason}</p>
+                          <ul className="mt-1 list-disc pl-4 text-foreground">{group.items.map(item => { const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id); return <li key={item.variation_id}>{cartItem?.product_name || "Product"} — {item.quantity}</li>; })}</ul>
+                        </div>)}
+                        {Number(selectedTransportOption.weight_cost || 0) > 0 && <div className="flex justify-between"><span>Weight ({Number(selectedTransportOption.weight_kg || 0)} kg)</span><span>{Number(selectedTransportOption.weight_cost).toLocaleString()} RWF</span></div>}
+                        {Number(selectedTransportOption.volume_cost || 0) > 0 && <div className="flex justify-between"><span>Volume ({Number(selectedTransportOption.volume_liters || 0)} L)</span><span>{Number(selectedTransportOption.volume_cost).toLocaleString()} RWF</span></div>}
+                        {Number(selectedTransportOption.legacy_quantity_cost || 0) > 0 && <div className="flex justify-between"><span>Quantity surcharge</span><span>{Number(selectedTransportOption.legacy_quantity_cost).toLocaleString()} RWF</span></div>}
+                        {selectedTransportOption.unit_quantities && <div className="border-t pt-1"><div className="text-xs font-medium">Cart quantities by unit</div>{Object.entries(selectedTransportOption.unit_quantities).map(([unit, quantity]) => <div key={unit} className="flex justify-between text-xs text-muted-foreground"><span>{unit}</span><span>{Number(quantity).toLocaleString()}</span></div>)}</div>}
+                        {Number(selectedTransportOption.quantity_range_fee || 0) > 0 && <div className="flex justify-between"><span>Unit range fee ({selectedTransportOption.quantity_strategy?.replace(/_/g, " ")})</span><span>{Number(selectedTransportOption.quantity_range_fee).toLocaleString()} RWF</span></div>}
+                        {Number(selectedTransportOption.handling_fee || 0) > 0 && <div className="flex justify-between"><span>Handling</span><span>{Number(selectedTransportOption.handling_fee).toLocaleString()} RWF</span></div>}
+                        {Number(selectedTransportOption.per_trip_fee || 0) > 0 && <div className="flex justify-between"><span>Trips ({selectedTransportOption.trip_count || 1})</span><span>{Number(selectedTransportOption.per_trip_fee).toLocaleString()} RWF</span></div>}
+                        <div className="flex justify-between text-muted-foreground"><span>Required trips</span><span>{selectedTransportOption.trip_count || 1}</span></div>
+                        {additionalPlanGroups.length > 0 && <label className="flex min-h-11 items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950"><input className="mt-0.5 h-4 w-4 shrink-0 accent-primary" type="checkbox" checked={transportPlanAcknowledged} onChange={event => setTransportPlanAcknowledged(event.target.checked)} /><span>I reviewed and accept the additional transport, product allocation, and charges shown above.</span></label>}
+                      </div>}
+                      {negotiableDelivery && additionalPlanGroups.length > 0 && <div className="space-y-2 border-t py-2 text-xs">
+                        {additionalPlanGroups.map(group => <div key={group.group_key} className="rounded-md border p-2"><p className="font-medium">Additional transport: {group.mode_name || "Configured mode"}</p><p className="text-muted-foreground">{group.reason}</p><p>{group.items.map(item => { const cartItem = cart?.items.find(entry => entry.variation_id === item.variation_id); return `${cartItem?.product_name || "Product"} — ${item.quantity}`; }).join(", ")}</p></div>)}
+                        <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-950"><input className="mt-0.5" type="checkbox" checked={transportPlanAcknowledged} onChange={event => setTransportPlanAcknowledged(event.target.checked)} /><span>I reviewed and accept the additional transport and product allocation shown above.</span></label>
+                      </div>}
+                      <div className="flex justify-between"><span className="text-muted-foreground">{productTransportSelectionPending || additionalPlanGroups.length > 0 ? "Estimated delivery fee (main + separate loads)" : "Delivery fee"}</span><span className="font-medium text-foreground">{negotiableDelivery ? "To be agreed on delivery" : `${transportFee.toLocaleString()} RWF`}</span></div>
                       {activeExtraFees.map(f => (
                         <div key={f.id} className="flex justify-between"><span className="text-muted-foreground">{f.name}</span><span className="font-medium text-foreground">{f.amount.toLocaleString()} RWF</span></div>
                       ))}
-                      <div className="flex justify-between border-t pt-1 mt-1 font-semibold"><span>Total</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+                      <div className="flex justify-between border-t pt-1 mt-1 font-semibold"><span>{productTransportSelectionPending ? "Estimated total" : negotiableDelivery ? "Provisional amount due now" : "Total"}</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+                      {productTransportSelectionPending && <p className="text-xs font-medium text-amber-800">Choose a model for every separate load to calculate your confirmed delivery fee and total.</p>}
+                      {negotiableDelivery && <p className="text-xs text-amber-700">The final amount including delivery is not confirmed yet.</p>}
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">Choose a location to see the delivery fee.</p>
@@ -1194,36 +1458,35 @@ const CartDrawer = () => {
             {checkoutStep === 2 && (
             <>
             {/* Order Summary */}
-            <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
-              <h4 className="font-semibold text-foreground text-sm">Order Summary</h4>
+            <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+              <h4 className="font-semibold text-foreground">Order from: {marketName || "Market"}</h4>
+              <p className="mb-3 mt-1 text-xs text-muted-foreground">Order summary</p>
               {cart?.items.map(item => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span className="text-foreground">{item.product_name} × {item.quantity}</span>
-                  <span className="font-medium text-foreground">{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
+                <div key={item.id} className="flex items-start justify-between gap-3 border-t py-2.5 text-sm">
+                  <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{item.product_name}<span className="ml-1 text-xs text-muted-foreground">· {item.quantity} × {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}</span><span className="mt-1 block text-xs text-muted-foreground">Unit price: {item.unit_price.toLocaleString()} RWF / {item.unit_quantity > 1 ? `${item.unit_quantity} ` : ""}{item.unit}</span></span>
+                  <span className="shrink-0 text-right font-medium text-foreground"><span className="block text-[10px] font-normal text-muted-foreground">Line total</span>{(item.unit_price * item.quantity).toLocaleString()} RWF</span>
                 </div>
               ))}
-              <div className="border-t pt-2 mt-2 space-y-1 text-sm">
-                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{total.toLocaleString()} RWF</span></div>
+              <div className="mt-1 space-y-1 border-t pt-3 text-sm">
+                <div className="flex justify-between text-muted-foreground"><span>Merchandise subtotal</span><span>{total.toLocaleString()} RWF</span></div>
                 {showCommissionToBuyer && buyerCommission > 0 && (
                   <div className="flex justify-between text-muted-foreground">
                     <span>Service Fee{commissionResult.commissionMode === "shared" ? " (your share)" : ""}</span>
                     <span>{buyerCommission.toLocaleString()} RWF</span>
                   </div>
                 )}
-                {fees.delivery_mode === "calculated" ? (
-                  fulfillmentType === "self_pickup" ? null : <div className="flex justify-between text-muted-foreground"><span>Delivery fee ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>
-                ) : (
-                  <div className="flex justify-between text-amber-600"><span>Transport</span><span className="text-xs">Paid on delivery</span></div>
-                )}
+                {fulfillmentType !== "self_pickup" && selectedTransportOption?.delivery_mode === "calculated" && <div className="flex justify-between text-muted-foreground"><span>{selectedTransportOption.mode_name} ({calculatingDistance ? "..." : distanceKm > 0 ? `${distanceKm}km` : "—"})</span><span>{transportFee.toLocaleString()} RWF</span></div>}
+                {fulfillmentType !== "self_pickup" && negotiableDelivery && <div className="flex justify-between text-amber-600"><span>{selectedTransportOption?.mode_name}</span><span className="text-xs">Fee to be agreed on delivery</span></div>}
                 {activeExtraFees.map(f => (
                   <div key={f.id} className="flex justify-between text-muted-foreground"><span>{f.name}</span><span>{f.amount.toLocaleString()} RWF</span></div>
                 ))}
-                <div className="flex justify-between font-bold text-foreground border-t pt-1"><span>Total to Pay</span><span className="text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+                <div className="flex justify-between gap-3 border-t pt-3 font-bold text-foreground"><span>{negotiableDelivery ? "Provisional amount due now" : "Total to Pay"}</span><span className="shrink-0 text-primary">{grandTotal.toLocaleString()} RWF</span></div>
+                {negotiableDelivery && <p className="text-xs text-amber-700">The delivery fee is not included. Your final total will be confirmed after agreement.</p>}
               </div>
             </div>
 
             {/* Delivery recap */}
-            <div className="rounded-xl border p-3 text-sm space-y-1">
+            <div className="space-y-2 rounded-2xl border bg-card p-4 text-sm shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold text-foreground text-sm">Delivery details</h4>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCheckoutStep(1)}>Edit</Button>
@@ -1235,10 +1498,11 @@ const CartDrawer = () => {
               </p>
               {finalDeliveryAddress && <p className="text-xs text-foreground">{finalDeliveryAddress}</p>}
               {deliveryDescription.trim() && <p className="text-xs text-muted-foreground italic">{deliveryDescription.trim()}</p>}
+              {additionalDeliveryInstructions.trim() && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Additional instructions: </span>{additionalDeliveryInstructions.trim()}</p>}
             </div>
 
             {/* Payment */}
-            <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center space-y-2">
+            <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center sm:p-5">
               <p className="text-sm text-muted-foreground">
                 {paymentTarget.direct ? "Send payment directly to the seller:" : "Send payment to Mobile Money:"}
               </p>
@@ -1249,10 +1513,10 @@ const CartDrawer = () => {
                 </>
               ) : (
                 <p className="text-sm font-medium text-amber-700">
-                  No payment number configured yet — please contact support before paying.
+                  No payment number configured yet please contact support before paying.
                 </p>
               )}
-              <p className="text-lg font-bold text-primary">{grandTotal.toLocaleString()} RWF</p>
+              <p className="text-lg font-bold text-primary">{grandTotal.toLocaleString()} RWF{negotiableDelivery ? " (provisional, delivery excluded)" : ""}</p>
               {paymentSettings.instructions && (
                 <p className="text-xs text-muted-foreground whitespace-pre-line">{paymentSettings.instructions}</p>
               )}
@@ -1262,25 +1526,31 @@ const CartDrawer = () => {
             </div>
             <div>
               <Label className="text-sm font-medium text-foreground">Payment Transaction ID</Label>
-              <Input value={paymentTxId} onChange={e => setPaymentTxId(e.target.value)} placeholder="Enter MoMo transaction ID..." className="mt-1" />
+              <Input value={paymentTxId} onChange={e => setPaymentTxId(e.target.value)} placeholder="Enter MoMo transaction ID..." className="mt-1 min-h-11" />
             </div>
             <div>
-              <Label className="text-sm font-medium text-foreground">Amount Paid (RWF)</Label>
-              <Input value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} type="number" placeholder="Amount..." className="mt-1" />
+              <Label className="text-sm font-medium text-foreground">{negotiableDelivery ? "Amount Paid Now (RWF)" : "Amount Paid (RWF)"}</Label>
+              <Input value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} type="number" placeholder="Amount..." className="mt-1 min-h-11" />
             </div>
             </>
             )}
           </div>
-          <DialogFooter>
+          </div>
+          <DialogFooter className="sticky bottom-0 z-10 grid shrink-0 grid-cols-2 gap-2 border-t bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:flex sm:justify-between sm:px-6 sm:py-4">
+            <div className="col-span-2 -mx-1 -mt-1 flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-1 py-2 sm:mr-auto sm:bg-transparent sm:px-0">
+              <span className="text-xs text-muted-foreground">{negotiableDelivery ? "Provisional amount due now" : fulfillmentType === "self_pickup" || selectedTransportOption ? "Order total" : "Subtotal so far"}</span>
+              <span className="text-base font-bold text-foreground">{grandTotal.toLocaleString()} RWF</span>
+            </div>
+            {checkoutStep === 1 && deliveryValidationError && <p role="status" className="col-span-2 text-xs leading-relaxed text-muted-foreground">To continue: {deliveryValidationError}</p>}
             {checkoutStep === 1 ? (
               <>
-                <Button variant="outline" onClick={() => setCheckoutOpen(false)}>Cancel</Button>
-                <Button onClick={goToPaymentStep} disabled={calculatingDistance}>{calculatingDistance ? "Calculating delivery…" : "Continue to summary & payment"}</Button>
+                <Button variant="outline" className="min-h-11 px-2 text-xs sm:px-4 sm:text-sm" onClick={() => setCheckoutOpen(false)}>Back to cart</Button>
+                <Button className="min-h-11 px-2 text-xs sm:px-4 sm:text-sm" onClick={goToPaymentStep} disabled={!!deliveryValidationError}>{calculatingDistance ? "Calculating delivery..." : transportOptionsLoading ? "Loading delivery options..." : "Continue to payment"}</Button>
               </>
             ) : (
             <>
-            <Button variant="outline" onClick={() => setCheckoutStep(1)}>Back</Button>
-            <Button onClick={handleConfirmPayment} disabled={submitting || calculatingDistance || !paymentTxId.trim()}>
+            <Button variant="outline" className="min-h-11" onClick={() => setCheckoutStep(1)}>Back to delivery</Button>
+            <Button className="min-h-11" onClick={handleConfirmPayment} disabled={submitting || calculatingDistance || !paymentTxId.trim()}>
               {submitting ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" />
               ) : (
@@ -1297,6 +1567,8 @@ const CartDrawer = () => {
       {/* Success Dialog */}
       <Dialog open={successOpen} onOpenChange={setSuccessOpen}>
         <DialogContent className="max-w-sm text-center">
+          <DialogTitle className="sr-only">Order Placed</DialogTitle>
+          <DialogDescription className="sr-only">Your order was placed and is awaiting payment confirmation.</DialogDescription>
           <div className="flex flex-col items-center gap-4 py-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
               <CheckCircle2 className="h-8 w-8 text-amber-600" />
@@ -1307,7 +1579,7 @@ const CartDrawer = () => {
             </p>
             {shopStatus.settings?.delivery_time_message && (
               <div className="w-full rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
-                ⏱️ {shopStatus.settings.delivery_time_message}
+                {shopStatus.settings.delivery_time_message}
               </div>
             )}
             <Button className="w-full rounded-xl" onClick={() => setSuccessOpen(false)}>Done</Button>

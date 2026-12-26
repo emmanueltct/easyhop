@@ -67,7 +67,7 @@ const CMSPage = () => {
       .eq("slug", slug)
       .maybeSingle()
       .then(({ data }) => {
-        setPage(data as any);
+        setPage(data);
         setLoading(false);
       });
   }, [slug]);
@@ -101,7 +101,7 @@ const CMSPage = () => {
             "@type": "WebPage",
             name: page.title,
             description: metaDescription,
-            url: `https://easyhop.lovable.app/page/${slug}`,
+            url: `https://sokofresh.rw/page/${slug}`,
           }}
         />
       )}

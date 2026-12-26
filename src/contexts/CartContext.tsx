@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -27,6 +27,8 @@ interface Cart {
 interface CartContextType {
   cart: Cart | null;
   loading: boolean;
+  addingVariationIds: string[];
+  updatingCartItemIds: string[];
   itemCount: number;
   total: number;
   addToCart: (params: {
@@ -59,6 +61,10 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
   const [cart, setCart] = useState<Cart | null>(null);
   const [loading, setLoading] = useState(false);
+  const [addingVariationIds, setAddingVariationIds] = useState<string[]>([]);
+  const [updatingCartItemIds, setUpdatingCartItemIds] = useState<string[]>([]);
+  const addingVariationsRef = useRef(new Set<string>());
+  const updatingCartItemsRef = useRef(new Set<string>());
   const [isOpen, setIsOpen] = useState(false);
 
   const fetchCart = useCallback(async () => {
@@ -110,14 +116,54 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    // Block adds when shop is closed (working hours / emergency)
-    const status = await getShopStatus(true);
+    if (addingVariationsRef.current.has(params.variationId)) return;
+    addingVariationsRef.current.add(params.variationId);
+    setAddingVariationIds(Array.from(addingVariationsRef.current));
+    try {
+    const [status, marketLockResult, variationResult] = await Promise.all([
+      getShopStatus(true),
+      (supabase as any).from("cart_purchase_locks").select("message").eq("market_id", params.marketId).maybeSingle(),
+      (supabase as any).from("product_variations").select("listing_id").eq("id", params.variationId).maybeSingle(),
+    ]);
     if (!status.open) {
       toast.error("🚫 " + status.message, { duration: 5000 });
       return;
     }
 
     const qty = params.quantity || 1;
+
+    const { data: marketLock, error: marketLockError } = marketLockResult;
+    if (marketLockError) {
+      toast.error("Could not verify whether this market is accepting cart items. Please try again.");
+      return;
+    }
+    if (marketLock?.message) {
+      toast.error(marketLock.message);
+      return;
+    }
+
+    const { data: variation, error: variationError } = variationResult;
+    if (variationError || !variation) {
+      toast.error("Could not verify the product seller. Please try again.");
+      return;
+    }
+    const { data: listing, error: listingError } = await (supabase as any).from("product_market_listings")
+      .select("seller_id, market_id, product_id")
+      .eq("id", variation.listing_id).maybeSingle();
+    if (listingError || !listing || listing.market_id !== params.marketId || listing.product_id !== params.productId) {
+      toast.error("Could not verify the product seller. Please try again.");
+      return;
+    }
+    const { data: sellerLock, error: sellerLockError } = await (supabase as any).from("cart_purchase_locks")
+      .select("message").eq("seller_id", listing.seller_id).maybeSingle();
+    if (sellerLockError) {
+      toast.error("Could not verify whether this seller is accepting cart items. Please try again.");
+      return;
+    }
+    if (sellerLock?.message) {
+      toast.error(sellerLock.message);
+      return;
+    }
 
     // If cart exists but different market, warn
     if (cart && cart.market_id !== params.marketId) {
@@ -137,23 +183,86 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     // Check if same variation already in cart
     const existing = cart?.items.find(i => i.variation_id === params.variationId && i.product_id === params.productId);
     if (existing) {
-      await supabase.from("cart_items").update({ quantity: existing.quantity + qty }).eq("id", existing.id);
+      const nextQuantity = existing.quantity + qty;
+      const { error } = await supabase.from("cart_items").update({ quantity: nextQuantity }).eq("id", existing.id);
+      if (error) { toast.error(error.message || "Could not update cart item"); return; }
+      setCart(current => current ? { ...current, items: current.items.map(item => item.id === existing.id ? { ...item, quantity: nextQuantity } : item) } : current);
     } else {
-      await supabase.from("cart_items").insert({
+      const { data: insertedItem, error } = await supabase.from("cart_items").insert({
         cart_id: cartId, product_id: params.productId, product_name: params.productName,
         variation_id: params.variationId, quantity: qty, unit_price: params.unitPrice,
         unit: params.unit, unit_quantity: params.unitQuantity,
-      });
+      }).select().single();
+      if (error) { toast.error(error.message || "Could not add item to cart"); return; }
+      setCart(current => ({
+        id: cartId!, market_id: params.marketId, status: "active",
+        items: [...(current?.id === cartId ? current.items : []), insertedItem as CartItem],
+      }));
     }
     toast.success("Added to cart!");
     setIsOpen(true);
-    await fetchCart();
+    } finally {
+      addingVariationsRef.current.delete(params.variationId);
+      setAddingVariationIds(Array.from(addingVariationsRef.current));
+    }
   };
 
   const updateQuantity = async (itemId: string, quantity: number) => {
     if (quantity <= 0) return removeItem(itemId);
-    await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
-    await fetchCart();
+    if (updatingCartItemsRef.current.has(itemId)) return;
+    const currentItem = cart?.items.find(item => item.id === itemId);
+    if (!currentItem) {
+      toast.error("Could not verify this cart item. Refresh the cart and try again.");
+      return;
+    }
+    const previousQuantity = currentItem.quantity;
+    updatingCartItemsRef.current.add(itemId);
+    setUpdatingCartItemIds(Array.from(updatingCartItemsRef.current));
+    setCart(current => current ? {
+      ...current,
+      items: current.items.map(item => item.id === itemId ? { ...item, quantity } : item),
+    } : current);
+    try {
+    if (quantity > previousQuantity) {
+      const { data: variation, error: variationError } = await (supabase as any).from("product_variations")
+        .select("listing_id").eq("id", currentItem.variation_id).maybeSingle();
+      if (variationError || !variation) {
+        throw new Error("Could not verify the product seller. Please try again.");
+      }
+      const { data: listing, error: listingError } = await (supabase as any).from("product_market_listings")
+        .select("seller_id, market_id, product_id")
+        .eq("id", variation.listing_id).maybeSingle();
+      if (listingError || !listing || listing.market_id !== cart?.market_id || listing.product_id !== currentItem.product_id) {
+        throw new Error("Could not verify the product seller. Please try again.");
+      }
+      const [sellerLockResult, marketLockResult] = await Promise.all([
+        (supabase as any).from("cart_purchase_locks").select("message").eq("seller_id", listing.seller_id).maybeSingle(),
+        (supabase as any).from("cart_purchase_locks").select("message").eq("market_id", listing.market_id).maybeSingle(),
+      ]);
+      const { data: sellerLock, error: sellerLockError } = sellerLockResult;
+      const { data: marketLock, error: marketLockError } = marketLockResult;
+      if (sellerLockError || marketLockError) {
+        throw new Error("Could not verify whether this seller or market is accepting cart items. Please try again.");
+      }
+      if (sellerLock?.message) {
+        throw new Error(sellerLock.message);
+      }
+      if (marketLock?.message) {
+        throw new Error(marketLock.message);
+      }
+    }
+    const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
+    if (error) throw error;
+    } catch (error) {
+      setCart(current => current ? {
+        ...current,
+        items: current.items.map(item => item.id === itemId ? { ...item, quantity: previousQuantity } : item),
+      } : current);
+      toast.error(error instanceof Error ? error.message : "Could not update cart item");
+    } finally {
+      updatingCartItemsRef.current.delete(itemId);
+      setUpdatingCartItemIds(Array.from(updatingCartItemsRef.current));
+    }
   };
 
   const updateNote = async (itemId: string, note: string) => {
@@ -165,12 +274,29 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
 
   const removeItem = async (itemId: string) => {
-    await supabase.from("cart_items").delete().eq("id", itemId);
-    await fetchCart();
-    // If no items left, delete cart
-    if (cart && cart.items.length <= 1) {
-      await supabase.from("carts").delete().eq("id", cart.id);
-      setCart(null);
+    if (!cart || updatingCartItemsRef.current.has(itemId)) return;
+    const previousCart = cart;
+    updatingCartItemsRef.current.add(itemId);
+    setUpdatingCartItemIds(Array.from(updatingCartItemsRef.current));
+    setCart(current => current ? { ...current, items: current.items.filter(item => item.id !== itemId) } : current);
+    try {
+      const { error } = await supabase.from("cart_items").delete().eq("id", itemId);
+      if (error) throw error;
+      if (previousCart.items.length <= 1) {
+        const { error: cartError } = await supabase.from("carts").delete().eq("id", previousCart.id);
+        if (cartError) {
+          setCart({ ...previousCart, items: [] });
+          toast.error(cartError.message || "Item removed, but the empty cart could not be closed.");
+          return;
+        }
+        setCart(null);
+      }
+    } catch (error) {
+      setCart(previousCart);
+      toast.error(error instanceof Error ? error.message : "Could not remove cart item");
+    } finally {
+      updatingCartItemsRef.current.delete(itemId);
+      setUpdatingCartItemIds(Array.from(updatingCartItemsRef.current));
     }
   };
 
@@ -183,7 +309,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <CartContext.Provider value={{ cart, loading, itemCount, total, addToCart, updateQuantity, updateNote, removeItem, clearCart, isOpen, setIsOpen }}>
+    <CartContext.Provider value={{ cart, loading, addingVariationIds, updatingCartItemIds, itemCount, total, addToCart, updateQuantity, updateNote, removeItem, clearCart, isOpen, setIsOpen }}>
       {children}
     </CartContext.Provider>
   );

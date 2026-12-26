@@ -762,6 +762,7 @@ export type Database = {
           id: string
           note: string | null
           order_id: string
+          product_id: string | null
           product_name: string
           quantity: number
           refund_amount: number
@@ -777,6 +778,7 @@ export type Database = {
           id?: string
           note?: string | null
           order_id: string
+          product_id?: string | null
           product_name: string
           quantity?: number
           refund_amount?: number
@@ -792,6 +794,7 @@ export type Database = {
           id?: string
           note?: string | null
           order_id?: string
+          product_id?: string | null
           product_name?: string
           quantity?: number
           refund_amount?: number
@@ -802,12 +805,24 @@ export type Database = {
           updated_at?: string
           variation_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "order_item_statuses_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       orders: {
         Row: {
           address_label: string | null
+          additional_delivery_instructions: string
           agent_commission: number
+          archived_at: string | null
+          archived_by: string | null
+          archived_reason: string | null
           assigned_agent_id: string | null
           cart_snapshot: Json
           cell: string | null
@@ -815,10 +830,15 @@ export type Database = {
           created_at: string
           delivery_address: string | null
           delivery_description: string | null
+          delivery_fee_agreed_amount: number | null
+          delivery_fee_agreed_at: string | null
+          delivery_fee_agreed_by: string | null
+          delivery_fee_status: string
           delivery_distance_km: number | null
           delivery_lat: number | null
           delivery_lng: number | null
           delivery_quote_id: string | null
+          delivery_pricing_breakdown: Json
           distance_cost: number
           district: string | null
           driver_id: string | null
@@ -851,13 +871,20 @@ export type Database = {
           support_brief_by: string | null
           total: number
           transport_fee: number
+          transport_mode_id: string | null
+          transport_plan_acknowledged: boolean
+          transport_plan_acknowledged_at: string | null
           updated_at: string
           user_id: string
           village: string | null
         }
         Insert: {
           address_label?: string | null
+          additional_delivery_instructions?: string
           agent_commission?: number
+          archived_at?: string | null
+          archived_by?: string | null
+          archived_reason?: string | null
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           cell?: string | null
@@ -865,10 +892,15 @@ export type Database = {
           created_at?: string
           delivery_address?: string | null
           delivery_description?: string | null
+          delivery_fee_agreed_amount?: number | null
+          delivery_fee_agreed_at?: string | null
+          delivery_fee_agreed_by?: string | null
+          delivery_fee_status?: string
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
           delivery_quote_id?: string | null
+          delivery_pricing_breakdown?: Json
           distance_cost?: number
           district?: string | null
           driver_id?: string | null
@@ -901,13 +933,20 @@ export type Database = {
           support_brief_by?: string | null
           total?: number
           transport_fee?: number
+          transport_mode_id?: string | null
+          transport_plan_acknowledged?: boolean
+          transport_plan_acknowledged_at?: string | null
           updated_at?: string
           user_id: string
           village?: string | null
         }
         Update: {
           address_label?: string | null
+          additional_delivery_instructions?: string
           agent_commission?: number
+          archived_at?: string | null
+          archived_by?: string | null
+          archived_reason?: string | null
           assigned_agent_id?: string | null
           cart_snapshot?: Json
           cell?: string | null
@@ -915,10 +954,15 @@ export type Database = {
           created_at?: string
           delivery_address?: string | null
           delivery_description?: string | null
+          delivery_fee_agreed_amount?: number | null
+          delivery_fee_agreed_at?: string | null
+          delivery_fee_agreed_by?: string | null
+          delivery_fee_status?: string
           delivery_distance_km?: number | null
           delivery_lat?: number | null
           delivery_lng?: number | null
           delivery_quote_id?: string | null
+          delivery_pricing_breakdown?: Json
           distance_cost?: number
           district?: string | null
           driver_id?: string | null
@@ -951,6 +995,9 @@ export type Database = {
           support_brief_by?: string | null
           total?: number
           transport_fee?: number
+          transport_mode_id?: string | null
+          transport_plan_acknowledged?: boolean
+          transport_plan_acknowledged_at?: string | null
           updated_at?: string
           user_id?: string
           village?: string | null
@@ -961,6 +1008,13 @@ export type Database = {
             columns: ["driver_id"]
             isOneToOne: false
             referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_transport_mode_id_fkey"
+            columns: ["transport_mode_id"]
+            isOneToOne: false
+            referencedRelation: "transport_modes"
             referencedColumns: ["id"]
           },
         ]
@@ -1779,6 +1833,118 @@ export type Database = {
         }
         Relationships: []
       }
+      transport_modes: {
+        Row: { active: boolean; created_at: string; description: string; id: string; image_url: string | null; legacy_default: boolean; name: string; updated_at: string }
+        Insert: { active?: boolean; created_at?: string; description?: string; id?: string; image_url?: string | null; legacy_default?: boolean; name: string; updated_at?: string }
+        Update: { active?: boolean; created_at?: string; description?: string; id?: string; image_url?: string | null; legacy_default?: boolean; name?: string; updated_at?: string }
+        Relationships: []
+      }
+      transport_mode_pricing: {
+        Row: {
+          active: boolean; base_distance_km: number; base_fee: number; created_at: string; delivery_mode: string;
+          distance_fee_per_km: number; free_delivery_threshold: number; id: string; market_id: string | null;
+          max_volume_liters: number | null; max_weight_kg: number | null; mode_id: string; updated_at: string;
+          volume_fee_per_liter: number; weight_fee_per_kg: number; minimum_delivery_fee: number; maximum_delivery_fee: number | null;
+          handling_fee: number; per_trip_fee: number; allow_multiple_trips: boolean; quantity_pricing_strategy: string; primary_quantity_unit: string
+        }
+        Insert: {
+          active?: boolean; base_distance_km?: number; base_fee?: number; created_at?: string; delivery_mode?: string;
+          distance_fee_per_km?: number; free_delivery_threshold?: number; id?: string; market_id?: string | null;
+          max_volume_liters?: number | null; max_weight_kg?: number | null; mode_id: string; updated_at?: string;
+          volume_fee_per_liter?: number; weight_fee_per_kg?: number; minimum_delivery_fee?: number; maximum_delivery_fee?: number | null;
+          handling_fee?: number; per_trip_fee?: number; allow_multiple_trips?: boolean; quantity_pricing_strategy?: string; primary_quantity_unit?: string
+        }
+        Update: {
+          active?: boolean; base_distance_km?: number; base_fee?: number; created_at?: string; delivery_mode?: string;
+          distance_fee_per_km?: number; free_delivery_threshold?: number; id?: string; market_id?: string | null;
+          max_volume_liters?: number | null; max_weight_kg?: number | null; mode_id?: string; updated_at?: string;
+          volume_fee_per_liter?: number; weight_fee_per_kg?: number; minimum_delivery_fee?: number; maximum_delivery_fee?: number | null;
+          handling_fee?: number; per_trip_fee?: number; allow_multiple_trips?: boolean; quantity_pricing_strategy?: string; primary_quantity_unit?: string
+        }
+        Relationships: [
+          { foreignKeyName: "transport_mode_pricing_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] },
+          { foreignKeyName: "transport_mode_pricing_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      transport_mode_unit_capacities: {
+        Row: { id: string; mode_id: string; market_id: string | null; unit: string; max_quantity: number; created_at: string; updated_at: string }
+        Insert: { id?: string; mode_id: string; market_id?: string | null; unit: string; max_quantity: number; created_at?: string; updated_at?: string }
+        Update: { id?: string; mode_id?: string; market_id?: string | null; unit?: string; max_quantity?: number; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "transport_mode_unit_capacities_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] },
+          { foreignKeyName: "transport_mode_unit_capacities_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      product_shipping_profiles: {
+        Row: { variation_id: string; weight_kg_per_unit: number | null; volume_liters_per_unit: number | null; handling_fee: number; handling_category: string | null; updated_at: string }
+        Insert: { variation_id: string; weight_kg_per_unit?: number | null; volume_liters_per_unit?: number | null; handling_fee?: number; handling_category?: string | null; updated_at?: string }
+        Update: { variation_id?: string; weight_kg_per_unit?: number | null; volume_liters_per_unit?: number | null; handling_fee?: number; handling_category?: string | null; updated_at?: string }
+        Relationships: [{ foreignKeyName: "product_shipping_profiles_variation_id_fkey"; columns: ["variation_id"]; isOneToOne: true; referencedRelation: "product_variations"; referencedColumns: ["id"] }]
+      }
+      product_transport_rules: {
+        Row: { variation_id: string; can_share_main: boolean; separate_quantity_threshold: number | null; separate_weight_threshold_kg: number | null; secondary_mode_id: string | null; requires_own_vehicle: boolean; can_share_secondary: boolean; compatibility_group: string | null; updated_at: string }
+        Insert: { variation_id: string; can_share_main?: boolean; separate_quantity_threshold?: number | null; separate_weight_threshold_kg?: number | null; secondary_mode_id?: string | null; requires_own_vehicle?: boolean; can_share_secondary?: boolean; compatibility_group?: string | null; updated_at?: string }
+        Update: { variation_id?: string; can_share_main?: boolean; separate_quantity_threshold?: number | null; separate_weight_threshold_kg?: number | null; secondary_mode_id?: string | null; requires_own_vehicle?: boolean; can_share_secondary?: boolean; compatibility_group?: string | null; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "product_transport_rules_variation_id_fkey"; columns: ["variation_id"]; isOneToOne: true; referencedRelation: "product_variations"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_transport_rules_secondary_mode_id_fkey"; columns: ["secondary_mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      product_transport_rule_eligible_modes: {
+        Row: { variation_id: string; mode_id: string; created_at: string }
+        Insert: { variation_id: string; mode_id: string; created_at?: string }
+        Update: { variation_id?: string; mode_id?: string; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "product_transport_rule_eligible_modes_variation_id_fkey"; columns: ["variation_id"]; isOneToOne: false; referencedRelation: "product_transport_rules"; referencedColumns: ["variation_id"] },
+          { foreignKeyName: "product_transport_rule_eligible_modes_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      product_transport_quantity_rules: {
+        Row: { id: string; variation_id: string; product_id: string; market_id: string | null; scope: "variation" | "market_product" | "global_product"; unit: string; min_quantity: number; max_quantity: number | null; can_share_main: boolean; requires_dedicated_transport: boolean; compatibility_group: string | null; active: boolean; admin_description: string; created_at: string; updated_at: string }
+        Insert: { id?: string; variation_id: string; product_id: string; market_id?: string | null; scope?: "variation" | "market_product" | "global_product"; unit: string; min_quantity: number; max_quantity?: number | null; can_share_main?: boolean; requires_dedicated_transport?: boolean; compatibility_group?: string | null; active?: boolean; admin_description?: string; created_at?: string; updated_at?: string }
+        Update: { id?: string; variation_id?: string; product_id?: string; market_id?: string | null; scope?: "variation" | "market_product" | "global_product"; unit?: string; min_quantity?: number; max_quantity?: number | null; can_share_main?: boolean; requires_dedicated_transport?: boolean; compatibility_group?: string | null; active?: boolean; admin_description?: string; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "product_transport_quantity_rules_variation_id_fkey"; columns: ["variation_id"]; isOneToOne: false; referencedRelation: "product_variations"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_transport_quantity_rules_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_transport_quantity_rules_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] }
+        ]
+      }
+      product_transport_quantity_rule_modes: {
+        Row: { rule_id: string; mode_id: string }
+        Insert: { rule_id: string; mode_id: string }
+        Update: { rule_id?: string; mode_id?: string }
+        Relationships: [
+          { foreignKeyName: "product_transport_quantity_rule_modes_rule_id_fkey"; columns: ["rule_id"]; isOneToOne: false; referencedRelation: "product_transport_quantity_rules"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_transport_quantity_rule_modes_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      transport_additional_fees: {
+        Row: { id: string; code: string; name: string; mode_id: string | null; market_id: string | null; amount: number; minimum_distance_km: number; maximum_distance_km: number | null; active: boolean; created_at: string; updated_at: string }
+        Insert: { id?: string; code: string; name: string; mode_id?: string | null; market_id?: string | null; amount: number; minimum_distance_km?: number; maximum_distance_km?: number | null; active?: boolean; created_at?: string; updated_at?: string }
+        Update: { id?: string; code?: string; name?: string; mode_id?: string | null; market_id?: string | null; amount?: number; minimum_distance_km?: number; maximum_distance_km?: number | null; active?: boolean; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "transport_additional_fees_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] },
+          { foreignKeyName: "transport_additional_fees_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      transport_quantity_range_rules: {
+        Row: { id: string; market_id: string | null; mode_id: string; unit: string; display_unit: string; min_quantity: number; max_quantity: number | null; fixed_fee: number; active: boolean; created_at: string; updated_at: string }
+        Insert: { id?: string; market_id?: string | null; mode_id: string; unit: string; display_unit: string; min_quantity: number; max_quantity?: number | null; fixed_fee: number; active?: boolean; created_at?: string; updated_at?: string }
+        Update: { id?: string; market_id?: string | null; mode_id?: string; unit?: string; display_unit?: string; min_quantity?: number; max_quantity?: number | null; fixed_fee?: number; active?: boolean; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "transport_quantity_range_rules_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] },
+          { foreignKeyName: "transport_quantity_range_rules_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
+      transport_distance_range_rules: {
+        Row: { id: string; market_id: string | null; mode_id: string; min_distance_km: number; max_distance_km: number | null; fee_per_km: number; active: boolean; created_at: string; updated_at: string }
+        Insert: { id?: string; market_id?: string | null; mode_id: string; min_distance_km: number; max_distance_km?: number | null; fee_per_km: number; active?: boolean; created_at?: string; updated_at?: string }
+        Update: { id?: string; market_id?: string | null; mode_id?: string; min_distance_km?: number; max_distance_km?: number | null; fee_per_km?: number; active?: boolean; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "transport_distance_range_rules_market_id_fkey"; columns: ["market_id"]; isOneToOne: false; referencedRelation: "markets"; referencedColumns: ["id"] },
+          { foreignKeyName: "transport_distance_range_rules_mode_id_fkey"; columns: ["mode_id"]; isOneToOne: false; referencedRelation: "transport_modes"; referencedColumns: ["id"] }
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -2594,6 +2760,38 @@ export type Database = {
       }
     }
     Functions: {
+      admin_delete_order: {
+        Args: { p_order_id: string; p_reason?: string | null }
+        Returns: boolean
+      }
+      save_transport_mode_unit_capacities: {
+        Args: { p_mode_id: string; p_market_id: string | null; p_capacities: Json }
+        Returns: undefined
+      }
+      set_customer_order_archived: {
+        Args: { p_order_id: string; p_archived: boolean; p_reason?: string | null }
+        Returns: boolean
+      }
+      save_product_transport_quantity_rule: {
+        Args: { p_rule_id: string | null; p_variation_id: string; p_unit: string; p_min_quantity: number; p_max_quantity: number | null; p_can_share_main: boolean; p_requires_dedicated: boolean; p_compatibility_group: string | null; p_active: boolean; p_admin_description: string; p_mode_ids: string[] }
+        Returns: string
+      }
+      save_product_transport_quantity_rule_scoped: {
+        Args: { p_rule_id: string | null; p_variation_id: string; p_unit: string; p_min_quantity: number; p_max_quantity: number | null; p_can_share_main: boolean; p_requires_dedicated: boolean; p_compatibility_group: string | null; p_active: boolean; p_admin_description: string; p_mode_ids: string[]; p_scope: "variation" | "market_product" | "global_product"; p_market_id: string | null }
+        Returns: string
+      }
+      save_product_transport_rule: {
+        Args: { p_variation_id: string; p_can_share_main: boolean; p_quantity_threshold: number | null; p_weight_threshold_kg: number | null; p_secondary_mode_id: string | null; p_requires_own_vehicle: boolean; p_can_share_secondary: boolean; p_compatibility_group: string | null; p_eligible_mode_ids: string[] }
+        Returns: undefined
+      }
+      record_negotiated_delivery_fee: {
+        Args: { p_amount: number; p_order_id: string }
+        Returns: undefined
+      }
+      get_transport_options: {
+        Args: { p_cart_snapshot: Json; p_market_id: string; p_quote_id: string; p_subtotal: number; p_transport_selections: Json }
+        Returns: Json
+      }
       buyer_has_order_with_driver: {
         Args: { _buyer_id: string; _driver_id: string }
         Returns: boolean

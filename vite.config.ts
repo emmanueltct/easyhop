@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectRegister: null,
       devOptions: { enabled: false },
-      includeAssets: ["favicon.png", "icons/*.png", "manifest.webmanifest"],
+      includeAssets: ["sokofresh_favicon.ico", "icons/*.png", "manifest.webmanifest"],
       workbox: {
         // Keep every existing Web Push handler alive inside the generated SW.
         importScripts: ["/push-sw.js"],
@@ -33,20 +33,11 @@ export default defineConfig(({ mode }) => ({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         clientsClaim: true,
         skipWaiting: true,
-        // No precache NavigationRoute: HTML is served NetworkFirst below so a
-        // deploy never leaves users on stale markup pointing at deleted chunks.
-        navigateFallback: null,
+        // Serve the precached app shell when a deep-link navigation is offline.
+        // API requests are fetch requests, not navigations, and remain uncached.
+        navigateFallback: "index.html",
+        navigateFallbackDenylist: [/^\/rest\//, /^\/auth\//, /^\/functions\//, /^\/storage\//],
         runtimeCaching: [
-          {
-            // HTML navigations: always try the network first.
-            urlPattern: ({ request }) => request.mode === "navigate",
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "sokofresh-html",
-              networkTimeoutSeconds: 4,
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 },
-            },
-          },
           {
             // Same-origin hashed build assets only.
             urlPattern: ({ url, sameOrigin, request }) =>

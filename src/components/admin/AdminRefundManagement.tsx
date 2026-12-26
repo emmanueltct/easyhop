@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Search, Eye, ChevronLeft, ChevronRight, RotateCcw, Calendar } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { normalizeRefundItems } from "@/lib/refund-utils";
@@ -257,7 +257,7 @@ export default function AdminRefundManagement() {
       {/* Detail Dialog */}
       <Dialog open={!!detailRefund} onOpenChange={() => setDetailRefund(null)}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Refund Detail — Order #{detailRefund?.order_id?.slice(0, 8)}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Refund Detail — Order #{detailRefund?.order_id?.slice(0, 8)}</DialogTitle><DialogDescription className="sr-only">Review the refund request and its order details.</DialogDescription></DialogHeader>
           {detailRefund && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-2">

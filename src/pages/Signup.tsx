@@ -33,35 +33,64 @@ const Signup = () => {
       toast({ title: "Phone required", description: "Please provide a valid phone number.", variant: "destructive" });
       return;
     }
-    setIsLoading(true);
-    const { error } = await signUp(email, password, fullName);
-    if (error) {
-      setIsLoading(false);
-      toast({ title: "Signup failed", description: error.message, variant: "destructive" });
+    if (!navigator.onLine) {
+      toast({ title: "You're offline", description: "Connect to the internet to create your account.", variant: "destructive" });
       return;
     }
-    // Persist phone immediately on the profile for the just-created user (handle_new_user already inserted the row).
+    setIsLoading(true);
     try {
-      const { data: { user: u } } = await supabase.auth.getUser();
-      if (u) {
-        await supabase.from("profiles").update({ phone: cleanPhone }).eq("user_id", u.id);
+      const { error } = await signUp(email, password, fullName);
+      if (error) {
+        toast({ title: "Signup failed", description: error.message, variant: "destructive" });
+        return;
       }
-    } catch (e) {
-      console.error("phone save failed", e);
+      // Persist phone immediately on the profile for the just-created user (handle_new_user already inserted the row).
+      try {
+        const { data: { user: u } } = await supabase.auth.getUser();
+        if (u) {
+          await supabase.from("profiles").update({ phone: cleanPhone }).eq("user_id", u.id);
+        }
+      } catch (e) {
+        console.error("phone save failed", e);
+      }
+      toast({ title: "Account created!", description: "Check your email to verify your account." });
+      navigate("/login");
+    } catch {
+      toast({
+        title: navigator.onLine ? "Signup failed" : "You're offline",
+        description: navigator.onLine
+          ? "We couldn't reach the signup service. Please try again."
+          : "Connect to the internet to create your account.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
-    toast({ title: "Account created!", description: "Check your email to verify your account." });
-    navigate("/login");
   };
 
   const handleGoogleSignIn = async () => {
+    if (!navigator.onLine) {
+      toast({ title: "You're offline", description: "Connect to the internet to sign up with Google.", variant: "destructive" });
+      return;
+    }
     setIsGoogleLoading(true);
-    const { error } = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    setIsGoogleLoading(false);
-    if (error) {
-      toast({ title: "Google sign-in failed", description: String(error), variant: "destructive" });
+    try {
+      const { error } = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
+      if (error) {
+        toast({ title: "Google sign-in failed", description: String(error), variant: "destructive" });
+      }
+    } catch {
+      toast({
+        title: navigator.onLine ? "Google sign-in failed" : "You're offline",
+        description: navigator.onLine
+          ? "We couldn't reach the sign-in service. Please try again."
+          : "Connect to the internet to sign up with Google.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGoogleLoading(false);
     }
   };
 

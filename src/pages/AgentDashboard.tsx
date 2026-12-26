@@ -202,6 +202,7 @@ const AgentDashboard = () => {
         const sellerId = item.seller_id || snapItem.seller_id || (item.product_id ? productSellerMap[item.product_id] : null) || null;
         return {
           order_id: order.id,
+          product_id: item.product_id || null,
           product_name: item.product_name,
           variation_id: item.variation_id || "",
           quantity: item.quantity || 1,
@@ -250,6 +251,7 @@ const AgentDashboard = () => {
         const sellerId = item.seller_id || snapItem.seller_id || (item.product_id ? productSellerMap[item.product_id] : null) || null;
         return {
           order_id: order.id,
+          product_id: item.product_id || null,
           product_name: item.product_name,
           variation_id: item.variation_id || "",
           quantity: item.quantity || 1,

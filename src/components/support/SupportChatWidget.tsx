@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
 import { toast } from "sonner";
 
 interface Msg {
@@ -19,6 +20,7 @@ const BTN_SIZE = 56;
 
 const SupportChatWidget = () => {
   const { user } = useAuth();
+  const { isOpen: cartOpen } = useCart();
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window === "undefined") return { x: 20, y: 100 };
     try {
@@ -137,6 +139,10 @@ const SupportChatWidget = () => {
     }
   }, [open, msgs, user]);
 
+  useEffect(() => {
+    if (cartOpen) setOpen(false);
+  }, [cartOpen]);
+
   const send = async () => {
     if (!user) {
       toast.error("Please sign in to chat with support");
@@ -159,7 +165,7 @@ const SupportChatWidget = () => {
     setDraft("");
   };
 
-  if (!user) return null;
+  if (!user || cartOpen) return null;
 
   const unread = msgs.filter((m) => m.from_admin && !m.read_at).length;
 

@@ -214,14 +214,10 @@ Deno.serve(async (req) => {
         const message = {
           message: {
             token: t.token,
-            notification: { title: payload.title, body: payload.body },
             webpush: {
-              fcm_options: { link: payload.url || "/" },
-              notification: {
-                icon: payload.icon || "/placeholder.svg",
-                tag: payload.dedup_key || `${payload.event_key || "n"}-${Date.now()}`,
-                requireInteraction: false,
-              },
+              // Send data-only messages so the service worker is the only layer
+              // that displays the background notification (avoids FCM auto-display duplicates).
+              headers: { TTL: "86400" },
             },
             data: {
               url: payload.url || "/",

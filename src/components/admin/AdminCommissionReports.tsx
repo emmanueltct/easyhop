@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 
 const PAGE_SIZE = 10;
@@ -214,7 +214,7 @@ export default function AdminCommissionReports() {
       {/* Detail Dialog */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Commission Detail — #{detailOrder?.id.slice(0, 8)}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Commission Detail — #{detailOrder?.id.slice(0, 8)}</DialogTitle><DialogDescription className="sr-only">Review the commission and payment details for this order.</DialogDescription></DialogHeader>
           {detailOrder && (() => {
             const snap = detailOrder.commission_snapshot || {};
             const fin = getFinancials(detailOrder);

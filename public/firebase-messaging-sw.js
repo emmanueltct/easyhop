@@ -21,7 +21,7 @@ messaging.onBackgroundMessage((payload) => {
   const url = data.url || '/';
   const tag = data.tag || data.dedup_key || `fcm-${Date.now()}`;
 
-  self.registration.showNotification(title, {
+  return self.registration.showNotification(title, {
     body,
     icon: data.icon || '/placeholder.svg',
     badge: '/placeholder.svg',

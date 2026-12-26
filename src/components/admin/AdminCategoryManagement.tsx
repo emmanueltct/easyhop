@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Trash2, Plus, Edit, FolderTree } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -116,7 +116,7 @@ export default function AdminCategoryManagement() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editCat ? "Edit" : "Create"} Category</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editCat ? "Edit" : "Create"} Category</DialogTitle><DialogDescription className="sr-only">Set the category name, icon, description, and image.</DialogDescription></DialogHeader>
           <div className="space-y-4">
             <div><Label>Name</Label><Input value={formName} onChange={e => setFormName(e.target.value)} className="mt-1" /></div>
             <div><Label>Icon (emoji)</Label><Input value={formIcon} onChange={e => setFormIcon(e.target.value)} className="mt-1" placeholder="🛒" /></div>

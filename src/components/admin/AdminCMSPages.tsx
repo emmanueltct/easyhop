@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Edit, FileText, Eye, EyeOff } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -114,7 +114,7 @@ export default function AdminCMSPages() {
 
       <Dialog open={!!editPage} onOpenChange={() => setEditPage(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit: {editPage?.title}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Edit: {editPage?.title}</DialogTitle><DialogDescription className="sr-only">Edit this public page's visibility and content.</DialogDescription></DialogHeader>
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>

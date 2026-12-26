@@ -1,11 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+function requiredEnv(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error(`Missing required function secret: ${name}`);
+  return value;
+}
 
 async function sha1(s: string) {
   const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(s));
@@ -15,24 +18,26 @@ async function sha1(s: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
+    if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
     const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!jwt) return json({ error: "Sign in required" }, 401);
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const supabaseUrl = requiredEnv("SUPABASE_URL");
+    const sb = createClient(supabaseUrl, requiredEnv("SUPABASE_ANON_KEY"), {
       global: { headers: { Authorization: `Bearer ${jwt}` } },
     });
-    const { data: claims } = await sb.auth.getClaims(jwt);
+    const { data: claims, error: claimsError } = await sb.auth.getClaims(jwt);
     const uid = claims?.claims?.sub;
-    if (!uid) return json({ error: "Sign in required" }, 401);
+    if (claimsError || !uid) return json({ error: "Sign in required" }, 401);
     const [{ data: isSeller }, { data: isAdmin }] = await Promise.all([
       sb.rpc("has_role", { _user_id: uid, _role: "seller" }),
       sb.rpc("has_role", { _user_id: uid, _role: "admin" }),
     ]);
     if (!isSeller && !isAdmin) return json({ error: "Only sellers can upload product photos" }, 403);
 
-    const cloud = Deno.env.get("CLOUDINARY_CLOUD_NAME");
-    const key = Deno.env.get("CLOUDINARY_API_KEY");
-    const secret = Deno.env.get("CLOUDINARY_API_SECRET");
-    if (!cloud || !key || !secret) return json({ error: "Image upload is not configured" }, 500);
+    const cloud = requiredEnv("CLOUDINARY_CLOUD_NAME");
+    const key = requiredEnv("CLOUDINARY_API_KEY");
+    const secret = requiredEnv("CLOUDINARY_API_SECRET");
 
     const body = await req.json().catch(() => ({}));
     if (body?.action === "destroy") {
@@ -44,7 +49,7 @@ Deno.serve(async (req) => {
       }
       // Only assets inside this seller's own upload folder can ever be deleted.
       if (!publicId.startsWith(`sokofresh/sellers/${uid}/`)) return json({ error: "Not your image" }, 403);
-      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const admin = createClient(supabaseUrl, requiredEnv("SUPABASE_SERVICE_ROLE_KEY"));
       // Ownership of the record being changed
       let listingId = id;
       if (kind === "variation") {
@@ -61,6 +66,11 @@ Deno.serve(async (req) => {
         admin.from("products").select("id", { count: "exact", head: true }).like("image_url", `%${publicId}%`),
         admin.from("product_variations").select("id", { count: "exact", head: true }).like("option_image", `%${publicId}%`),
       ]);
+      const usageLookupError = [a.error, b.error, c.error, d.error].find(Boolean);
+      if (usageLookupError) {
+        console.error("Could not verify Cloudinary asset usage", usageLookupError);
+        return json({ error: "Could not verify whether the old image is still in use" }, 502);
+      }
       if ((a.count || 0) + (b.count || 0) + (c.count || 0) + (d.count || 0) > 0) return json({ ok: true, skipped: "in_use" });
       const ts = Math.floor(Date.now() / 1000);
       const sig = await sha1(`public_id=${publicId}&timestamp=${ts}${secret}`);
@@ -79,6 +89,9 @@ Deno.serve(async (req) => {
     return json({ cloud_name: cloud, api_key: key, timestamp, folder, signature });
   } catch (e) {
     console.error(e);
-    return json({ error: "Could not prepare upload" }, 500);
+    const message = e instanceof Error && e.message.startsWith("Missing required function secret:")
+      ? e.message
+      : "Could not prepare upload";
+    return json({ error: message }, 500);
   }
 });

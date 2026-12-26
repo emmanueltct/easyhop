@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "SokoFresh — Fresh market delivery",
+  "name": "SokoFresh",
   "short_name": "SokoFresh",
   "description": "Order fresh produce from local markets and get it delivered.",
   "start_url": "/",
@@ -11,6 +11,7 @@
   "theme_color": "#16a34a",
   "categories": ["shopping", "food"],
   "icons": [
+    { "src": "/sokofresh_favicon.ico", "sizes": "64x64", "type": "image/x-icon", "purpose": "any" },
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }

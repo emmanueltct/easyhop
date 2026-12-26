@@ -1,233 +1,483 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://easyhop.lovable.app/</loc>
+    <loc>https://sokofresh.rw/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products</loc>
+    <loc>https://sokofresh.rw/products</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/markets</loc>
+    <loc>https://sokofresh.rw/markets</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/village</loc>
+    <loc>https://sokofresh.rw/village</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/village/vendors</loc>
+    <loc>https://sokofresh.rw/village/vendors</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/village/track</loc>
+    <loc>https://sokofresh.rw/village/track</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/contact</loc>
+    <loc>https://sokofresh.rw/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/wishlist</loc>
+    <loc>https://sokofresh.rw/wishlist</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/login</loc>
+    <loc>https://sokofresh.rw/login</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/signup</loc>
+    <loc>https://sokofresh.rw/signup</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/markets/0368d421-0bd5-4914-b1d3-75f6222c92f5</loc>
+    <loc>https://sokofresh.rw/markets/914b6e79-01a9-4fd4-a5ee-4f4b5800e32b</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/markets/61fd0412-f61c-491a-875b-f00eb50a2c70</loc>
+    <loc>https://sokofresh.rw/markets/d2d649f2-3661-4ec8-905e-25e2ca95585f</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/markets/1f6a19c7-9874-462e-b3dd-d39d0114e1cb</loc>
+    <loc>https://sokofresh.rw/markets/a1d8e8d4-22af-4702-ae67-aebbab680731</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/markets/38dc6150-ece4-4d6d-8768-56259a5b34db</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/markets/4ae04498-9e50-4cde-92e7-10cf08015632</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/markets/3030340b-1135-40bd-9dff-ab8b4daf0ae3</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/markets/73e6d822-700f-400d-ba30-273ccb7b0f4a</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/products/ce8f9137-98c2-444c-b124-26cc88ae2319</loc>
+    <loc>https://sokofresh.rw/products/0db115f5-00a7-4a47-bce2-e48cb6d0214c</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/9b434c0c-550f-4d26-b5c6-4c4875887626</loc>
+    <loc>https://sokofresh.rw/products/56079a76-65a3-46b1-809d-35ebaf0af51e</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/97074153-7704-4670-b545-41c6eddf6330</loc>
+    <loc>https://sokofresh.rw/products/9f963fdf-e591-4223-b460-13b6f2d0fc77</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/c0c8f562-95bb-4059-806d-efd45f292ea8</loc>
+    <loc>https://sokofresh.rw/products/7a633be0-6be4-4541-b8ef-e3668e4d8d5e</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/2f701d10-cedb-4d26-aa5e-c63d304325ff</loc>
+    <loc>https://sokofresh.rw/products/33eaadba-672b-4ce5-bb57-c45dab3609e4</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/55ce876f-1187-4a16-908f-02c96337041b</loc>
+    <loc>https://sokofresh.rw/products/02446098-42a8-499d-aab8-702db8405f9b</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/9e3a025a-d2ed-4b13-83f3-896b8305a5d1</loc>
+    <loc>https://sokofresh.rw/products/e8478872-5f14-4e55-bb02-16c67b769c12</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/9b3b0a27-952c-4d9c-8053-2b53ca32d013</loc>
+    <loc>https://sokofresh.rw/products/73f634a1-9bc4-46a8-842e-7342aa203288</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/b7b7ee0f-b4f1-441c-a3eb-bdc45597c54c</loc>
+    <loc>https://sokofresh.rw/products/7de52906-d9fe-427f-934d-73a744671999</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/a4639b1b-7d6d-4f6c-a074-5e8df63c87ef</loc>
+    <loc>https://sokofresh.rw/products/1083afe2-2da1-4225-b81d-c7b03200aca6</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/2c16c984-edd9-471c-9383-ff32f7843720</loc>
+    <loc>https://sokofresh.rw/products/8ffc48cc-6cbd-4019-b6d3-f3abc5898964</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/0e29a35d-6c32-4142-a502-166a40015c20</loc>
+    <loc>https://sokofresh.rw/products/3ecd9cb1-fb59-4bc6-a613-bd56f49053a2</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/aae3c9b1-03d6-46fc-99ae-63963f7c8adb</loc>
+    <loc>https://sokofresh.rw/products/e1711d7a-3e4e-40db-80f3-c4e788fcb5e5</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/23090c7b-0395-4041-ac86-411f3fcc8191</loc>
+    <loc>https://sokofresh.rw/products/415aeb3d-845b-467a-aff6-9f6bd70bcae6</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/727fe7e2-9add-4257-bad2-c42f6b0a8310</loc>
+    <loc>https://sokofresh.rw/products/99e7b2b4-ca3a-4d9b-8c76-44e8efd9e1e1</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/898f97f4-082d-42f0-bd02-7a8dc96c6b47</loc>
+    <loc>https://sokofresh.rw/products/b4e85a07-7a86-48dc-b379-1cc8f7a86cec</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/698cc23e-2ea2-49f7-b064-0eb98d20eb0f</loc>
+    <loc>https://sokofresh.rw/products/24df9806-1d1f-4a87-9b92-a9a1cb30dec0</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/2ac27dd9-8c00-48b3-aec9-2e07718cdada</loc>
+    <loc>https://sokofresh.rw/products/2c700f3e-07a5-4000-8916-f7edeb975147</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/90463c80-d5ee-4ecf-b55c-62af0922aa30</loc>
+    <loc>https://sokofresh.rw/products/b1f44789-bea2-4470-8194-09edd0dc4daa</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/6e8f4445-d08f-43ab-b240-b0fee17271f3</loc>
+    <loc>https://sokofresh.rw/products/c0b8bb03-b4fa-476b-a2bc-071abeff63ea</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/ef820def-c3e1-47e1-b288-2e01ed538812</loc>
+    <loc>https://sokofresh.rw/products/f9550727-f353-4ec4-ad2a-2cca6c6693b4</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/74d1311a-fc12-43a5-9328-e38ce71cc27f</loc>
+    <loc>https://sokofresh.rw/products/7624f835-036e-4a95-b6a2-def83fccbdc3</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/products/25f9cd35-cea1-415c-81b9-4cc39174f22e</loc>
+    <loc>https://sokofresh.rw/products/3886fd84-b4e6-473a-9bf3-05628acae31a</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/page/about-us</loc>
+    <loc>https://sokofresh.rw/products/cb6e2842-a121-48c2-9d91-db9b4f7558a5</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/a884f2b0-01ee-4613-a572-c0f146c3a9b2</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/6e390c7a-efbb-44d2-b189-3fa5b8531004</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/bf817cf4-de06-4865-9b6b-8465a194b72c</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/2c2628c2-9b08-4291-bc45-4dbf8b3f2912</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/71c199cd-bbd5-4dd8-bacb-3a049f052aa4</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/589548a7-cfd5-4d92-b4ae-02d842720447</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/c38c81a7-628f-495e-beae-3fc32263c319</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/de0d3b42-93af-4e2c-88d1-9c44b8345068</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/f61ff45c-8399-43ed-b17e-73286cec8528</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/363ce6d2-16ce-4f5d-b41b-ba6e48ad703c</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/d006b413-9434-4dce-83ee-bf43b779bbd0</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/7ab43632-59a5-4616-820e-37beea26c13f</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/3bc02941-be2a-4c31-baf9-a54c029203dd</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/1836529b-b44b-44bf-9f7f-400a264fc3e3</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/e34f0faf-ebbb-4980-9bd1-01cdf5355d5d</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/49426b1f-e393-46d9-870b-eb2813f61d45</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/1103539f-32de-4dc6-bd9f-63c98f86dbed</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/ac8af340-546e-4f66-bdf7-a4fc27f1d0f7</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/0c8ba3f7-0f6f-40ec-9e2d-6b662bd79b40</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/b22771d6-ae96-46ac-bc4a-3e0a3933749d</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/1891b08e-6e8f-4c55-a075-2a4e541a55bc</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/383faef6-e913-4657-a388-2151c569ec86</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/03a84030-7c7a-4588-a4c0-4df9d348f0c7</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/b5d2b9dc-778e-430e-a092-c001397ba2e9</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/ece1882e-b7c2-4035-a9c0-47258b3fe0d8</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/4aaf5ee3-0fd5-415a-8438-afc9d8fb980f</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/7623969a-b9e1-4e5a-85e2-d8dd0801c262</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/1ed899a6-808a-4bb6-a7a2-5a09578ccb31</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/928affc2-ff98-4686-baa5-528b01b171c8</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/dc81d146-6e33-47d5-9c4b-a4b5209e44a8</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/2bbc6b43-c86d-4f5f-98d7-86438dd605cd</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/c34324b3-a80b-4c9e-835d-920d231feaa8</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/5674d590-ac91-448d-9051-5700543b3e91</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/0e148978-8939-463e-8d43-f083b44da2a4</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/8ff63f42-c4ed-4afa-899e-f7b422260059</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/95a3316f-a226-4adc-b2dc-9f3555279715</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/92c74815-9649-4f5f-8e35-a4d86e6c2010</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/b9fb94b5-282e-4b0e-bc5b-683502c1e6f9</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/460374e0-ec28-4a94-abee-6984b332abe0</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/ef0925b4-2fed-497f-9770-27aee59e0ed0</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/a133d787-78c2-4544-bddf-98b860f558d1</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/f6fb3162-bf78-45fc-97ea-c1753eb3d500</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/567406f6-cc38-4161-9182-d8c663b9f63d</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/4686aea6-e837-4b5e-8be7-803cea27db68</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/7ac5d43c-6cce-45ac-b7b5-9aa8d963bfd5</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/9cd856aa-dc30-462b-937c-1d211f6e32ea</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/e2461730-c864-4167-93c6-b44d8f994f56</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/40c021cd-5100-4927-9ee1-0cec8a8e26d8</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/f4217cea-9efa-4aa0-8f60-66049f8b041c</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/71bdb060-0e44-463a-b458-8edaba874abd</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/a9660483-bd03-4a50-b254-18169e999710</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/51f1fc2b-219d-4153-ad5d-65f99c9e5dc5</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/e5ef3f96-f960-4fef-b2e8-68ff9dc1d80c</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/93f71027-de73-43a1-8ddc-6547a510eb03</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/28685fa0-c6f1-4396-b3b9-98f2ef5d8ae1</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/products/648a9df0-ae5f-49cc-b182-27459819c878</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sokofresh.rw/page/about-us</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/page/terms-and-conditions</loc>
+    <loc>https://sokofresh.rw/page/privacy-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://easyhop.lovable.app/page/privacy-policy</loc>
+    <loc>https://sokofresh.rw/page/terms-and-conditions</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/village/vendors/82f7c207-e8fe-42b5-827b-9f1867d91932</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/village/vendors/acde4445-5323-4a61-b15f-4473603488bd</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://easyhop.lovable.app/village/vendors/0d3bc934-eff5-47c4-b8b6-c5afb4cc8bbb</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
   </url>
 </urlset>

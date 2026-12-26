@@ -7,7 +7,8 @@ import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const MarketsSection = () => {
   const { markets, loading } = useMarkets();
-  const scrollRef = useAutoSlide(markets.length, 1500);
+  const mobileMarkets = markets.slice(0, 6);
+  const scrollRef = useAutoSlide(mobileMarkets.length, 1500);
 
   return (
     <section className="bg-muted/50 py-12">
@@ -41,8 +42,8 @@ const MarketsSection = () => {
               className="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
-              {markets.slice(0, 6).map((market, i) => (
-                <div key={market.id} className="snap-start shrink-0 w-[280px]">
+              {[...mobileMarkets, ...mobileMarkets].map((market, i) => (
+                <div key={`${market.id}-${i < mobileMarkets.length ? "original" : "loop"}`} className="snap-start shrink-0 w-[280px]">
                   <MarketCard market={market} index={i} />
                 </div>
               ))}

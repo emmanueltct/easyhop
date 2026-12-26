@@ -9,22 +9,14 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { computeCommission, commissionModeLabels, type CommissionRule, type PlatformFeesData } from "@/hooks/useCommissionCalculator";
 import CommissionScopedRules from "@/components/admin/CommissionScopedRules";
 import CommissionAuditHistory from "@/components/admin/CommissionAuditHistory";
 import CommissionRuleSimulator from "@/components/admin/CommissionRuleSimulator";
 import AdminCommissionReconciliation from "@/components/admin/AdminCommissionReconciliation";
+import AdminTransportModes from "@/components/admin/AdminTransportModes";
 import { logCommissionRuleChange } from "@/lib/commission-audit";
-
-interface TransportRule {
-  id: string;
-  min_qty: number;
-  max_qty: number;
-  unit_type: string;
-  extra_cost: number;
-}
 
 export default function AdminFeeConfiguration() {
   const { user } = useAuth();
@@ -51,28 +43,14 @@ export default function AdminFeeConfiguration() {
   const [calcRanges, setCalcRanges] = useState<any[]>([{ percentage: 5 }]);
   const [globalRuleId, setGlobalRuleId] = useState<string | null>(null);
 
-  // Transport rules
-  const [transportRules, setTransportRules] = useState<TransportRule[]>([]);
-  const [transDialogOpen, setTransDialogOpen] = useState(false);
-  const [editTransRule, setEditTransRule] = useState<TransportRule | null>(null);
-  const [transFormMin, setTransFormMin] = useState(0);
-  const [transFormMax, setTransFormMax] = useState(10);
-  const [transFormUnit, setTransFormUnit] = useState("kg");
-  const [transFormCost, setTransFormCost] = useState(0);
-
-  // Markets for preview
-  const [markets, setMarkets] = useState<{ id: string; name: string }[]>([]);
-
   // Preview calculator
   const [previewPrice, setPreviewPrice] = useState(1000);
 
   useEffect(() => {
     const fetchAll = async () => {
-      const [{ data: feesData }, { data: transData }, { data: rulesData }, { data: mkts }] = await Promise.all([
+      const [{ data: feesData }, { data: rulesData }] = await Promise.all([
         supabase.from("platform_fees").select("*").limit(1).single(),
-        supabase.from("transport_quantity_rules").select("*").order("min_qty"),
         supabase.from("commission_rules").select("*"),
-        supabase.from("markets").select("id, name"),
       ]);
       if (feesData) {
         setFees({
@@ -91,9 +69,6 @@ export default function AdminFeeConfiguration() {
           commission_seller_share: Number(feesData.commission_seller_share || 0),
         });
       }
-      setTransportRules((transData as any[]) || []);
-      setMarkets((mkts as any[]) || []);
-
       // Load global commission rule (market_id IS NULL AND seller_id IS NULL) — use the first one
       const globalRules = ((rulesData as CommissionRule[]) || []).filter(r => !r.market_id && !r.seller_id);
       if (globalRules.length > 0) {
@@ -175,30 +150,6 @@ export default function AdminFeeConfiguration() {
       toast.error("Failed to save: " + (err.message || "Unknown error"));
     }
     setSaving(false);
-  };
-
-  // Transport CRUD
-  const openCreateTrans = () => { setEditTransRule(null); setTransFormMin(0); setTransFormMax(10); setTransFormUnit("kg"); setTransFormCost(0); setTransDialogOpen(true); };
-  const openEditTrans = (rule: TransportRule) => { setEditTransRule(rule); setTransFormMin(rule.min_qty); setTransFormMax(rule.max_qty); setTransFormUnit(rule.unit_type); setTransFormCost(rule.extra_cost); setTransDialogOpen(true); };
-  const handleSaveTrans = async () => {
-    const payload = { min_qty: transFormMin, max_qty: transFormMax, unit_type: transFormUnit, extra_cost: transFormCost };
-    if (editTransRule) {
-      const { error } = await supabase.from("transport_quantity_rules").update(payload).eq("id", editTransRule.id);
-      if (error) { toast.error("Failed to update"); return; }
-      toast.success("Rule updated");
-    } else {
-      const { error } = await supabase.from("transport_quantity_rules").insert(payload);
-      if (error) { toast.error("Failed to create"); return; }
-      toast.success("Rule created");
-    }
-    setTransDialogOpen(false);
-    const { data } = await supabase.from("transport_quantity_rules").select("*").order("min_qty");
-    setTransportRules((data as any[]) || []);
-  };
-  const handleDeleteTrans = async (id: string) => {
-    await supabase.from("transport_quantity_rules").delete().eq("id", id);
-    toast.success("Rule deleted");
-    setTransportRules(prev => prev.filter(r => r.id !== id));
   };
 
   // Range helpers
@@ -461,91 +412,15 @@ export default function AdminFeeConfiguration() {
 
         {/* DELIVERY TAB */}
         <TabsContent value="delivery" className="space-y-6">
-          <div className="rounded-xl border bg-card p-6 space-y-4">
-            <h3 className="font-medium text-foreground">Delivery Configuration</h3>
-            <div>
-              <Label>Delivery Mode</Label>
-              <Select value={fees.delivery_mode} onValueChange={v => setFees(f => ({ ...f, delivery_mode: v }))}>
-                <SelectTrigger className="mt-1 max-w-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="calculated">System Calculated (by distance)</SelectItem>
-                  <SelectItem value="negotiable">Negotiable (paid to driver)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {fees.delivery_mode === "calculated" && (
-              <>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div><Label>Base Price (RWF)</Label><Input type="number" value={fees.delivery_base_price} onChange={e => setFees(f => ({ ...f, delivery_base_price: Number(e.target.value) }))} className="mt-1" /><p className="text-xs text-muted-foreground mt-1">For first {fees.delivery_base_km} km</p></div>
-                  <div><Label>Base Distance (km)</Label><Input type="number" step="0.5" value={fees.delivery_base_km} onChange={e => setFees(f => ({ ...f, delivery_base_km: Number(e.target.value) }))} className="mt-1" /></div>
-                  <div><Label>Extra per km (RWF)</Label><Input type="number" value={fees.delivery_extra_per_km} onChange={e => setFees(f => ({ ...f, delivery_extra_per_km: Number(e.target.value) }))} className="mt-1" /></div>
-                </div>
-                <div className="max-w-md">
-                  <Label>Free Delivery Threshold (RWF)</Label>
-                  <Input type="number" value={fees.free_delivery_threshold} onChange={e => setFees(f => ({ ...f, free_delivery_threshold: Number(e.target.value) }))} className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-1">If subtotal ≥ this amount, delivery is FREE for the buyer. Set to 0 to disable.</p>
-                </div>
-              </>
-            )}
-            <Button onClick={handleSaveAll} disabled={saving} className="rounded-xl"><Save className="mr-2 h-4 w-4" />{saving ? "Saving..." : "Save Delivery Config"}</Button>
-          </div>
-
-          {/* Transport Quantity Rules */}
-          <div>
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="font-medium text-foreground">Quantity-Based Transport Surcharge</h3>
-                <p className="text-xs text-muted-foreground">Extra cost added based on order weight/volume</p>
-              </div>
-              <Button onClick={openCreateTrans} className="rounded-xl"><Plus className="h-4 w-4 mr-1" /> Add Rule</Button>
-            </div>
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead><tr className="border-b bg-muted/50">
-                  <th className="px-4 py-3 text-left font-semibold text-foreground">Range</th>
-                  <th className="px-4 py-3 text-left font-semibold text-foreground">Unit</th>
-                  <th className="px-4 py-3 text-left font-semibold text-foreground">Extra Cost</th>
-                  <th className="px-4 py-3 text-right font-semibold text-foreground">Actions</th>
-                </tr></thead>
-                <tbody>
-                  {transportRules.map((r) => (
-                    <tr key={r.id} className="border-b hover:bg-muted/30">
-                      <td className="px-4 py-3 text-foreground">{r.min_qty} – {r.max_qty}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{r.unit_type}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{r.extra_cost.toLocaleString()} RWF</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEditTrans(r)}><Edit className="h-4 w-4" /></Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => handleDeleteTrans(r.id)}><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {transportRules.length === 0 && (
-                    <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground"><Truck className="mx-auto h-10 w-10 opacity-20 mb-2" />No quantity rules.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <AdminTransportModes onDefaultPricingChange={value => setFees(current => ({
+            ...current, delivery_mode: value.delivery_mode, delivery_base_price: value.base_fee,
+            delivery_base_km: value.base_distance_km, delivery_extra_per_km: value.distance_fee_per_km,
+            free_delivery_threshold: value.free_delivery_threshold,
+          }))} />
         </TabsContent>
       </Tabs>
 
-      {/* Transport Rule Dialog */}
-      <Dialog open={transDialogOpen} onOpenChange={setTransDialogOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editTransRule ? "Edit" : "Create"} Transport Rule</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Min Quantity</Label><Input type="number" value={transFormMin} onChange={e => setTransFormMin(Number(e.target.value))} className="mt-1" /></div>
-              <div><Label>Max Quantity</Label><Input type="number" value={transFormMax} onChange={e => setTransFormMax(Number(e.target.value))} className="mt-1" /></div>
-            </div>
-            <div><Label>Unit Type</Label><Select value={transFormUnit} onValueChange={setTransFormUnit}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="kg">Kilograms (kg)</SelectItem><SelectItem value="liters">Liters</SelectItem><SelectItem value="items">Items</SelectItem></SelectContent></Select></div>
-            <div><Label>Extra Cost (RWF)</Label><Input type="number" value={transFormCost} onChange={e => setTransFormCost(Number(e.target.value))} className="mt-1" /></div>
-          </div>
-          <DialogFooter><Button variant="outline" onClick={() => setTransDialogOpen(false)}>Cancel</Button><Button onClick={handleSaveTrans}>{editTransRule ? "Update" : "Create"}</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+
     </div>
   );
 }

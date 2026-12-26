@@ -54,7 +54,7 @@ export default function DeliveryDetails({
         </div>
         {address && <p className="text-sm text-foreground break-words">{address}</p>}
         {order?.formatted_address && order.formatted_address !== address && (
-          <p className="text-xs text-muted-foreground break-words">Map: {order.formatted_address}</p>
+          <p className="text-xs text-muted-foreground break-words">Delivery location: {order.formatted_address}</p>
         )}
         {structured && !address?.includes(structured) && <p className="text-xs text-muted-foreground">{structured}</p>}
         {(distanceKm != null && distanceKm > 0) && (
@@ -64,7 +64,7 @@ export default function DeliveryDetails({
           </p>
         )}
         {order?.location_source && (
-          <p className="text-[11px] text-muted-foreground">Source: {SOURCE_LABEL[order.location_source] || order.location_source}</p>
+          <p className="text-[11px] text-muted-foreground">Location method: {SOURCE_LABEL[order.location_source] || "Location selected on map"}</p>
         )}
         {mapsUrl && (
           <a

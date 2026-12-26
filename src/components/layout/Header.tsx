@@ -158,7 +158,7 @@ const Header = () => {
                   {searchResults!.products.map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => handleResultClick(`/product/${p.id}`)}
+                      onClick={() => handleResultClick(`/products/${p.id}`)}
                       className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
                     >
                       <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted">
@@ -287,13 +287,25 @@ const Header = () => {
   );
 
   return (
-    <header className="sticky top-0 z-50 glass border-b">
-      <div className="container flex h-16 items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2">
+    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} glass border-b`}>
+      <div className="container flex h-16 items-center justify-between gap-2 px-3 sm:gap-4">
+        {/* <Link to="/" className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
             <MapPin className="h-5 w-5 text-primary-foreground" />
           </div>
           <span className="text-xl font-bold text-foreground">SokoFresh</span>
+        </Link> */}
+
+          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
+          <div className="flex h-full w-[clamp(5.5rem,32vw,8.25rem)] sm:w-52">
+            {/* <MapPin className="h-5 w-5 text-primary-foreground" /> */}
+            <img
+            src="/SokoFresh_Full_HD_Logo.png"
+            alt="Logo"
+            className="block h-full w-full object-contain p-1 sm:p-2"
+          />
+          </div>
+          {/* <span className="text-xl font-bold text-foreground">SokoFresh</span> */}
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -327,14 +339,14 @@ const Header = () => {
           {renderSearchResults()}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
           
           <InstallAppButton />
           {user && <NotificationBell />}
           <Button
             variant="ghost"
             size="icon"
-            className="relative"
+            className="relative size-9 shrink-0 p-0"
             onClick={() => setIsOpen(true)}
             aria-label={itemCount > 0 ? `Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}` : "Open cart"}
           >
@@ -360,7 +372,7 @@ const Header = () => {
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden relative"
+            className="relative size-9 shrink-0 p-0 md:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >

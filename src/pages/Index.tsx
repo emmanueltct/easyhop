@@ -19,7 +19,7 @@ const Index = () => (
         "@context": "https://schema.org",
         "@type": "WebSite",
         name: "SokoFresh",
-        url: "https://easyhop.lovable.app",
+        url: "https://sokofresh.rw",
       }}
     />
     <Header />

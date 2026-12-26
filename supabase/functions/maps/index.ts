@@ -1,154 +1,317 @@
+
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+const GEOAPIFY_URL = "https://api.geoapify.com/v1";
+const RW_BIAS = "proximity:30.0619,-1.9441";
+
+type Parts = {
+  district: string;
+  sector: string;
+  cell: string;
+  village: string;
+  street: string;
 };
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
-// Bias searches towards Rwanda
-const RW_BIAS = { circle: { center: { latitude: -1.9441, longitude: 30.0619 }, radius: 50000 } };
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+type GeoapifyPlace = Record<string, unknown>;
+type GeoapifyResponse = {
+  results?: GeoapifyPlace[];
+  features?: { properties?: GeoapifyPlace }[];
+};
+type GeoapifyRouteResponse = {
+  results?: { distance?: number; time?: number }[];
+};
 
-const validCoord = (lat: unknown, lng: unknown) =>
-  Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
-  Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180 && !(Number(lat) === 0 && Number(lng) === 0);
-
-async function gmaps(path: string, init: RequestInit = {}) {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const GOOGLE_MAPS_API_KEY = Deno.env.get("GOOGLE_MAPS_API_KEY");
-  if (!LOVABLE_API_KEY || !GOOGLE_MAPS_API_KEY) throw new Error("Google Maps is not configured");
-  const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${LOVABLE_API_KEY}`);
-  headers.set("X-Connection-Api-Key", GOOGLE_MAPS_API_KEY);
-  const res = await fetch(`${GATEWAY_URL}${path}`, { ...init, headers });
-  const text = await res.text();
-  if (!res.ok) {
-    console.error(`Google Maps ${path} failed [${res.status}]: ${text}`);
-    throw new Error(`Google Maps request failed (${res.status})`);
-  }
-  return JSON.parse(text);
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 }
 
-type Parts = { district: string; sector: string; cell: string; village: string; street: string };
-function partsFromComponents(components: any[] = []): Parts {
-  const get = (...types: string[]) =>
-    components.find((c: any) => types.some((t) => (c.types || []).includes(t)))?.long_name ||
-    components.find((c: any) => types.some((t) => (c.types || []).includes(t)))?.longText || "";
-  const route = get("route");
-  const num = get("street_number");
+function validCoord(lat: unknown, lng: unknown) {
+  return (
+    Number.isFinite(Number(lat)) &&
+    Number.isFinite(Number(lng)) &&
+    Math.abs(Number(lat)) <= 90 &&
+    Math.abs(Number(lng)) <= 180 &&
+    !(Number(lat) === 0 && Number(lng) === 0)
+  );
+}
+
+function requiredEnv(name: string) {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`Missing server configuration: ${name}`);
+  return value;
+}
+
+async function geoapify<T>(
+  path: string,
+  params: Record<string, string>,
+): Promise<T> {
+  const url = new URL(`${GEOAPIFY_URL}${path}`);
+  url.search = new URLSearchParams({
+    ...params,
+    apiKey: requiredEnv("GEOAPIFY_API_KEY"),
+  }).toString();
+
+  const response = await fetch(url);
+  const text = await response.text();
+
+  if (!response.ok) {
+    console.error(`Geoapify ${path} failed [${response.status}]`);
+    if (response.status === 429) {
+      throw new Error("Geoapify rate limit reached; please try again shortly");
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Geoapify rejected the server API key; check GEOAPIFY_API_KEY");
+    }
+    throw new Error(`Address or routing service failed (${response.status})`);
+  }
+
+  return JSON.parse(text) as T;
+}
+
+function textProperty(properties: GeoapifyPlace, ...keys: string[]) {
+  for (const key of keys) {
+    const value = properties[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return "";
+}
+
+function partsFromProperties(p: GeoapifyPlace = {}): Parts {
+  const street = [textProperty(p, "housenumber"), textProperty(p, "street")]
+    .filter(Boolean)
+    .join(" ");
+
   return {
-    district: get("administrative_area_level_2").replace(/\s*District$/i, ""),
-    sector: (get("administrative_area_level_3", "sublocality_level_1", "locality")).replace(/\s*Sector$/i, ""),
-    cell: get("administrative_area_level_4", "neighborhood", "sublocality_level_2"),
-    village: get("administrative_area_level_5", "sublocality_level_3"),
-    street: [num, route].filter(Boolean).join(" ") || get("point_of_interest", "premise", "establishment"),
+    district: textProperty(p, "district", "county", "state_district"),
+    sector: textProperty(p, "city_district", "suburb", "city", "state"),
+    cell: textProperty(p, "quarter", "neighbourhood", "neighborhood"),
+    village: textProperty(p, "village", "hamlet"),
+    street: street || textProperty(p, "name"),
   };
+}
+
+function resolvedPlace(p: GeoapifyPlace) {
+  return {
+    lat: Number(p.lat),
+    lng: Number(p.lon),
+    formatted_address: textProperty(p, "formatted"),
+    name: textProperty(p, "name"),
+    parts: partsFromProperties(p),
+  };
+}
+
+function firstResult(data: GeoapifyResponse) {
+  return data?.results?.[0] || data?.features?.[0]?.properties || null;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
   try {
     const auth = req.headers.get("Authorization") || "";
     const jwt = auth.replace(/^Bearer\s+/i, "").trim();
+
     if (!jwt) return json({ error: "Sign in required" }, 401);
-    const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+
+    const supabaseUrl = requiredEnv("SUPABASE_URL");
+    const anonKey = requiredEnv("SUPABASE_ANON_KEY");
+
+    const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: `Bearer ${jwt}` } },
     });
-    const { data: claims, error: cErr } = await userClient.auth.getClaims(jwt);
+
+    const { data: claims, error: claimsError } =
+      await userClient.auth.getClaims(jwt);
+
     const userId = claims?.claims?.sub;
-    if (cErr || !userId) return json({ error: "Sign in required" }, 401);
+
+    if (claimsError || !userId) {
+      return json({ error: "Sign in required" }, 401);
+    }
 
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || "");
 
+    // 1. Address autocomplete
     if (action === "autocomplete") {
       const input = String(body.input || "").trim().slice(0, 200);
+
       if (input.length < 2) return json({ suggestions: [] });
-      const sessionToken = String(body.sessionToken || "").slice(0, 64) || undefined;
-      const data = await gmaps("/places/v1/places:autocomplete", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text",
-        },
-        body: JSON.stringify({ input, sessionToken, locationBias: RW_BIAS, includedRegionCodes: ["rw"] }),
+
+      const data = await geoapify<GeoapifyResponse>("/geocode/autocomplete", {
+        text: input,
+        format: "json",
+        filter: "countrycode:rw",
+        bias: RW_BIAS,
+        limit: "6",
       });
-      const suggestions = (data.suggestions || [])
-        .map((s: any) => ({ placeId: s.placePrediction?.placeId, text: s.placePrediction?.text?.text }))
-        .filter((s: any) => s.placeId)
-        .slice(0, 6);
+
+      const suggestions = (data.results || [])
+        .filter((p) => Number.isFinite(Number(p.lat)) &&
+          Number.isFinite(Number(p.lon)))
+        .map((p) => ({
+          placeId: textProperty(p, "place_id") || `${p.lat},${p.lon}`,
+          text: textProperty(p, "formatted", "name") || `${p.lat}, ${p.lon}`,
+        }));
+
       return json({ suggestions });
     }
 
+    // 2. Details for a previously selected place
     if (action === "details") {
-      const placeId = String(body.placeId || "");
-      if (!/^[A-Za-z0-9_-]{5,300}$/.test(placeId)) return json({ error: "Invalid place" }, 400);
-      const st = body.sessionToken ? `?sessionToken=${encodeURIComponent(String(body.sessionToken).slice(0, 64))}` : "";
-      const p = await gmaps(`/places/v1/places/${placeId}${st}`, {
-        headers: { "X-Goog-FieldMask": "id,displayName,formattedAddress,location,addressComponents" },
+      const placeId = String(body.placeId || "").trim();
+
+      if (!placeId || placeId.length > 1000) {
+        return json({ error: "Invalid place" }, 400);
+      }
+
+      const data = await geoapify<GeoapifyResponse>("/geocode", {
+        place_id: placeId,
+        format: "json",
       });
-      return json({
-        lat: p.location?.latitude, lng: p.location?.longitude,
-        formatted_address: p.formattedAddress, name: p.displayName?.text,
-        parts: partsFromComponents(p.addressComponents),
-      });
+
+      const p = firstResult(data);
+
+      if (!p) return json({ error: "Place not found" }, 404);
+
+      return json(resolvedPlace(p));
     }
 
+    // 3. Reverse geocoding and forward geocoding
     if (action === "reverse" || action === "geocode") {
-      let q = "";
+      let data: GeoapifyResponse;
+
       if (action === "reverse") {
-        if (!validCoord(body.lat, body.lng)) return json({ error: "Invalid coordinates" }, 400);
-        q = `latlng=${Number(body.lat)},${Number(body.lng)}`;
+        if (!validCoord(body.lat, body.lng)) {
+          return json({ error: "Invalid coordinates" }, 400);
+        }
+
+        data = await geoapify<GeoapifyResponse>("/geocode/reverse", {
+          lat: String(Number(body.lat)),
+          lon: String(Number(body.lng)),
+          format: "json",
+        });
       } else {
         const address = String(body.address || "").trim().slice(0, 300);
-        if (address.length < 3) return json({ error: "Address too short" }, 400);
-        q = `address=${encodeURIComponent(address)}&region=rw&components=country:RW`;
+
+        if (address.length < 3) {
+          return json({ error: "Address too short" }, 400);
+        }
+
+        data = await geoapify<GeoapifyResponse>("/geocode/search", {
+          text: address,
+          format: "json",
+          filter: "countrycode:rw",
+          bias: RW_BIAS,
+          limit: "1",
+        });
       }
-      const d = await gmaps(`/maps/api/geocode/json?${q}`);
-      const r = d.results?.[0];
-      if (!r) return json({ found: false });
+
+      const p = firstResult(data);
+
+      if (!p) return json({ found: false });
+
       return json({
+        ...resolvedPlace(p),
         found: true,
-        lat: r.geometry?.location?.lat, lng: r.geometry?.location?.lng,
-        formatted_address: r.formatted_address,
-        parts: partsFromComponents(r.address_components),
       });
     }
 
+    // 4. Driving route from a market to the delivery address
     if (action === "route") {
       const marketId = String(body.market_id || "");
-      if (!marketId || !validCoord(body.dest_lat, body.dest_lng)) return json({ error: "Invalid route request" }, 400);
-      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-      const { data: m } = await admin.from("markets").select("lat,lng").eq("id", marketId).maybeSingle();
-      if (!m || !validCoord(m.lat, m.lng)) return json({ error: "This market has no location set" }, 422);
-      const destLat = Number(body.dest_lat), destLng = Number(body.dest_lng);
-      const r = await gmaps("/routes/directions/v2:computeRoutes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "routes.distanceMeters,routes.duration" },
-        body: JSON.stringify({
-          origin: { location: { latLng: { latitude: Number(m.lat), longitude: Number(m.lng) } } },
-          destination: { location: { latLng: { latitude: destLat, longitude: destLng } } },
-          travelMode: "DRIVE",
-        }),
+
+      if (!marketId || !validCoord(body.dest_lat, body.dest_lng)) {
+        return json({ error: "Invalid route request" }, 400);
+      }
+
+      const admin = createClient(
+        supabaseUrl,
+        requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+      );
+
+      const { data: market, error: marketError } = await admin
+        .from("markets")
+        .select("lat,lng")
+        .eq("id", marketId)
+        .maybeSingle();
+
+      if (marketError) throw marketError;
+
+      if (!market || !validCoord(market.lat, market.lng)) {
+        return json({ error: "This market has no location set" }, 422);
+      }
+
+      const destLat = Number(body.dest_lat);
+      const destLng = Number(body.dest_lng);
+
+      const routeResponse = await geoapify<GeoapifyRouteResponse>("/routing", {
+        waypoints: `${Number(market.lat)},${Number(market.lng)}|${destLat},${destLng}`,
+        mode: "drive",
+        format: "json",
+        units: "metric",
       });
-      const route = r.routes?.[0];
-      if (!route?.distanceMeters) return json({ error: "No driving route found to this location" }, 422);
-      const distance_km = Math.round((route.distanceMeters / 1000) * 10) / 10;
-      const duration_minutes = route.duration ? Math.round(parseInt(String(route.duration)) / 60) : null;
-      const { data: quote, error: qErr } = await admin.from("delivery_quotes").insert({
-        user_id: userId, market_id: marketId,
-        origin_lat: m.lat, origin_lng: m.lng, dest_lat: destLat, dest_lng: destLng,
-        distance_km, duration_minutes,
-      }).select("id").single();
-      if (qErr) throw qErr;
-      return json({ quote_id: quote.id, distance_km, duration_minutes, market_lat: m.lat, market_lng: m.lng });
+
+      const route = routeResponse.results?.[0];
+      if (!Number.isFinite(Number(route?.distance)) || Number(route.distance) <= 0) {
+        return json(
+          { error: "No driving route found to this location" },
+          422,
+        );
+      }
+
+      const distance_km =
+        Math.round((Number(route.distance) / 1000) * 10) / 10;
+
+      const duration_minutes = Number.isFinite(Number(route.time)) && Number(route.time) > 0
+        ? Math.round(Number(route.time) / 60)
+        : null;
+
+      const { data: quote, error: quoteError } = await admin
+        .from("delivery_quotes")
+        .insert({
+          user_id: userId,
+          market_id: marketId,
+          origin_lat: market.lat,
+          origin_lng: market.lng,
+          dest_lat: destLat,
+          dest_lng: destLng,
+          distance_km,
+          duration_minutes,
+        })
+        .select("id")
+        .single();
+
+      if (quoteError) throw quoteError;
+
+      return json({
+        quote_id: quote.id,
+        distance_km,
+        duration_minutes,
+        market_lat: market.lat,
+        market_lng: market.lng,
+      });
     }
 
     return json({ error: "Unknown action" }, 400);
-  } catch (e) {
-    console.error("maps error", e);
-    return json({ error: e instanceof Error ? e.message : "Maps request failed" }, 502);
+  } catch (error) {
+    console.error("maps function error:", error);
+
+    return json(
+      {
+        error: error instanceof Error
+          ? error.message
+          : "Address or routing request failed",
+      },
+      502,
+    );
   }
 });

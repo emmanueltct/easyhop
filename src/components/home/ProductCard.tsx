@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation } from "lucide-react";
+import { Heart, ShoppingCart, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation, LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useMarkets } from "@/hooks/useMarkets";
+import { useSellerPurchaseLocks } from "@/hooks/useSellerPurchaseLocks";
 import type { DbProduct } from "@/hooks/useProducts";
 import { usePromotedProducts, PROMO_REASON_LABELS } from "@/hooks/usePromotedProducts";
 
@@ -89,7 +90,7 @@ const haversine = (a: { lat: number; lng: number }, b: { lat: number; lng: numbe
 };
 
 const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
-  const { addToCart } = useCart();
+  const { addToCart, cart, addingVariationIds } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { getDiscountedPrice } = useDiscounts();
   const { applyCommission } = usePlatformFees();
@@ -153,6 +154,9 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   }, [markets, availableMarketIds, manualOverride, marketId, selectedMarket]);
 
   const pricing = product.marketPrices.find((mp) => mp.marketId === selectedMarket);
+  const { messages: sellerLockMessages, loading: sellerLockLoading } = useSellerPurchaseLocks([pricing?.sellerId]);
+  const sellerLockMessage = pricing?.sellerId ? sellerLockMessages[pricing.sellerId] : undefined;
+  const isSellerLocked = !!sellerLockMessage || sellerLockLoading;
   const activeVariations = pricing?.variations || [];
 
   const lowestVariation = activeVariations.length > 0
@@ -199,7 +203,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
   const rawPrice = selectedVariation?.price || 0;
   const displayPrice = applyCommission(rawPrice, selectedMarket, pricing?.sellerId);
   const isClosed = !!pricing?.closed;
-  const isAvailable = pricing?.status === "active" && !isClosed;
+  const isAvailable = pricing?.status === "active" && !isClosed && !isSellerLocked;
   const wishlisted = isWishlisted(product.id);
 
   const marketCount = availableMarketIds.length;
@@ -213,8 +217,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!selectedVariation || !pricing || !selectedMarket) return;
-    addToCart({
+    if (!selectedVariation || !pricing || !selectedMarket || isSellerLocked) return;
+    void addToCart({
       productId: product.id,
       productName: product.name,
       variationId: selectedVariation.id,
@@ -261,10 +265,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             <div className="flex h-full items-center justify-center text-5xl">🛒</div>
           )}
 
-          {pricing && !isAvailable && (
+          {pricing && (!isAvailable || isSellerLocked) && (
             <div className="absolute inset-0 flex items-center justify-center bg-foreground/50">
               <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
-                {isClosed ? "Seller closed" : pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
+                {sellerLockMessage ? "Seller unavailable" : sellerLockLoading ? "Checking seller" : isClosed ? "Seller closed" : pricing.status === "sold_out" ? "Sold Out" : "Unavailable"}
               </span>
             </div>
           )}
@@ -341,11 +345,12 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             {isAvailable && selectedVariation && (
               <Button
                 size="sm"
-                className="rounded-xl h-9 w-9 p-0 shrink-0 shadow"
+                className={`rounded-xl h-9 w-9 p-0 shrink-0 shadow ${cart?.items.some(item => item.variation_id === selectedVariation.id) ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`}
                 onClick={handleAddToCart}
-                aria-label="Add to cart"
+                disabled={addingVariationIds.includes(selectedVariation.id)}
+                aria-label={addingVariationIds.includes(selectedVariation.id) ? "Adding to cart" : cart?.items.some(item => item.variation_id === selectedVariation.id) ? "Added to cart" : "Add to cart"}
               >
-                <ShoppingCart className="h-4 w-4" />
+                {addingVariationIds.includes(selectedVariation.id) ? <LoaderCircle className="h-4 w-4 animate-spin" /> : cart?.items.some(item => item.variation_id === selectedVariation.id) ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
               </Button>
             )}
           </div>
@@ -431,6 +436,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                       <button
                         key={v.id}
                         type="button"
+                        disabled={isSellerLocked}
                         onClick={(e) => {
                           e.preventDefault();
                           setSelectedVariationId(v.id);
@@ -438,7 +444,8 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-all ${
                           active
                             ? "border-primary bg-primary text-primary-foreground shadow-sm scale-105"
-                            : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"} ${
+                          isSellerLocked ? "cursor-not-allowed opacity-50" : ""
                         }`}
                       >
                         {v.quantity} {v.unit}

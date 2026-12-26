@@ -19,6 +19,8 @@ const ProfilePage = () => {
   const missingPhone = searchParams.get("missing") === "phone";
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileReload, setProfileReload] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const [fullName, setFullName] = useState("");
@@ -37,7 +39,13 @@ const ProfilePage = () => {
     if (!user) return;
     const fetch = async () => {
       setLoading(true);
-      const { data } = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
+      setProfileError(null);
+      const { data, error } = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
+      if (error) {
+        setProfileError(error.message);
+        setLoading(false);
+        return;
+      }
       if (data) {
         setProfile(data);
         setFullName(data.full_name || "");
@@ -50,7 +58,7 @@ const ProfilePage = () => {
       setLoading(false);
     };
     fetch();
-  }, [user]);
+  }, [user, profileReload]);
 
   const handleSave = async () => {
     if (!user) return;
@@ -70,6 +78,8 @@ const ProfilePage = () => {
       user_ids: [user.id],
       dedup_key: `profile-update-${user.id}-${Date.now()}`,
     });
+    setProfile({ ...profile, user_id: user.id, full_name: fullName, phone, district, sector, street_address: streetAddress, location_description: locationDesc });
+    setProfileError(null);
     toast.success("Profile updated!");
     setSaving(false);
   };
@@ -143,7 +153,21 @@ const ProfilePage = () => {
           </div>
 
           <div className="space-y-6">
-            {missingPhone && !phone && (
+            {profileError && (
+              <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 text-sm">
+                  <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-destructive">Could not load your profile</p>
+                    <p className="text-muted-foreground">Your phone status could not be checked. Please retry; no phone number is being assumed missing.</p>
+                  </div>
+                </div>
+                <Button type="button" variant="outline" onClick={() => { setLoading(true); setProfileReload(value => value + 1); }}>
+                  <RefreshCw className="h-4 w-4 mr-2" /> Retry
+                </Button>
+              </div>
+            )}
+            {missingPhone && !loading && !profileError && !(phone || "").replace(/\D/g, "") && (
               <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 flex items-start gap-3">
                 <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
                 <div className="text-sm">
@@ -158,8 +182,8 @@ const ProfilePage = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><Label>Full Name</Label><Input value={fullName} onChange={e => setFullName(e.target.value)} className="mt-1" /></div>
                 <div>
-                  <Label>Phone {missingPhone && <span className="text-destructive">*</span>}</Label>
-                  <Input value={phone} onChange={e => setPhone(e.target.value)} className={`mt-1 ${missingPhone && !phone ? "border-destructive" : ""}`} placeholder="+250 787394116" />
+                  <Label>Phone {missingPhone && !profileError && <span className="text-destructive">*</span>}</Label>
+                  <Input value={phone} onChange={e => setPhone(e.target.value)} className={`mt-1 ${missingPhone && !profileError && !(phone || "").replace(/\D/g, "") ? "border-destructive" : ""}`} placeholder="+250 787394116" />
                 </div>
                 <div><Label>Email</Label><Input value={profile?.email || user.email || ""} disabled className="mt-1 bg-muted" /></div>
                 <div><Label>Auth Provider</Label><Input value={profile?.auth_provider || "manual"} disabled className="mt-1 bg-muted capitalize" /></div>
@@ -182,7 +206,7 @@ const ProfilePage = () => {
               </div>
             </div>
 
-            <Button onClick={handleSave} disabled={saving} className="w-full rounded-xl" size="lg">
+            <Button onClick={handleSave} disabled={saving || !!profileError} className="w-full rounded-xl" size="lg">
               <Save className="h-4 w-4 mr-2" /> {saving ? "Saving..." : "Save Profile"}
             </Button>
 

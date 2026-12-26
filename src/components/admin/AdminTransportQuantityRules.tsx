@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Trash2, Plus, Edit, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -118,7 +118,7 @@ export default function AdminTransportQuantityRules() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editRule ? "Edit" : "Create"} Transport Rule</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editRule ? "Edit" : "Create"} Transport Rule</DialogTitle><DialogDescription className="sr-only">Set the quantity range, unit type, and extra transport charge.</DialogDescription></DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Min Quantity</Label><Input type="number" value={formMin} onChange={e => setFormMin(Number(e.target.value))} className="mt-1" /></div>

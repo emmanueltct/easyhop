@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -342,6 +342,7 @@ const AdminProductManagement = () => {
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
+            <DialogDescription className="sr-only">Enter the product name, description, category, and listing details.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
@@ -483,7 +484,7 @@ const AdminProductManagement = () => {
       <Dialog open={!!deleteModal} onOpenChange={(open) => { if (!open) setDeleteModal(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Delete Product</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Are you sure you want to delete <strong>{deleteModal?.name}</strong>?</p>
+          <DialogDescription>Are you sure you want to delete <strong>{deleteModal?.name}</strong>?</DialogDescription>
           <Textarea placeholder="Enter reason for deletion (required)..." value={deleteReason} onChange={e => setDeleteReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDeleteModal(null)}>Cancel</Button>

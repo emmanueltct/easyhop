@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Pencil, Trash2, MapPin, Store, Search } from "lucide-react";
 import { motion } from "framer-motion";
@@ -187,6 +187,7 @@ const AdminMarketManagement = () => {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingMarket ? "Edit Market" : "Add New Market"}</DialogTitle>
+            <DialogDescription className="sr-only">Set the market details and delivery location.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -233,7 +234,7 @@ const AdminMarketManagement = () => {
           <DialogHeader>
             <DialogTitle>Delete Market</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">Are you sure you want to delete <strong>{deleteModal?.name}</strong>? This will also remove all associated product listings.</p>
+          <DialogDescription>Are you sure you want to delete <strong>{deleteModal?.name}</strong>? This will also remove all associated product listings.</DialogDescription>
           <Textarea placeholder="Enter reason for deletion (required)..." value={deleteReason} onChange={e => setDeleteReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDeleteModal(null)}>Cancel</Button>

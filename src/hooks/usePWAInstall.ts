@@ -8,12 +8,22 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISSED_KEY = "pwa-install-dismissed-at";
 const DISMISS_COOLDOWN_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
+export function isIOSSafari(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const userAgent = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/i.test(userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAlternateBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(userAgent);
+  return isIOS && /Safari/i.test(userAgent) && !isAlternateBrowser;
+}
+
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
   return (
     window.matchMedia?.("(display-mode: standalone)").matches ||
     // iOS Safari
-    (window.navigator as any).standalone === true
+    nav.standalone === true
   );
 }
 

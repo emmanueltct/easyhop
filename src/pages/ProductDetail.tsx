@@ -7,7 +7,7 @@ import { usePlatformFees } from "@/hooks/usePlatformFees";
 import { useDiscounts } from "@/hooks/useDiscounts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2 } from "lucide-react";
+import { Star, Heart, ShoppingCart, MapPin, Minus, Plus, Banknote, User, Share2, LoaderCircle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
@@ -18,18 +18,22 @@ import { toast } from "sonner";
 import ProductReviews from "@/components/product/ProductReviews";
 import RecommendedProducts from "@/components/product/RecommendedProducts";
 import { useAuth } from "@/contexts/AuthContext";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useSellerPurchaseLocks } from "@/hooks/useSellerPurchaseLocks";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 const ProductDetail = () => {
   const { id } = useParams();
   const { product, loading } = useProduct(id);
   const { markets } = useMarkets();
-  const { addToCart } = useCart();
+  const { addToCart, cart, addingVariationIds } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const { applyCommission, fees, getCommissionAmount } = usePlatformFees();
   const { getDiscountedPrice } = useDiscounts();
   const { role } = useAuth();
   const isAdmin = role === "admin";
+  const { messages: sellerLockMessages, loading: sellerLocksLoading } = useSellerPurchaseLocks(
+    product?.marketPrices.map(mp => mp.sellerId) || []
+  );
   const [selectedMarket, setSelectedMarket] = useState("");
   const [selectedListingId, setSelectedListingId] = useState("");
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
@@ -73,6 +77,8 @@ const ProductDetail = () => {
   const marketListings = product.marketPrices.filter((mp) => mp.marketId === selectedMarket);
   // The selected pricing (specific seller)
   const pricing = marketListings.find((mp) => mp.listingId === selectedListingId) || marketListings[0];
+  const sellerLockMessage = pricing?.sellerId ? sellerLockMessages[pricing.sellerId] : undefined;
+  const sellerPurchaseLocked = !!pricing && (sellerLocksLoading || !!sellerLockMessage);
   const rawVariation = pricing?.variations[selectedVariation];
   const displayImage = rawVariation?.optionImage || pricing?.sellerImageUrl || product?.image_url || null;
   const commissionPrice = rawVariation ? applyCommission(rawVariation.price, selectedMarket, pricing?.sellerId) : 0;
@@ -80,6 +86,8 @@ const ProductDetail = () => {
     ? getDiscountedPrice(pricing.listingId, commissionPrice)
     : { finalPrice: commissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: commissionPrice };
   const variation = rawVariation ? { ...rawVariation, price: discountInfo.finalPrice } : null;
+  const isAddingSelectedVariation = !!variation && addingVariationIds.includes(variation.id);
+  const selectedVariationInCart = !!variation && !!cart?.items.some(item => item.variation_id === variation.id);
   const market = markets.find((m) => m.id === selectedMarket);
 
   const handleSelectMarket = (marketId: string) => {
@@ -95,6 +103,7 @@ const ProductDetail = () => {
   };
 
   const handleAddByAmount = () => {
+    if (sellerPurchaseLocked) return;
     const amount = parseFloat(amountValue);
     if (!amount || amount <= 0 || !variation || !pricing || !rawVariation) { toast.error("Enter a valid amount"); return; }
     const min = product.minRequestAmount;
@@ -105,7 +114,7 @@ const ProductDetail = () => {
     // The buyer-facing total includes commission on top.
     const buyerTotal = applyCommission(amount, selectedMarket, pricing?.sellerId);
     const calcQty = Math.max(1, Math.round(amount / rawVariation.price));
-    addToCart({
+    void addToCart({
       productId: product.id,
       productName: `${product.name} (~${amount.toLocaleString()} RWF worth)`,
       variationId: variation.id,
@@ -159,7 +168,7 @@ const ProductDetail = () => {
                 "@type": "Offer",
                 priceCurrency: "RWF",
                 price: variation.price,
-                url: `https://easyhop.lovable.app/products/${product.id}`,
+                url: `https://sokofresh.rw/products/${product.id}`,
                 availability:
                   pricing?.status === "active" && !pricing?.closed
                     ? "https://schema.org/InStock"
@@ -231,16 +240,19 @@ const ProductDetail = () => {
                   {marketListings.map((ml, idx) => (
                     <button
                       key={ml.listingId}
+                      disabled={sellerLocksLoading || !!sellerLockMessages[ml.sellerId]}
                       onClick={() => handleSelectSeller(ml.listingId)}
                       className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
                         selectedListingId === ml.listingId
                           ? "border-accent bg-accent/10 text-accent-foreground"
                           : "border-border text-muted-foreground hover:border-accent/40"
-                      }`}
+                      } ${sellerLocksLoading || sellerLockMessages[ml.sellerId] ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       <User className="h-3.5 w-3.5" />
                       {isAdmin ? ml.sellerName : `Option ${idx + 1}`}
-                      {ml.status !== "active" && (
+                      {sellerLockMessages[ml.sellerId] ? (
+                        <span className="ml-1 text-[10px] text-destructive">(locked)</span>
+                      ) : ml.status !== "active" && (
                         <span className="ml-1 text-[10px] text-destructive">({ml.status})</span>
                       )}
                     </button>
@@ -260,15 +272,17 @@ const ProductDetail = () => {
                       ? getDiscountedPrice(pricing.listingId, vCommissionPrice)
                       : { finalPrice: vCommissionPrice, hasDiscount: false, discountPercent: 0, originalPrice: vCommissionPrice };
                     const hasMeta = !!(v.optionTitle || v.optionDescription || v.optionImage);
+                    const optionLocked = sellerLocksLoading || !!sellerLockMessages[pricing.sellerId];
                     return (
                       <button
                         key={v.id}
+                        disabled={optionLocked}
                         onClick={() => { setSelectedVariation(i); setOptionDetail({ listingId: pricing.listingId, variationId: v.id }); }}
                         className={`flex max-w-full items-stretch gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-all ${
                           selectedVariation === i
                             ? "border-accent bg-accent/10 text-accent-foreground"
                             : "border-border text-muted-foreground hover:border-accent/40"
-                        }`}
+                        } ${optionLocked ? "cursor-not-allowed opacity-50" : ""}`}
                       >
                         {v.optionImage && (
                           <img
@@ -302,6 +316,7 @@ const ProductDetail = () => {
             {product.allowAmountRequest && pricing?.status === "active" && !pricing?.closed && variation && (
               <div className="mt-4">
                 <button
+                  disabled={sellerPurchaseLocked}
                   onClick={() => setAmountMode(!amountMode)}
                   className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
                     amountMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
@@ -328,7 +343,7 @@ const ProductDetail = () => {
                           className="w-full min-w-0 sm:w-[240px]"
                         />
                         <span className="text-sm text-muted-foreground">RWF</span>
-                        <Button size="sm" onClick={handleAddByAmount}>
+                        <Button size="sm" disabled={sellerPurchaseLocked} onClick={handleAddByAmount}>
                           <ShoppingCart className="mr-1 h-4 w-4" /> Add
                         </Button>
                       </div>
@@ -371,7 +386,12 @@ const ProductDetail = () => {
                     <span className="ml-2 text-sm text-muted-foreground">
                       {variation.quantity} {variation.unit} × {quantity}
                     </span>
-                    {fees?.commission_mode === "embedded" && rawVariation && (
+                    {isAdmin && rawVariation && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Seller price: {(rawVariation.price * quantity).toLocaleString()} RWF
+                      </p>
+                    )}
+                    {isAdmin && fees?.commission_mode === "embedded" && rawVariation && (
                       <p className="mt-1 text-xs text-primary">
                         ✓ Includes {getCommissionAmount(rawVariation.price, selectedMarket).toLocaleString()} RWF service fee
                         {discountInfo.hasDiscount && ` (also applied to discounted price)`}
@@ -380,15 +400,17 @@ const ProductDetail = () => {
                   </div>
                   <div className="flex items-center gap-3">
                     <button
+                      disabled={sellerPurchaseLocked}
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
                     <span className="w-8 text-center font-bold">{quantity}</span>
                     <button
+                      disabled={sellerPurchaseLocked}
                       onClick={() => setQuantity(quantity + 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -403,15 +425,20 @@ const ProductDetail = () => {
                     </p>
                   </div>
                 )}
+                {sellerLockMessage && (
+                  <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                    {sellerLockMessage}
+                  </div>
+                )}
 
                 <div className="mt-4 flex gap-2 sm:gap-3">
                   <Button
-                    className="min-w-0 flex-1 rounded-xl"
+                    className={`min-w-0 flex-1 rounded-xl ${selectedVariationInCart ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`}
                     size="lg"
-                    disabled={pricing?.status !== "active" || !!pricing?.closed}
+                    disabled={pricing?.status !== "active" || !!pricing?.closed || sellerPurchaseLocked || isAddingSelectedVariation}
                     onClick={() => {
                       if (!variation) return;
-                      addToCart({
+                      void addToCart({
                         productId: product.id,
                         productName: product.name,
                         variationId: variation.id,
@@ -423,7 +450,8 @@ const ProductDetail = () => {
                       });
                     }}
                   >
-                    <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
+                    {isAddingSelectedVariation ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : selectedVariationInCart ? <Check className="mr-2 h-5 w-5" /> : <ShoppingCart className="mr-2 h-5 w-5" />}
+                    {isAddingSelectedVariation ? "Adding…" : selectedVariationInCart ? "Added to Cart" : "Add to Cart"}
                   </Button>
                   <Button variant="outline" size="lg" className="shrink-0 rounded-xl px-3 sm:px-8" onClick={() => toggleWishlist(product.id)} aria-label="Add to wishlist">
                     <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
@@ -438,7 +466,7 @@ const ProductDetail = () => {
                       // Social crawlers fetch this URL and get the OG tags rendered
                       // by the SPA (and the product-share edge function rewrites OG
                       // tags for bots hitting the same canonical path).
-                      const url = `https://easyhop.lovable.app/products/${product.id}`;
+                      const url = `https://sokofresh.rw/products/${product.id}`;
                       const shareData = {
                         title: product.name,
                         text: product.description || `${product.name} on SokoFresh`,
@@ -483,12 +511,13 @@ const ProductDetail = () => {
             <h2 className="text-xl font-bold text-foreground">Price Comparison Across Markets</h2>
             <p className="mt-1 text-sm text-muted-foreground">Compare prices and packaging across vendors in different markets.</p>
             <div ref={compareRef} className="mt-5 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-3 [scrollbar-width:thin] md:mx-0 md:px-0">
-              {product.marketPrices.map((mp, idx) => {
+              {[...product.marketPrices, ...product.marketPrices].map((mp, loopIndex) => {
+                const idx = loopIndex % product.marketPrices.length;
                 const m = markets.find((mk) => mk.id === mp.marketId);
                 const vendorLabel = `Vendor ${idx + 1}`;
                 return (
                   <motion.div
-                    key={mp.listingId}
+                    key={`${mp.listingId}-${loopIndex < product.marketPrices.length ? "original" : "loop"}`}
                     initial={{ opacity: 0, y: 10 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
@@ -505,9 +534,9 @@ const ProductDetail = () => {
                         <div className="flex h-full w-full items-center justify-center text-5xl">🛒</div>
                       )}
                       <span className={`absolute right-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm ${
-                        mp.status === "active" && !mp.closed ? "bg-primary/90 text-primary-foreground" : "bg-destructive/90 text-destructive-foreground"
+                        mp.status === "active" && !mp.closed && !sellerLockMessages[mp.sellerId] ? "bg-primary/90 text-primary-foreground" : "bg-destructive/90 text-destructive-foreground"
                       }`}>
-                        {mp.closed ? "closed" : mp.status}
+                        {sellerLockMessages[mp.sellerId] ? "seller locked" : sellerLocksLoading ? "checking" : mp.closed ? "closed" : mp.status}
                       </span>
                     </div>
 
@@ -521,7 +550,7 @@ const ProductDetail = () => {
                       <div className="mt-3 space-y-2">
                         {mp.variations.map((v) => {
                           const vPrice = applyCommission(v.price, mp.marketId, mp.sellerId);
-                          const isDisabled = mp.status !== "active" || !!mp.closed;
+                          const isDisabled = mp.status !== "active" || !!mp.closed || sellerLocksLoading || !!sellerLockMessages[mp.sellerId];
                           return (
                             <div key={v.id} className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
                               {(() => {
@@ -548,9 +577,9 @@ const ProductDetail = () => {
                               </div>
                               <Button
                                 size="sm"
-                                disabled={isDisabled}
+                                disabled={isDisabled || addingVariationIds.includes(v.id)}
                                 onClick={() => {
-                                  addToCart({
+                                  void addToCart({
                                     productId: product.id,
                                     productName: product.name,
                                     variationId: v.id,
@@ -562,10 +591,10 @@ const ProductDetail = () => {
                                   });
                                 }}
                                 className="h-8 shrink-0 px-3"
-                                aria-label={`Add ${v.quantity} ${v.unit} to cart`}
+                                aria-label={addingVariationIds.includes(v.id) ? `Adding ${v.quantity} ${v.unit} to cart` : `Add ${v.quantity} ${v.unit} to cart`}
                               >
-                                <ShoppingCart className="h-3.5 w-3.5" />
-                                <span className="ml-1 hidden sm:inline">Add</span>
+                                {addingVariationIds.includes(v.id) ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : cart?.items.some(item => item.variation_id === v.id) ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+                                <span className="ml-1 hidden sm:inline">{addingVariationIds.includes(v.id) ? "Adding" : "Add"}</span>
                               </Button>
                             </div>
                           );
@@ -590,16 +619,18 @@ const ProductDetail = () => {
           {(() => {
             const mp = product.marketPrices.find((x) => x.listingId === optionDetail?.listingId);
             const v = mp?.variations.find((x) => x.id === optionDetail?.variationId);
-            if (!mp || !v) return <DialogTitle className="sr-only">Option details</DialogTitle>;
+            if (!mp || !v) return <><DialogTitle className="sr-only">Option details</DialogTitle><DialogDescription className="sr-only">View product option details.</DialogDescription></>;
             const mk = markets.find((x) => x.id === mp.marketId);
             const base = applyCommission(v.price, mp.marketId, mp.sellerId);
             const d = getDiscountedPrice(mp.listingId, base);
             const img = v.optionImage || mp.sellerImageUrl || product.image_url;
-            const disabled = mp.status !== "active" || !!mp.closed;
+            const sellerLockMessageForOption = sellerLockMessages[mp.sellerId];
+            const disabled = mp.status !== "active" || !!mp.closed || sellerLocksLoading || !!sellerLockMessageForOption;
             const idx = product.marketPrices.indexOf(mp);
             return (
               <div className="space-y-4">
                 <DialogTitle className="pr-6 text-lg">{v.optionTitle || `${product.name} · ${v.quantity} ${v.unit}`}</DialogTitle>
+                <DialogDescription className="sr-only">Review product details and add this option to your cart.</DialogDescription>
                 <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
                   {img ? <img src={img} alt={v.optionTitle || product.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-6xl">🛒</div>}
                 </div>
@@ -617,11 +648,13 @@ const ProductDetail = () => {
                 </dl>
                 {v.optionDescription && <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{v.optionDescription}</p>}
                 {mp.closed && <p className="rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{mp.closedNote || "This vendor is temporarily closed."}</p>}
-                <Button className="w-full rounded-xl" size="lg" disabled={disabled} onClick={() => {
-                  addToCart({ productId: product.id, productName: product.name, variationId: v.id, marketId: mp.marketId, unitPrice: d.finalPrice, unit: v.unit, unitQuantity: v.quantity, quantity: 1 });
+                {sellerLockMessageForOption && <p className="rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{sellerLockMessageForOption}</p>}
+                <Button className={`w-full rounded-xl ${cart?.items.some(item => item.variation_id === v.id) ? "bg-accent text-accent-foreground hover:bg-accent/90" : ""}`} size="lg" disabled={disabled || addingVariationIds.includes(v.id)} onClick={() => {
+                  void addToCart({ productId: product.id, productName: product.name, variationId: v.id, marketId: mp.marketId, unitPrice: d.finalPrice, unit: v.unit, unitQuantity: v.quantity, quantity: 1 });
                   setOptionDetail(null);
                 }}>
-                  <ShoppingCart className="mr-2 h-5 w-5" /> Add to Cart
+                  {addingVariationIds.includes(v.id) ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : cart?.items.some(item => item.variation_id === v.id) ? <Check className="mr-2 h-5 w-5" /> : <ShoppingCart className="mr-2 h-5 w-5" />}
+                  {addingVariationIds.includes(v.id) ? "Adding…" : cart?.items.some(item => item.variation_id === v.id) ? "Added to Cart" : "Add to Cart"}
                 </Button>
               </div>
             );
@@ -631,6 +664,7 @@ const ProductDetail = () => {
       <Dialog open={!!lightbox} onOpenChange={(o) => !o && setLightbox(null)}>
         <DialogContent className="max-w-3xl p-2 sm:p-3">
           <DialogTitle className="sr-only">{lightbox?.alt || "Product image"}</DialogTitle>
+          <DialogDescription className="sr-only">Expanded product image preview.</DialogDescription>
           {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full rounded-md object-contain" />}
         </DialogContent>
       </Dialog>

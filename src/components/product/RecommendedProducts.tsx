@@ -76,7 +76,14 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const check = () => setOverflow(el.scrollWidth - el.clientWidth > 4);
+    const check = () => {
+      const firstOriginal = el.children[0] as HTMLElement | undefined;
+      const firstCopy = el.children[items.length] as HTMLElement | undefined;
+      const originalSetWidth = firstOriginal && firstCopy
+        ? firstCopy.getBoundingClientRect().left - firstOriginal.getBoundingClientRect().left
+        : 0;
+      setOverflow(originalSetWidth > el.clientWidth + 4);
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
@@ -89,9 +96,9 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
 
   if (items.length === 0) return null;
 
-  const card = (item: RecItem, extra = "") => (
+  const card = (item: RecItem, extra = "", key = item.id) => (
     <Link
-      key={item.id}
+      key={key}
       to={`/products/${item.id}`}
       className={`group overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md ${extra}`}
     >
@@ -136,7 +143,10 @@ const RecommendedProducts = ({ productId, sellerId }: Props) => {
         onClickCapture={(e) => { if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); } }}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {items.map(item => card(item, "w-[46%] shrink-0 snap-start sm:w-[31%] lg:w-[23%] xl:w-[18.5%]"))}
+        {items.flatMap((item, index) => [
+          card(item, "w-[46%] shrink-0 snap-start sm:w-[31%] lg:w-[23%] xl:w-[18.5%]", `${item.id}-original-${index}`),
+          card(item, "w-[46%] shrink-0 snap-start sm:w-[31%] lg:w-[23%] xl:w-[18.5%]", `${item.id}-loop-${index}`),
+        ])}
       </div>
     </section>
   );

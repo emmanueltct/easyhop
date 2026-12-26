@@ -22,7 +22,7 @@ const CartNoteDisplay = ({ note }: { note?: string | null }) => {
             e.stopPropagation();
             setOpen((o) => !o);
           }}
-          className="ml-1 not-italic font-semibold text-primary hover:underline"
+          className="ml-4 not-italic font-semibold text-primary hover:underline"
         >
           {open ? "Show less" : "Show more"}
         </button>

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { lovable } from "@/integrations/lovable/index";
+import { supabase } from "@/integrations/supabase/client";
 import Seo from "@/components/seo/Seo";
 
 const Login = () => {
@@ -37,16 +37,31 @@ const Login = () => {
   };
 
   const handleGoogleSignIn = async () => {
-    setIsGoogleLoading(true);
-    const { error } = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    setIsGoogleLoading(false);
-    if (error) {
-      toast({ title: "Google sign-in failed", description: String(error), variant: "destructive" });
+    try {
+      setIsGoogleLoading(true);
+  
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+  
+      if (error) {
+        throw error;
+      }
+    } catch (error: any) {
+      console.error("Google Login Error:", error);
+  
+      toast({
+        title: "Google sign-in failed",
+        description: error.message || "Something went wrong",
+        variant: "destructive",
+      });
+  
+      setIsGoogleLoading(false);
     }
   };
-
   return (
     <div className="flex min-h-screen">
       <Seo
@@ -81,7 +96,12 @@ const Login = () => {
           className="relative z-10 text-center text-primary-foreground"
         >
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-primary-foreground/20 backdrop-blur-sm">
-            <Leaf className="h-10 w-10" />
+            {/* <Leaf className="h-10 w-10" /> */}
+             <img
+              src="/sokofresh_favicon.ico"
+              alt="Logo"
+              className="h-full w-full object-cover p-2"
+            />
           </div>
           <h2 className="text-4xl font-extrabold leading-tight">
             Fresh from <br /> the Market

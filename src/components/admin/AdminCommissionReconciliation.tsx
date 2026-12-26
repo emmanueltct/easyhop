@@ -46,7 +46,7 @@ export default function AdminCommissionReconciliation() {
         supabase.from("platform_fees").select("*").limit(1).single(),
         supabase
           .from("orders")
-          .select("id,created_at,user_id,market_id,total,platform_fee,agent_commission,commission_snapshot,order_item_statuses(product_id,seller_id,unit_price,quantity)")
+          .select("id,created_at,user_id,market_id,total,platform_fee,agent_commission,commission_snapshot,order_item_statuses!order_item_statuses_order_id_fkey(product_id,seller_id,unit_price,quantity)")
           .order("created_at", { ascending: false })
           .limit(500),
       ]);

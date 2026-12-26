@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://easyhop.lovable.app/sitemap.xml
+Sitemap: https://sokofresh.rw/sitemap.xml

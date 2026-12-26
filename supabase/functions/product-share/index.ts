@@ -3,7 +3,7 @@
 // accurate preview. Humans hitting it are redirected to the SPA.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SITE_URL = "https://easyhop.lovable.app";
+const SITE_URL = "https://sokofresh.rw";
 const SITE_NAME = "SokoFresh";
 const DEFAULT_IMAGE = `${SITE_URL}/og-default.jpg`;
 
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
         const d = (data.description || `${data.name} available on ${SITE_NAME}.`).trim();
         description = d.length > 160 ? d.slice(0, 157) + "..." : d;
         if (data.image_url) image = data.image_url;
-        category = (data as any).categories?.name || "";
+        category = data.categories?.name || "";
       }
     } catch (_) {
       // fall through to defaults

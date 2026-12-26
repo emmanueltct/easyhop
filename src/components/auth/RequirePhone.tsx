@@ -27,17 +27,29 @@ const RequirePhone = () => {
     }
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("phone")
         .eq("user_id", user.id)
         .maybeSingle();
-      if (!cancelled) setHasPhone(!!(data?.phone && data.phone.trim().length >= 7));
+      if (cancelled) return;
+      if (error) {
+        // A failed lookup is unknown, not evidence that the profile has no phone.
+        setHasPhone(null);
+        toast.error("Could not check your profile", {
+          description: "Please try again from My Profile.",
+          duration: 5000,
+        });
+        navigate("/profile?profileLookup=failed", { replace: true });
+        return;
+      }
+      const digits = (data?.phone ?? "").replace(/\D/g, "");
+      setHasPhone(digits.length >= 7);
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, location.pathname]);
+  }, [user, location.pathname, navigate]);
 
   useEffect(() => {
     if (!user || hasPhone === null || hasPhone) return;

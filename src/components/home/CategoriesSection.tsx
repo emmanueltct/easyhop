@@ -7,6 +7,7 @@ const CategoriesSection = () => {
   const navigate = useNavigate();
   const { categories, loading } = useCategories();
   const scrollRef = useAutoSlide(categories.length, 1500);
+  const mobileCategories = [...categories, ...categories];
   const goTo = (id: string) => navigate(`/products?category=${encodeURIComponent(id)}`);
 
   if (loading) return null;
@@ -28,9 +29,9 @@ const CategoriesSection = () => {
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
-        {categories.map((cat, i) => (
+        {mobileCategories.map((cat, i) => (
           <motion.button
-            key={cat.id}
+            key={`${cat.id}-${i < categories.length ? "original" : "loop"}`}
             className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 transition-all hover:shadow-card-hover hover:border-primary/30 snap-start shrink-0 min-w-[90px]"
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}

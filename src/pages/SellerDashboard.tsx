@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import SellerImageUpload, { deleteReplacedSellerImage, type UploadedImage } from "@/components/seller/SellerImageUpload";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save } from "lucide-react";
+import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,10 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { motion } from "framer-motion";
 import EarningsChart from "@/components/dashboard/EarningsChart";
 import TransactionsReport from "@/components/reports/TransactionsReport";
@@ -50,7 +54,10 @@ const SellerDashboard = () => {
 
   // Product editing
   const [editListing, setEditListing] = useState<any>(null);
-  const [editPrice, setEditPrice] = useState("");
+  const [editPrices, setEditPrices] = useState<Record<string, string>>({});
+  const [editNewPrice, setEditNewPrice] = useState("");
+  const [editNewUnit, setEditNewUnit] = useState("piece");
+  const [editNewQuantity, setEditNewQuantity] = useState("1");
   const [editStatus, setEditStatus] = useState("");
   const [editAllowAmount, setEditAllowAmount] = useState(false);
   const [editMinAmount, setEditMinAmount] = useState("");
@@ -60,6 +67,10 @@ const SellerDashboard = () => {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [editListingImage, setEditListingImage] = useState<UploadedImage | null>(null);
   const [editVarImages, setEditVarImages] = useState<Record<string, UploadedImage | null>>({});
+  const [variationToDelete, setVariationToDelete] = useState<any>(null);
+  const [deletingVariation, setDeletingVariation] = useState(false);
+  const [listingToDelete, setListingToDelete] = useState<any>(null);
+  const [deletingListing, setDeletingListing] = useState(false);
 
   // Seller payment account
   const [payAccount, setPayAccount] = useState<any>({ momo_number: "", momo_name: "", direct_payment_enabled: false, approved: false });
@@ -80,15 +91,23 @@ const SellerDashboard = () => {
       supabase.from("profiles").select("user_id, full_name, email"),
     ]);
 
-    setListings(myListings || []);
-
     // Build set of seller's variation IDs (more precise than product_id since same product can have multiple sellers)
     const myVariationIds = new Set<string>();
     const { data: myVariations } = await supabase
       .from("product_variations")
-      .select("id, listing_id")
+      .select("id, listing_id, price, quantity, unit, option_title")
       .in("listing_id", (myListings || []).map((l: any) => l.id));
     (myVariations || []).forEach((v: any) => myVariationIds.add(v.id?.toString()));
+    const variationsByListing = new Map<string, any[]>();
+    (myVariations || []).forEach((variation: any) => {
+      const listingVariations = variationsByListing.get(variation.listing_id) || [];
+      listingVariations.push(variation);
+      variationsByListing.set(variation.listing_id, listingVariations);
+    });
+    setListings((myListings || []).map((listing: any) => ({
+      ...listing,
+      variations: variationsByListing.get(listing.id) || [],
+    })));
     const myMarketIds = (myListings || []).map((l: any) => l.market_id?.toString());
 
     // Filter orders: only items where seller_id matches OR variation_id is in seller's variations
@@ -197,14 +216,41 @@ const SellerDashboard = () => {
         option_image: next?.url || null,
         option_image_public_id: next?.public_id || null,
       }).eq("id", v.id);
-      if (vErr) { toast.error("Could not save an option photo"); return; }
+      if (vErr) { toast.error(`Could not save an option photo: ${vErr.message}`); return; }
       if (v.option_image_public_id && v.option_image_public_id !== next?.public_id) {
         await deleteReplacedSellerImage("variation", v.id, v.option_image_public_id);
       }
     }
 
-    if (editPrice && editListing.variations?.[0]) {
-      await supabase.from("product_variations").update({ price: Number(editPrice) }).eq("id", editListing.variations[0].id);
+    for (const variation of editListing.variations || []) {
+      const priceText = editPrices[variation.id];
+      const price = Number(priceText);
+      if (!priceText || !Number.isSafeInteger(price) || price <= 0) {
+        toast.error("Each price option must be a whole RWF amount greater than zero");
+        return;
+      }
+      if (price !== Number(variation.price)) {
+        const { error: priceError } = await supabase.from("product_variations")
+          .update({ price }).eq("id", variation.id).eq("listing_id", editListing.id);
+        if (priceError) { toast.error(`Could not save option price: ${priceError.message}`); return; }
+      }
+    }
+    // An empty variation list is valid: sellers can remove every price option.
+    // Only create a replacement option when they enter a new price explicitly.
+    if (!(editListing.variations || []).length && editNewPrice.trim()) {
+      const price = Number(editNewPrice);
+      const quantity = Number(editNewQuantity);
+      if (!Number.isSafeInteger(price) || price <= 0 || !Number.isFinite(quantity) || quantity <= 0 || !editNewUnit) {
+        toast.error("Enter a whole RWF price greater than zero, quantity, and unit for this listing");
+        return;
+      }
+      const { error: optionError } = await supabase.from("product_variations").insert({
+        listing_id: editListing.id,
+        unit: editNewUnit,
+        quantity,
+        price,
+      });
+      if (optionError) { toast.error(`Could not add a price option: ${optionError.message}`); return; }
     }
 
     // Update allow_amount_request + min/max on the product
@@ -224,6 +270,41 @@ const SellerDashboard = () => {
     toast.success("Product listing updated");
     setEditListing(null);
     fetchData();
+  };
+
+  const handleDeleteVariation = async () => {
+    if (!editListing || !variationToDelete) return;
+    setDeletingVariation(true);
+    const { error } = await supabase.from("product_variations")
+      .delete().eq("id", variationToDelete.id).eq("listing_id", editListing.id);
+    setDeletingVariation(false);
+    if (error) { toast.error(`Could not remove price option: ${error.message}`); return; }
+
+    const variationId = variationToDelete.id;
+    setEditListing((current: any) => current ? {
+      ...current,
+      variations: current.variations.filter((variation: any) => variation.id !== variationId),
+    } : current);
+    setListings((current) => current.map((listing) => listing.id === editListing.id ? {
+      ...listing,
+      variations: (listing.variations || []).filter((variation: any) => variation.id !== variationId),
+    } : listing));
+    setEditPrices((current) => { const next = { ...current }; delete next[variationId]; return next; });
+    setEditVarImages((current) => { const next = { ...current }; delete next[variationId]; return next; });
+    setVariationToDelete(null);
+    toast.success("Price option removed");
+  };
+
+  const handleDeleteListing = async () => {
+    if (!listingToDelete || !user) return;
+    setDeletingListing(true);
+    const { error } = await supabase.from("product_market_listings")
+      .delete().eq("id", listingToDelete.id).eq("seller_id", user.id);
+    setDeletingListing(false);
+    if (error) { toast.error(`Could not remove product from your shop: ${error.message}`); return; }
+    setListings((current) => current.filter((listing) => listing.id !== listingToDelete.id));
+    setListingToDelete(null);
+    toast.success("Product removed from your shop");
   };
 
   const filteredOrders = orders.filter(o => {
@@ -407,22 +488,48 @@ const SellerDashboard = () => {
              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 
               {listings.map(l => {
-                const basePrice = l.variations?.[0]?.price;
+                const productImage = l.seller_image_url || l.products?.image_url;
                 return (
                 <div key={l.id} className="rounded-xl border bg-card p-5 shadow-sm">
-                  <div className="flex items-start justify-between">
-                    <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {productImage ? (
+                        <img src={productImage} alt={l.products?.name || "Product"}
+                          className="h-16 w-16 shrink-0 rounded-lg border object-cover" />
+                      ) : (
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border bg-muted">
+                          <Package className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
                       <h3 className="font-semibold text-foreground">{l.products?.name || "Product"}</h3>
                       <p className="text-xs text-muted-foreground">{l.markets?.name || "Market"}</p>
-                      {basePrice != null && (
-                        <p className="text-sm mt-1 text-foreground font-medium">{basePrice.toLocaleString()} RWF</p>
-                      )}
+                      </div>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
-                      {l.closed && <Badge variant="destructive" className="text-[10px]">Closed</Badge>}
+                    <div className="flex items-start gap-2">
+                      <div className="flex flex-col items-end gap-1">
+                        <Badge variant={l.status === "active" ? "default" : "secondary"} className="capitalize text-xs">{l.status}</Badge>
+                        {l.closed && <Badge variant="destructive" className="text-[10px]">Closed</Badge>}
+                      </div>
+                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive"
+                        aria-label={`Remove ${l.products?.name || "product"} from your shop`}
+                        onClick={() => setListingToDelete(l)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
+                  {(l.variations || []).length > 0 ? (
+                    <div className="mt-2 space-y-1">
+                      {(l.variations || []).map((variation: any) => (
+                        <div key={variation.id} className="flex justify-between gap-2 text-sm">
+                          <span className="text-muted-foreground">{variation.option_title || `${variation.quantity} ${variation.unit}`}</span>
+                          <span className="shrink-0 font-medium text-foreground">{Number(variation.price).toLocaleString()} RWF</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm font-medium text-muted-foreground">Price not set</p>
+                  )}
                   {l.products?.allow_amount_request && (
                     <p className="text-xs text-primary mt-1">
                       💰 Buy by amount{(l.products?.min_request_amount || l.products?.max_request_amount)
@@ -464,9 +571,13 @@ const SellerDashboard = () => {
                     />
                   </div>
                   <Button size="sm" variant="outline" className="mt-2 w-full" onClick={async () => {
-                    const { data: vars } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
+                    const { data: vars, error: varsError } = await supabase.from("product_variations").select("*").eq("listing_id", l.id);
+                    if (varsError) { toast.error("Could not load this listing's price options"); return; }
                     setEditListing({ ...l, variations: vars || [] });
-                    setEditPrice(vars?.[0]?.price?.toString() || "");
+                    setEditPrices(Object.fromEntries((vars || []).map((v: any) => [v.id, String(v.price ?? "")])));
+                    setEditNewPrice("");
+                    setEditNewUnit("piece");
+                    setEditNewQuantity("1");
                     setEditListingImage(l.seller_image_url ? { url: l.seller_image_url, public_id: l.seller_image_public_id || null } : null);
                     setEditVarImages(Object.fromEntries((vars || []).map((v: any) => [v.id, v.option_image ? { url: v.option_image, public_id: v.option_image_public_id || null } : null])));
                     setEditStatus(l.status);
@@ -571,7 +682,7 @@ const SellerDashboard = () => {
                 <Label>Option photos</Label>
                 {editListing.variations.map((v: any) => (
                   <div key={v.id} className="rounded-md border p-2">
-                    <p className="mb-1 text-xs font-medium">{v.option_title || `${v.quantity} ${v.unit}`} · {v.price} RWF</p>
+                    <Label className="mb-1 block text-xs font-medium">{v.option_title || `${v.quantity} ${v.unit}`} photo</Label>
                     <SellerImageUpload compact value={editVarImages[v.id] ?? null}
                       fallbackUrl={editListingImage?.url || editListing?.products?.image_url}
                       hint="Optional — upload or paste a link."
@@ -580,13 +691,55 @@ const SellerDashboard = () => {
                 ))}
               </div>
             )}
-            {editListing?.variations?.[0] && (
-              <div>
-                <Label>Price (RWF)</Label>
-                <Input type="number" value={editPrice} onChange={e => setEditPrice(e.target.value)} className="mt-1" />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Current: {editListing.variations[0].quantity} {editListing.variations[0].unit}
-                </p>
+            {editListing && !(editListing.variations || []).length && (
+              <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                <div>
+                  <Label>Add a price option (RWF)</Label>
+                  <Input type="number" min={1} step={1} value={editNewPrice}
+                    onChange={e => setEditNewPrice(e.target.value)} className="mt-1"
+                    placeholder="Enter your price" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Quantity</Label>
+                    <Input type="number" min={0.01} step="any" value={editNewQuantity}
+                      onChange={e => setEditNewQuantity(e.target.value)} className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Unit</Label>
+                    <Select value={editNewUnit} onValueChange={setEditNewUnit}>
+                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {["piece", "kg", "g", "pack", "bunch", "tray", "liter", "ml", "bag"].map(unit => (
+                          <SelectItem key={unit} value={unit}>{unit}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Leave the price empty to keep this listing without price options.</p>
+              </div>
+            )}
+            {(editListing?.variations || []).length > 0 && (
+              <div className="space-y-3">
+                <Label>Price options (RWF)</Label>
+                {editListing.variations.map((v: any) => (
+                  <div key={v.id} className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor={`seller-price-${v.id}`} className="text-xs text-muted-foreground">
+                        {v.option_title || `${v.quantity} ${v.unit}`}
+                      </Label>
+                      <Input id={`seller-price-${v.id}`} type="number" min={1} step={1}
+                        value={editPrices[v.id] ?? ""}
+                        onChange={e => setEditPrices(prices => ({ ...prices, [v.id]: e.target.value }))}
+                        className="mt-1" />
+                    </div>
+                    <Button type="button" variant="outline" size="icon" aria-label={`Remove ${v.option_title || `${v.quantity} ${v.unit}`} price option`}
+                      onClick={() => setVariationToDelete(v)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
               </div>
             )}
             <div>
@@ -641,6 +794,46 @@ const SellerDashboard = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!variationToDelete} onOpenChange={(open) => !open && !deletingVariation && setVariationToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this price option?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {variationToDelete?.option_title || `${variationToDelete?.quantity} ${variationToDelete?.unit}`} will no longer be available to customers. Existing order records are preserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingVariation}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={deletingVariation} onClick={(event) => {
+              event.preventDefault();
+              void handleDeleteVariation();
+            }}>
+              {deletingVariation ? "Removing…" : "Remove option"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!listingToDelete} onOpenChange={(open) => !open && !deletingListing && setListingToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this product from your shop?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {listingToDelete?.products?.name || "This product"} and its price options will no longer appear in your shop. Existing order records are preserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingListing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={deletingListing} onClick={(event) => {
+              event.preventDefault();
+              void handleDeleteListing();
+            }}>
+              {deletingListing ? "Removing…" : "Remove product"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

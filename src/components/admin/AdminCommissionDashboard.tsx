@@ -5,7 +5,7 @@ import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Calendar, TrendingUp, DollarSign, Percent, ShoppingCart, Eye, Search, ChevronLeft, ChevronRight, Phone, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
@@ -348,7 +348,7 @@ export default function AdminCommissionDashboard() {
       {/* Detail Dialog — Grouped by Seller with contact */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Order #{detailOrder?.id.slice(0, 8)} — Commission Detail</DialogTitle><DialogDescription className="sr-only">Review the commission and financial breakdown for this order.</DialogDescription></DialogHeader>
           {detailOrder && (() => {
             const grouped = getGroupedItems(detailOrder);
             const fin = getAdjustedOrderFinancials(detailOrder, refundsByOrder[detailOrder.id] || normalizeRefundItems(detailRefunds.flatMap((r: any) => r.refund_items || [])));

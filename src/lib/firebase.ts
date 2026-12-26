@@ -45,9 +45,6 @@ export async function registerFcmServiceWorker(): Promise<ServiceWorkerRegistrat
     const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js", {
       scope: "/firebase-cloud-messaging-push-scope",
     });
-    await navigator.serviceWorker.ready;
-
-    await navigator.serviceWorker.ready;
     return reg;
   } catch (e) {
     console.error("FCM SW register failed", e);

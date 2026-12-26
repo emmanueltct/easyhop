@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 
 export default function AdminDiscountManagement() {
@@ -168,6 +168,7 @@ export default function AdminDiscountManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add Product Discount</DialogTitle>
+            <DialogDescription className="sr-only">Choose the product listing, discount type, amount, and schedule.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>

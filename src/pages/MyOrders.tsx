@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,7 @@ import BuyerPurchaseReport from "@/components/reports/BuyerPurchaseReport";
 import Seo from "@/components/seo/Seo";
 import { useItemImages } from "@/hooks/useItemImages";
 import CartNoteDisplay from "@/components/orders/CartNoteDisplay";
+import { getOrderItemTransportModelName } from "@/lib/order-transport";
 
 const statusLabels: Record<string, string> = {
   pending_payment: "Pending Payment", payment_confirmed: "Payment Confirmed",
@@ -52,22 +53,29 @@ const MyOrders = () => {
   const PAGE_SIZE = 10;
   const detailRefunds = useOrderRefunds(detailOrder?.id);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const { data } = await supabase.from("orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
-    setOrders((data || []).map((o: any) => ({ ...o, cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [] })));
+    const [{ data }, { data: transportModes }] = await Promise.all([
+      supabase.from("orders").select("*").eq("user_id", user.id).is("archived_at", null).order("created_at", { ascending: false }),
+      supabase.from("transport_modes").select("id, name"),
+    ]);
+    setOrders((data || []).map((o: any) => ({
+      ...o,
+      cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
+      transport_mode_name: transportModes?.find((mode: any) => mode.id === o.transport_mode_id)?.name || null,
+    })));
     setLoading(false);
-  };
+  }, [user]);
 
-  useEffect(() => { fetchOrders(); }, [user]);
+  useEffect(() => { void fetchOrders(); }, [fetchOrders]);
 
   const openDetail = async (order: any) => {
     setDetailOrder(order);
     // Resolve sellers for this order's products
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const productIds = [...new Set(cartItems.map((ci: any) => ci.product_id).filter(Boolean))] as string[];
-    let lsMap: Record<string, string> = {};
+    const lsMap: Record<string, string> = {};
     if (productIds.length > 0) {
       const { data: listings } = await supabase
         .from("product_market_listings")
@@ -135,6 +143,7 @@ const MyOrders = () => {
 
   const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
   const paginated = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const getDetailImage = useItemImages(detailOrder && Array.isArray(detailOrder.cart_snapshot) ? detailOrder.cart_snapshot : []);
 
   if (loading) {
     return (
@@ -149,8 +158,6 @@ const MyOrders = () => {
   }
 
   // Group cart items by seller for the detail view
-  const getDetailImage = useItemImages(detailOrder && Array.isArray(detailOrder.cart_snapshot) ? detailOrder.cart_snapshot : []);
-
   const getGroupedItems = (order: any) => {
     const cartItems = Array.isArray(order.cart_snapshot) ? order.cart_snapshot : [];
     const grouped: Record<string, { sellerName: string; sellerPhone: string; items: any[] }> = {};
@@ -281,7 +288,7 @@ const MyOrders = () => {
                 return (
                 <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-xs">#{o.id.slice(0, 8)}</td>
-                  <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF</td>
+                  <td className="px-4 py-3 font-semibold text-foreground">{o.total?.toLocaleString()} RWF{o.delivery_fee_status === "pending_negotiation" && <span className="mt-1 block text-[10px] font-normal text-amber-700">Provisional · delivery fee pending</span>}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
                       {statusLabels[o.status] || o.status}
@@ -334,7 +341,7 @@ const MyOrders = () => {
       <Footer />
 
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto p-3 sm:p-6">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
             <DialogDescription>Placed on {detailOrder && new Date(detailOrder.created_at).toLocaleString()}</DialogDescription>
@@ -343,11 +350,13 @@ const MyOrders = () => {
             const grouped = getGroupedItems(detailOrder);
 
             return (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="min-w-0 space-y-4">
+                <div className="grid min-w-0 grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                   <div><span className="text-muted-foreground">Total:</span> <span className="font-bold ml-1">{detailOrder.total?.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
                   <div><span className="text-muted-foreground">Transport:</span> <span className="ml-1">{(detailOrder.transport_fee || 0).toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Main Transport Model:</span> <span className="ml-1">{detailOrder.transport_mode_name || "Not recorded"}</span></div>
+                  {detailOrder.delivery_fee_status === "pending_negotiation" ? <p className="col-span-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">Delivery fee to be agreed on delivery. The displayed total is provisional and excludes that fee.</p> : detailOrder.delivery_fee_agreed_amount != null ? <div className="col-span-2"><span className="text-muted-foreground">Agreed delivery fee:</span> <span className="ml-1">{Number(detailOrder.delivery_fee_agreed_amount).toLocaleString()} RWF</span></div> : null}
                 </div>
                 <DeliveryDetails
                   address={detailOrder.delivery_address}
@@ -394,6 +403,7 @@ const MyOrders = () => {
                               <p className="text-xs text-muted-foreground">
                                 {item.quantity} × {item.unit_price?.toLocaleString()} RWF
                               </p>
+                              <p className="text-xs text-muted-foreground">Transport model: {getOrderItemTransportModelName(detailOrder, item.variation_id) || "Not recorded"}</p>
                               <CartNoteDisplay note={item.note} />
                               </div>
                               {refunded && (

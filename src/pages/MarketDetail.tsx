@@ -7,7 +7,7 @@ import Seo from "@/components/seo/Seo";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
 import { motion } from "framer-motion";
-import { MapPin, Store, Package } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 const MarketDetail = () => {
   const { id } = useParams();
@@ -16,6 +16,8 @@ const MarketDetail = () => {
   const { products, loading: productsLoading } = useProducts(id);
   const { categories } = useCategories();
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState("name-asc");
 
   if (marketsLoading) {
     return (
@@ -37,9 +39,27 @@ const MarketDetail = () => {
     );
   }
 
-  const filtered = selectedCategory === "all"
-    ? products
-    : products.filter((p) => p.categoryId === selectedCategory);
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = products.filter((product) => {
+    const inCategory = selectedCategory === "all" || product.categoryId === selectedCategory;
+    const matchesQuery = !query
+      || product.name.toLowerCase().includes(query)
+      || product.category.toLowerCase().includes(query)
+      || market.name.toLowerCase().includes(query);
+    return inCategory && matchesQuery;
+  });
+  const minPrice = (product: (typeof products)[number]) => {
+    const prices = product.marketPrices.flatMap((listing) => listing.variations.map((variation) => Number(variation.price) || 0));
+    return prices.length ? Math.min(...prices) : Infinity;
+  };
+  const sortedProducts = [...filtered].sort((a, b) => {
+    switch (sortBy) {
+      case "name-desc": return b.name.localeCompare(a.name);
+      case "price-asc": return minPrice(a) - minPrice(b);
+      case "price-desc": return minPrice(b) - minPrice(a);
+      default: return a.name.localeCompare(b.name);
+    }
+  });
 
   // Get unique sellers count
   const sellerIds = new Set(products.flatMap(p => p.marketPrices.map(mp => mp.sellerId)));
@@ -82,26 +102,48 @@ const MarketDetail = () => {
             >
               {market.name}
             </motion.h1>
-            <p className="mt-2 text-primary-foreground/80">{market.description}</p>
-            <div className="mt-3 flex gap-4 text-sm text-primary-foreground/70">
-              <span className="flex items-center gap-1">
-                <Package className="h-4 w-4" /> {products.length} Products
-              </span>
-              <span className="flex items-center gap-1">
-                <Store className="h-4 w-4" /> {sellerIds.size} Sellers
-              </span>
-              {market.address && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-4 w-4" /> {market.nearest_street || market.address}
-                </span>
-              )}
-            </div>
           </div>
         </div>
 
-        <div className="container py-8">
+        <div className="container py-5 sm:py-8">
+          {/* Search and product sorting */}
+          <div className="mb-4 flex min-w-0 gap-2 sm:mb-6 sm:gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search products"
+                aria-label={`Search products at ${market.name}`}
+                className="h-11 w-full rounded-xl border border-border/80 bg-card pl-9 pr-9 text-sm shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear product search"
+                  className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+              aria-label="Sort products"
+              className="h-11 w-[6.75rem] shrink-0 rounded-xl border border-border/80 bg-card px-2 text-[11px] font-medium text-foreground shadow-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 sm:w-52 sm:px-3 sm:text-sm"
+            >
+              <option value="name-asc">Name A–Z</option>
+              <option value="name-desc">Name Z–A</option>
+              <option value="price-asc">Price low</option>
+              <option value="price-desc">Price high</option>
+            </select>
+          </div>
+
           {/* Category filters */}
-          <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
+          <div className="mb-5 flex gap-2 overflow-x-auto pb-2 sm:mb-6">
             <button
               onClick={() => setSelectedCategory("all")}
               className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
@@ -134,15 +176,15 @@ const MarketDetail = () => {
             <div className="py-16 text-center text-muted-foreground">Loading products...</div>
           ) : (
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {filtered.map((product, i) => (
+              {sortedProducts.map((product, i) => (
                 <ProductCard key={product.id} product={product} marketId={market.id} index={i} />
               ))}
             </div>
           )}
 
-          {!productsLoading && filtered.length === 0 && (
+          {!productsLoading && sortedProducts.length === 0 && (
             <div className="py-16 text-center text-muted-foreground">
-              No products found in this category.
+              {query ? `No products match “${searchQuery.trim()}”. Try another search or category.` : "No products found in this category."}
             </div>
           )}
         </div>

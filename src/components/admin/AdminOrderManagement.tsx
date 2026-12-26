@@ -3,10 +3,12 @@ import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail, CheckCircle2 } from "lucide-react";
+import { Package, Eye, ChevronLeft, ChevronRight, Search, UserCheck, AlertTriangle, Phone, Mail, CheckCircle2, Archive, ArchiveRestore, Trash2, FileDown } from "lucide-react";
+import { exportAdminOrderPDF } from "@/lib/admin-order-export";
 import { resolveOrderSellers, type SellerInfo } from "@/hooks/useOrderSellerResolver";
 import { formatDateTime } from "@/lib/formatters";
 import { getAdjustedOrderFinancials } from "@/lib/order-financials";
+import { getOrderItemTransportModelName } from "@/lib/order-transport";
 import { createRefundLookup } from "@/lib/refund-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +30,7 @@ interface OrderRow {
   id: string;
   user_id: string;
   market_id: string;
+  market_name: string;
   status: string;
   total: number;
   payment_tx_id: string | null;
@@ -35,16 +38,23 @@ interface OrderRow {
   assigned_agent_id: string | null;
   driver_id: string | null;
   transport_fee: number;
+  transport_mode_name?: string | null;
+  delivery_fee_status: "confirmed" | "pending_negotiation";
+  delivery_fee_agreed_amount: number | null;
   agent_commission: number;
   platform_fee: number;
   cart_snapshot: any[];
   commission_snapshot: any;
   distance_cost: number;
   quantity_fee: number;
+  archived_at: string | null;
+  archived_by: string | null;
+  archived_reason: string | null;
   created_at: string;
   updated_at: string;
   user_name: string;
   user_email: string;
+  user_phone: string;
   agent_name: string | null;
 }
 
@@ -91,6 +101,30 @@ export default function AdminOrderManagement() {
   const [payTxId, setPayTxId] = useState("");
   const [payAmount, setPayAmount] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [agreedDeliveryFee, setAgreedDeliveryFee] = useState("");
+  const [recordingDeliveryFee, setRecordingDeliveryFee] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<OrderRow | null>(null);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [updatingArchive, setUpdatingArchive] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<OrderRow | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingOrder, setDeletingOrder] = useState(false);
+
+  const recordDeliveryFee = async () => {
+    if (!detailOrder) return;
+    const amount = Number(agreedDeliveryFee);
+    if (!Number.isSafeInteger(amount) || amount < 0) { toast.error("Enter a valid non-negative RWF amount"); return; }
+    setRecordingDeliveryFee(true);
+    const { error } = await supabase.rpc("record_negotiated_delivery_fee", { p_order_id: detailOrder.id, p_amount: amount });
+    setRecordingDeliveryFee(false);
+    if (error) { toast.error(error.message || "Could not record the agreed delivery fee"); return; }
+    const updated = { ...detailOrder, transport_fee: amount, total: detailOrder.total + amount, delivery_fee_status: "confirmed" as const, delivery_fee_agreed_amount: amount };
+    setDetailOrder(updated);
+    setOrders(current => current.map(order => order.id === updated.id ? { ...order, ...updated } : order));
+    setAgreedDeliveryFee("");
+    toast.success("Agreed delivery fee recorded and order total updated");
+  };
 
   const openPayDialog = (o: OrderRow) => {
     setPayDialog(o);
@@ -134,10 +168,12 @@ export default function AdminOrderManagement() {
 
   const fetchOrders = async () => {
     setLoading(true);
-    const [{ data: ordersData }, { data: profiles }, { data: roles }] = await Promise.all([
+    const [{ data: ordersData }, { data: profiles }, { data: roles }, { data: markets }, { data: transportModes }] = await Promise.all([
       supabase.from("orders").select("*").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id, full_name, email, phone"),
       supabase.from("user_roles").select("user_id, role"),
+      supabase.from("markets").select("id, name"),
+      supabase.from("transport_modes").select("id, name"),
     ]);
 
     if (!ordersData) { setLoading(false); return; }
@@ -157,13 +193,60 @@ export default function AdminOrderManagement() {
       return {
         ...o,
         cart_snapshot: Array.isArray(o.cart_snapshot) ? o.cart_snapshot : [],
+        transport_mode_name: transportModes?.find((mode: any) => mode.id === o.transport_mode_id)?.name || null,
+        market_name: markets?.find((market: any) => market.id === o.market_id)?.name || "Unknown market",
         user_name: profile?.full_name || "Unknown",
         user_email: profile?.email || "—",
+        user_phone: profile?.phone || "—",
         agent_name: agent?.full_name || null,
       };
     });
     setOrders(enriched);
     setLoading(false);
+  };
+
+  const setCustomerOrderArchived = async (order: OrderRow, archived: boolean, reason?: string) => {
+    setUpdatingArchive(true);
+    const { error } = await supabase.rpc("set_customer_order_archived", {
+      p_order_id: order.id,
+      p_archived: archived,
+      p_reason: reason?.trim() || null,
+    });
+    setUpdatingArchive(false);
+    if (error) {
+      toast.error(error.message || "Could not update customer order visibility");
+      return false;
+    }
+
+    const updated = {
+      ...order,
+      archived_at: archived ? new Date().toISOString() : null,
+      archived_by: archived ? user?.id || null : null,
+      archived_reason: archived ? reason?.trim() || null : null,
+    };
+    setOrders(current => current.map(item => item.id === order.id ? { ...item, ...updated } : item));
+    setDetailOrder(current => current?.id === order.id ? { ...current, ...updated } : current);
+    setArchiveTarget(null);
+    setArchiveReason("");
+    toast.success(archived ? "Order hidden from the customer's order history" : "Order restored to the customer's order history");
+    return true;
+  };
+
+  const deleteCustomerOrder = async () => {
+    if (!deleteTarget || deleteConfirmation.trim() !== "DELETE") return;
+    setDeletingOrder(true);
+    const { error } = await supabase.rpc("admin_delete_order", {
+      p_order_id: deleteTarget.id,
+      p_reason: deleteReason.trim() || null,
+    });
+    setDeletingOrder(false);
+    if (error) { toast.error(error.message || "Could not delete the order"); return; }
+    setOrders(current => current.filter(order => order.id !== deleteTarget.id));
+    setDetailOrder(current => current?.id === deleteTarget.id ? null : current);
+    setDeleteTarget(null);
+    setDeleteReason("");
+    setDeleteConfirmation("");
+    toast.success("Order and its order records were permanently deleted");
   };
 
   useEffect(() => { fetchOrders(); }, []);
@@ -189,6 +272,12 @@ export default function AdminOrderManagement() {
 
   const handleAssignAgent = async () => {
     if (!assignDialog || !selectedAgent) { toast.error("Please select an agent"); return; }
+    const canAssign = !assignDialog.assigned_agent_id && assignDialog.status === "payment_confirmed";
+    const canReassign = !!assignDialog.assigned_agent_id && assignDialog.status === "assigned_to_agent";
+    if (!canAssign && !canReassign) {
+      toast.error("Confirm payment before assigning an agent. Only assigned orders can be reassigned.");
+      return;
+    }
     const agent = agents.find(a => a.user_id === selectedAgent);
     if (agent?.has_active_order) { toast.error("This agent has an active order."); return; }
 
@@ -198,14 +287,18 @@ export default function AdminOrderManagement() {
     const agentCommission = snap.agent_commission ?? assignDialog.agent_commission ?? 0;
     const platformFee = snap.platform_fee ?? assignDialog.platform_fee ?? 0;
 
-    const { error } = await supabase.from("orders").update({
+    let updateQuery = supabase.from("orders").update({
       assigned_agent_id: selectedAgent,
       status: "assigned_to_agent",
       agent_commission: agentCommission,
       platform_fee: platformFee,
-    }).eq("id", assignDialog.id);
+    }).eq("id", assignDialog.id)
+      .eq("status", assignDialog.status);
+    if (canReassign) updateQuery = updateQuery.eq("assigned_agent_id", assignDialog.assigned_agent_id);
+    const { data: updatedOrder, error } = await updateQuery.select("id").maybeSingle();
 
     if (error) { toast.error("Failed to assign agent"); return; }
+    if (!updatedOrder) { toast.error("This order changed before assignment. Refresh the order and try again."); return; }
     const agentProfile = agents.find(a => a.user_id === selectedAgent);
     await logAction("order_assigned", assignDialog.user_id, undefined, { order_id: assignDialog.id, agent_id: selectedAgent });
     await sendNotification(assignDialog.user_id, "Order Assigned", `Your order has been assigned to agent ${agentProfile?.full_name || ""}.`);
@@ -251,6 +344,7 @@ export default function AdminOrderManagement() {
 
   const openDetail = async (order: OrderRow) => {
     setDetailOrder(order);
+    setAgreedDeliveryFee(order.delivery_fee_agreed_amount == null ? "" : String(order.delivery_fee_agreed_amount));
     const [{ data: itemStatuses }, { data: refunds }] = await Promise.all([
       supabase.from("order_item_statuses").select("*").eq("order_id", order.id),
       supabase.from("refunds").select("*, refund_items(*)").eq("order_id", order.id),
@@ -298,6 +392,7 @@ export default function AdminOrderManagement() {
       }
       grouped[sellerId].items.push({
         product_name: item.productName,
+        variation_id: item.variationId,
         quantity: item.quantity,
         sellerPrice: item.sellerPrice,
         buyerPrice: item.buyerPrice,
@@ -355,7 +450,7 @@ export default function AdminOrderManagement() {
             <AnimatePresence>
               {paginated.map(o => (
                 <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-foreground">#{o.id.slice(0, 8)}{o.archived_at && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">Hidden from customer</span>}</td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-foreground">{o.user_name}</p>
                     <p className="text-xs text-muted-foreground">{o.user_email}</p>
@@ -378,6 +473,9 @@ export default function AdminOrderManagement() {
                     <div className="flex items-center justify-end gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openDetail(o)} title="View">
                         <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => { setDeleteTarget(o); setDeleteReason(""); setDeleteConfirmation(""); }} title="Delete order permanently" aria-label={`Delete order ${o.id}`}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                       {o.status === "pending_payment" && (
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600" onClick={() => openPayDialog(o)} title="Confirm Payment">
@@ -418,10 +516,10 @@ export default function AdminOrderManagement() {
 
       {/* Order Detail Dialog — Grouped by Seller with Seller Contact */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-5xl max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto p-3 sm:p-6">
           <DialogHeader>
             <DialogTitle>Order #{detailOrder?.id.slice(0, 8)}</DialogTitle>
-            <DialogDescription>{detailOrder?.user_name} — {detailOrder?.market_id}</DialogDescription>
+            <DialogDescription>{detailOrder?.user_name} — {detailOrder?.market_name}</DialogDescription>
           </DialogHeader>
           {detailOrder && (() => {
             const { grouped, adjusted } = getGroupedItems(detailOrder);
@@ -431,21 +529,53 @@ export default function AdminOrderManagement() {
             const adjustedPlatformFee = adjusted.platformFee;
 
             return (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="min-w-0 space-y-4">
+                <div className="grid min-w-0 grid-cols-1 gap-2 text-sm sm:grid-cols-2 sm:gap-3">
+                  <div><span className="text-muted-foreground">Market:</span> <span className="text-foreground ml-1">{detailOrder.market_name}</span></div>
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>
+                  {detailOrder.archived_at && <div className="col-span-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><p className="font-medium">Hidden from customer order history</p>{detailOrder.archived_reason && <p className="mt-1 text-xs">Reason: {detailOrder.archived_reason}</p>}</div>}
                   <div><span className="text-muted-foreground">Total:</span> <span className="font-bold text-foreground ml-1">{detailOrder.total.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Commission Mode:</span> <span className="text-foreground ml-1 text-xs">{(detailOrder.commission_snapshot as any)?.commission_mode || "—"}</span></div>
                   <div><span className="text-muted-foreground">Total Commission:</span> <span className="text-primary font-semibold ml-1">{adjustedTotalCommission.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Platform Fee:</span> <span className="text-foreground ml-1">{adjustedPlatformFee.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Agent Commission:</span> <span className="text-foreground ml-1">{adjustedAgentCommission.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Transport Fee:</span> <span className="text-foreground ml-1">{detailOrder.transport_fee.toLocaleString()} RWF</span></div>
+                  <div><span className="text-muted-foreground">Main Transport Model:</span> <span className="text-foreground ml-1">{detailOrder.transport_mode_name || "Not recorded"}</span></div>
+                  {detailOrder.delivery_fee_status === "pending_negotiation" ? (
+                    <div className="col-span-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950">
+                      <p className="text-sm font-medium">Delivery fee pending agreement</p>
+                      <p className="mb-2 text-xs">Record the amount agreed with the buyer. This updates the order's historical total.</p>
+                      <div className="flex gap-2">
+                        <Input type="number" min="0" step="1" value={agreedDeliveryFee} onChange={event => setAgreedDeliveryFee(event.target.value)} placeholder="Agreed amount (RWF)" />
+                        <Button onClick={() => void recordDeliveryFee()} disabled={recordingDeliveryFee}>{recordingDeliveryFee ? "Saving…" : "Record agreed fee"}</Button>
+                      </div>
+                    </div>
+                  ) : detailOrder.delivery_fee_agreed_amount != null ? (
+                    <div className="col-span-2 text-sm"><span className="text-muted-foreground">Agreed delivery fee:</span> <span className="font-medium">{detailOrder.delivery_fee_agreed_amount.toLocaleString()} RWF</span></div>
+                  ) : null}
                   {(detailOrder.distance_cost > 0 || detailOrder.quantity_fee > 0) && (
                     <div className="text-xs text-muted-foreground">Distance: {(detailOrder.distance_cost || 0).toLocaleString()} + Qty: {(detailOrder.quantity_fee || 0).toLocaleString()}</div>
                   )}
                   <div><span className="text-muted-foreground">Payment ID:</span> <span className="font-mono text-foreground ml-1">{detailOrder.payment_tx_id || "—"}</span></div>
                   <div><span className="text-muted-foreground">Agent:</span> <span className="text-foreground ml-1">{detailOrder.agent_name || "Not assigned"}</span></div>
                 </div>
+
+                {(detailOrder.status === "payment_confirmed" && !detailOrder.assigned_agent_id)
+                  || (detailOrder.status === "assigned_to_agent" && !!detailOrder.assigned_agent_id) ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3">
+                    <p className="text-sm text-muted-foreground">{detailOrder.assigned_agent_id ? `Currently assigned to ${detailOrder.agent_name || "an agent"}.` : "This order is ready for agent assignment."}</p>
+                    <Button onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
+                      <UserCheck className="mr-2 h-4 w-4" />{detailOrder.assigned_agent_id ? "Reassign Agent" : "Assign Agent"}
+                    </Button>
+                  </div>
+                ) : detailOrder.status === "pending_payment" && !detailOrder.assigned_agent_id ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                    <p className="text-sm text-amber-900">Confirm payment before assigning an agent.</p>
+                    <Button variant="outline" onClick={() => { openPayDialog(detailOrder); setDetailOrder(null); }}>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />Confirm Payment
+                    </Button>
+                  </div>
+                ) : null}
 
                 <SupportBriefCard
                   brief={(detailOrder as any).support_brief}
@@ -490,6 +620,7 @@ export default function AdminOrderManagement() {
                                 {item.quantity || 1} × Seller: {item.sellerPrice?.toLocaleString()} RWF
                                 {item.buyerPrice !== item.sellerPrice && <> | Buyer: {item.buyerPrice?.toLocaleString()} RWF</>}
                               </p>
+                              <p className="text-xs text-muted-foreground">Transport model: {getOrderItemTransportModelName(detailOrder, item.variation_id) || "Not recorded"}</p>
                               <CartNoteDisplay note={item.note} />
                             </div>
                             <div className="text-right">
@@ -544,16 +675,60 @@ export default function AdminOrderManagement() {
           })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailOrder(null)}>Close</Button>
-            {detailOrder && !detailOrder.assigned_agent_id && detailOrder.status === "payment_confirmed" && (
-              <Button onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
-                <UserCheck className="mr-2 h-4 w-4" /> Assign Agent
+            {detailOrder && <Button variant="outline" onClick={() => exportAdminOrderPDF(detailOrder as OrderRow & Record<string, unknown>)}>
+              <FileDown className="mr-2 h-4 w-4" /> Export full order PDF
+            </Button>}
+            {detailOrder && (detailOrder.archived_at ? (
+              <Button variant="outline" disabled={updatingArchive} onClick={() => void setCustomerOrderArchived(detailOrder, false)}>
+                <ArchiveRestore className="mr-2 h-4 w-4" /> Restore for customer
               </Button>
-            )}
-            {detailOrder && detailOrder.assigned_agent_id && detailOrder.status === "assigned_to_agent" && (
-              <Button variant="secondary" onClick={() => { setAssignDialog(detailOrder); setSelectedAgent(""); setDetailOrder(null); }}>
-                <UserCheck className="mr-2 h-4 w-4" /> Reassign Agent
+            ) : (
+              <Button variant="destructive" disabled={updatingArchive} onClick={() => { setArchiveTarget(detailOrder); setArchiveReason(""); setDetailOrder(null); }}>
+                <Archive className="mr-2 h-4 w-4" /> Hide from customer
               </Button>
-            )}
+            ))}
+            {detailOrder && <Button variant="destructive" onClick={() => { setDeleteTarget(detailOrder); setDeleteReason(""); setDeleteConfirmation(""); setDetailOrder(null); }}>
+              <Trash2 className="mr-2 h-4 w-4" /> Delete order permanently
+            </Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!archiveTarget} onOpenChange={(open) => { if (!open && !updatingArchive) setArchiveTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hide order from customer?</DialogTitle>
+            <DialogDescription>
+              Order #{archiveTarget?.id.slice(0, 8)} will disappear from the customer&apos;s order history. Payment, refund, and reconciliation records remain available to admins. You can restore the order later.
+            </DialogDescription>
+          </DialogHeader>
+          <Input aria-label="Archive reason" value={archiveReason} onChange={event => setArchiveReason(event.target.value.slice(0, 500))} placeholder="Reason for hiding this order" maxLength={500} />
+          <DialogFooter>
+            <Button variant="outline" disabled={updatingArchive} onClick={() => setArchiveTarget(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={updatingArchive || !archiveReason.trim()} onClick={() => archiveTarget && void setCustomerOrderArchived(archiveTarget, true, archiveReason)}>
+              <Archive className="mr-2 h-4 w-4" /> {updatingArchive ? "Hiding…" : "Hide order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deletingOrder) { setDeleteTarget(null); setDeleteReason(""); setDeleteConfirmation(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Permanently delete this order?</DialogTitle>
+            <DialogDescription>
+              Order #{deleteTarget?.id.slice(0, 8)}, its item statuses, refund records, and order activity history will be deleted. This cannot be undone. A minimal administrator audit entry will remain.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input aria-label="Deletion reason (optional)" value={deleteReason} onChange={event => setDeleteReason(event.target.value.slice(0, 500))} placeholder="Reason for deletion (optional)" maxLength={500} />
+            <div><label htmlFor="delete-order-confirm" className="text-sm font-medium">Type DELETE to confirm</label><Input id="delete-order-confirm" value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" className="mt-1" /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={deletingOrder} onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={deletingOrder || deleteConfirmation.trim() !== "DELETE"} onClick={() => void deleteCustomerOrder()}>
+              <Trash2 className="mr-2 h-4 w-4" /> {deletingOrder ? "Deleting…" : "Delete order permanently"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

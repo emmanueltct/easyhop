@@ -18,7 +18,7 @@ export default function OfflineBanner() {
     const goOnline = () => {
       setOffline(false);
       setReconnected(true);
-      window.setTimeout(() => setReconnected(false), 3000);
+      window.setTimeout(() => setReconnected(false), 8000);
     };
     window.addEventListener("offline", goOffline);
     window.addEventListener("online", goOnline);
@@ -48,8 +48,17 @@ export default function OfflineBanner() {
           <span>
             {offline
               ? "You're offline — showing saved pages. Prices, stock and orders may be out of date, and checkout needs a connection."
-              : "Back online — refreshing live data."}
+              : "Back online — refresh to load live data."}
           </span>
+          {reconnected && !offline && (
+            <button
+              type="button"
+              className="rounded px-2 py-1 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+              onClick={() => window.location.reload()}
+            >
+              Refresh
+            </button>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
