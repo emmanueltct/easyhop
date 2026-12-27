@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import CartDrawer from "@/components/cart/CartDrawer";
 import EngagementPrompt from "@/components/layout/EngagementPrompt";
+import ScrollToTop from "@/components/layout/ScrollToTop";
 import SupportChatWidget from "@/components/support/SupportChatWidget";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRedirect from "@/components/auth/RoleRedirect";
@@ -69,6 +70,7 @@ const App = () => (
           <VillageCartProvider>
           <CartDrawer />
           <EngagementPrompt />
+          <ScrollToTop />
           <FcmInit />
           <RequirePhone />
           <Routes>
