@@ -11,7 +11,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus, UserRound, UserRoundPlus, Store, Truck, Package, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus, UserRound, UserRoundPlus, Store, Truck, Package, ChevronLeft, ChevronRight, LoaderCircle, Clock } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -449,6 +449,7 @@ const CartDrawer = () => {
   const [pickupNote, setPickupNote] = useState("");
   const [checkoutStage, setCheckoutStage] = useState<"order" | "method" | "address" | "delivery" | "payment">("order");
   const [lastOrderShort, setLastOrderShort] = useState("");
+  const [successEta, setSuccessEta] = useState<{ minutes: number | null; pickup: boolean; market: string } | null>(null);
   const checkoutScrollRef = useRef<HTMLDivElement>(null);
   const [cartItemsPage, setCartItemsPage] = useState(1);
   const cartItemsPerPage = 4;
@@ -592,6 +593,7 @@ const CartDrawer = () => {
     setAddrStreet("");
     setCheckoutStage("order");
     setLastOrderShort("");
+    setSuccessEta(null);
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
@@ -937,6 +939,12 @@ const CartDrawer = () => {
       }
 
       await clearCart();
+      toast.dismiss();
+      setSuccessEta({
+        minutes: isDelivery && durationMin != null ? Math.max(1, Math.round(durationMin)) : null,
+        pickup: !isDelivery,
+        market: marketName || "",
+      });
       setLastOrderShort(orderShort);
       setCheckoutOpen(false);
       setSuccessOpen(true);
@@ -1940,17 +1948,17 @@ const CartDrawer = () => {
 
       {/* Success screen after payment */}
       <Dialog open={successOpen} onOpenChange={setSuccessOpen}>
-        <DialogContent className="max-w-sm overflow-hidden rounded-3xl border-primary/20 p-0 text-center">
+        <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto rounded-3xl border-primary/20 p-0 text-center">
           <DialogTitle className="sr-only">Order placed successfully</DialogTitle>
           <DialogDescription className="sr-only">Your order was placed and is awaiting payment confirmation.</DialogDescription>
-          <div className="relative overflow-hidden bg-gradient-to-br from-accent via-background to-brand-citrus/20 px-5 pb-5 pt-7">
+          <div className="relative overflow-hidden bg-gradient-to-br from-accent via-background to-brand-citrus/20 px-5 pb-4 pt-5">
             <div className="pointer-events-none absolute -left-10 -top-12 h-32 w-32 rounded-full bg-primary/10 blur-2xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -right-8 top-4 h-24 w-24 rounded-full bg-brand-citrus/20 blur-2xl" aria-hidden="true" />
             <motion.div
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 260, damping: 18 }}
-              className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift"
+              className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift"
             >
               <motion.span
                 className="absolute inset-0 rounded-full bg-primary/25"
@@ -1958,34 +1966,69 @@ const CartDrawer = () => {
                 transition={{ duration: 1.7, repeat: Infinity, ease: "easeOut" }}
                 aria-hidden="true"
               />
-              <CheckCircle2 className="relative h-10 w-10" aria-hidden="true" />
+              <CheckCircle2 className="relative h-8 w-8" aria-hidden="true" />
             </motion.div>
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.12, duration: 0.35 }}
             >
-              <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-foreground">Order placed!</h3>
-              <p className="mt-1.5 text-pretty text-sm leading-relaxed text-muted-foreground">
+              <h3 className="mt-3 text-xl font-extrabold tracking-tight text-foreground">Order placed!</h3>
+              <p className="mt-1 text-pretty text-[13px] leading-snug text-muted-foreground">
                 Payment submitted successfully. We&apos;re verifying it now — you&apos;ll be notified as soon as it&apos;s confirmed.
               </p>
               {lastOrderShort && (
-                <span className="mt-3 inline-flex items-center rounded-full border border-primary/15 bg-card px-3 py-1 text-[11px] font-bold text-primary shadow-soft">
+                <span className="mt-2 inline-flex items-center rounded-full border border-primary/15 bg-card px-3 py-1 text-[11px] font-bold text-primary shadow-soft">
                   Order #{lastOrderShort}
                 </span>
               )}
             </motion.div>
           </div>
-          <div className="space-y-3 px-5 pb-5 pt-4">
+          <div className="space-y-2.5 px-4 pb-4 pt-3">
+            {successEta && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.22, duration: 0.3 }}
+                className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/10 via-accent to-background p-3 text-left shadow-soft"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-soft">
+                  {successEta.pickup ? <Store className="h-5 w-5" aria-hidden="true" /> : <Clock className="h-5 w-5" aria-hidden="true" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary/80">
+                    {successEta.pickup ? "Pickup" : "Estimated delivery"}
+                  </p>
+                  {successEta.pickup ? (
+                    <>
+                      <p className="text-sm font-extrabold leading-tight text-foreground">Pickup at {successEta.market || "the market"}</p>
+                      <p className="text-[11px] text-muted-foreground">We&apos;ll notify you when your order is ready.</p>
+                    </>
+                  ) : successEta.minutes ? (
+                    <>
+                      <p className="text-base font-extrabold leading-tight text-foreground">
+                        ~{successEta.minutes} min <span className="text-xs font-semibold text-muted-foreground">drive from the market</span>
+                      </p>
+                      <p className="text-[11px] leading-snug text-muted-foreground">Estimated travel time after payment confirmation, plus packing.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-extrabold leading-tight text-foreground">Delivery ETA will be confirmed</p>
+                      <p className="text-[11px] text-muted-foreground">We&apos;ll share the delivery time once payment is verified.</p>
+                    </>
+                  )}
+                </div>
+              </motion.div>
+            )}
             <div className="space-y-2 text-left">
-              <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+              <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card px-3 py-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><CreditCard className="h-4 w-4" aria-hidden="true" /></span>
                 <div>
                   <p className="text-xs font-bold text-foreground">Payment verification</p>
                   <p className="text-[11px] text-muted-foreground">Our team confirms your Mobile Money payment.</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+              <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card px-3 py-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><Truck className="h-4 w-4" aria-hidden="true" /></span>
                 <div>
                   <p className="text-xs font-bold text-foreground">Order updates</p>
@@ -1994,19 +2037,19 @@ const CartDrawer = () => {
               </div>
             </div>
             {shopStatus.settings?.delivery_time_message && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs font-medium text-primary">
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-2.5 text-[11px] font-medium text-primary">
                 {shopStatus.settings.delivery_time_message}
               </div>
             )}
             <Button
-              className="h-11 w-full rounded-xl text-sm font-bold"
+              className="h-10 w-full rounded-xl text-sm font-bold"
               onClick={() => { setSuccessOpen(false); navigate("/my-orders"); }}
             >
               View my orders
             </Button>
             <Button
               variant="ghost"
-              className="h-9 w-full rounded-full text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="h-8 w-full rounded-full text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => { setSuccessOpen(false); navigate("/products"); }}
             >
               Continue shopping
