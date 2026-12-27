@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingBag, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation, LoaderCircle, Plus, Star } from "lucide-react";
+import { Heart, ShoppingBag, ShoppingCart, Banknote, Store, Tag, Sparkles, MapPin, Check, Navigation, LoaderCircle, Star } from "lucide-react";
 import { useProductRatings } from "@/hooks/useProductRatings";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -211,7 +211,6 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
 
   const marketCount = availableMarketIds.length;
   const currentMarketName = markets.find((m) => m.id === selectedMarket)?.name;
-  const hasMultipleSizes = uniqueVariations.length > 1;
   const hasMultipleMarkets = availableMarketIds.length > 1;
 
   const discountInfo = pricing?.listingId
@@ -294,17 +293,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <Banknote className="h-3 w-3" /> Pay by amount
             </div>
           )}
-          {!discountInfo.hasDiscount && !promoReason && !product.allowAmountRequest && (
-            <div className="absolute left-3 top-3 max-w-[55%] truncate rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-soft">
-              {product.category}
-            </div>
-          )}
 
-          {selectedVariation && (
-            <span className="absolute bottom-3 left-3 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-soft backdrop-blur">
-              per {selectedVariation.quantity} {selectedVariation.unit}
-            </span>
-          )}
 
           <button
             onClick={(e) => { e.preventDefault(); toggleWishlist(product.id); }}
@@ -320,10 +309,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
         </div>
 
         {/* Info */}
-        <div className="flex flex-1 flex-col gap-1.5 p-3.5 sm:p-4">
+        <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
           <div className="min-w-0">
-            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {product.category}{currentMarketName ? ` · ${currentMarketName}` : ""}
+            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+              {product.category}
             </span>
             <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-card-foreground sm:text-[17px]">
               {product.name}
@@ -338,12 +327,12 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
             </div>
           )}
 
-          <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <div className="mt-auto flex items-end justify-between gap-2 pt-2">
             <div className="min-w-0">
               {displayPrice > 0 && selectedVariation ? (
                 discountInfo.hasDiscount ? (
                   <>
-                    <div className="text-[19px] font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
+                    <div className="text-[17px] font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
                       {discountInfo.finalPrice.toLocaleString()}
                       <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
                     </div>
@@ -352,7 +341,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                     </div>
                   </>
                 ) : (
-                  <div className="text-[19px] font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
+                  <div className="text-[17px] font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
                     {displayPrice.toLocaleString()}
                     <span className="ml-1 text-[10px] font-semibold text-muted-foreground">RWF</span>
                   </div>
@@ -360,12 +349,17 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               ) : (
                 <span className="text-xs text-muted-foreground">No pricing yet</span>
               )}
+              {selectedVariation && (
+                <p className="mt-1 text-[10px] font-medium leading-tight text-muted-foreground sm:text-[11px]">
+                  per {selectedVariation.quantity} {selectedVariation.unit}
+                </p>
+              )}
             </div>
 
             {isAvailable && selectedVariation && (
               <Button
                 size="sm"
-                className={`h-10 w-10 shrink-0 rounded-full p-0 shadow-soft ${
+                className={`h-9 w-9 shrink-0 rounded-xl p-0 shadow-soft sm:h-10 sm:w-10 ${
                   cart?.items.some(item => item.variation_id === selectedVariation.id)
                     ? "bg-accent text-accent-foreground ring-1 ring-primary/15 hover:bg-accent/80"
                     : "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -374,15 +368,15 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                 disabled={addingVariationIds.includes(selectedVariation.id)}
                 aria-label={addingVariationIds.includes(selectedVariation.id) ? "Adding to cart" : cart?.items.some(item => item.variation_id === selectedVariation.id) ? "Added to cart" : "Add to cart"}
               >
-                {addingVariationIds.includes(selectedVariation.id) ? <LoaderCircle className="h-4 w-4 animate-spin" /> : cart?.items.some(item => item.variation_id === selectedVariation.id) ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {addingVariationIds.includes(selectedVariation.id) ? <LoaderCircle className="h-4 w-4 animate-spin" /> : cart?.items.some(item => item.variation_id === selectedVariation.id) ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
               </Button>
             )}
           </div>
         </div>
 
-        {/* Footer: market + sizes (desktop; mobile keeps cards compact and selects on the product page) */}
-        {(currentMarketName || hasMultipleSizes) && (
-          <div className="hidden space-y-2.5 border-t border-border/60 bg-muted/30 px-3.5 py-3">
+        {/* Footer: market + available sizes */}
+        {(currentMarketName || uniqueVariations.length > 0) && (
+          <div className="space-y-2.5 border-t border-border/60 bg-muted/30 px-3 py-2.5 sm:px-3.5 sm:py-3">
             {currentMarketName && (
               <div className="flex items-center justify-between gap-2">
                 <Popover open={marketPickerOpen} onOpenChange={setMarketPickerOpen}>
@@ -448,10 +442,10 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               </div>
             )}
 
-            {hasMultipleSizes && (
+            {uniqueVariations.length > 0 && (
               <div>
                 <div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <Tag className="h-2.5 w-2.5" /> Available sizes
+                  <Tag className="h-2.5 w-2.5" aria-hidden="true" /> Available sizes
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {uniqueVariations.map((v) => {
@@ -465,7 +459,7 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
                           e.preventDefault();
                           setSelectedVariationId(v.id);
                         }}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                        className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-all sm:text-[11px] ${
                           active
                             ? "border-primary bg-primary text-primary-foreground shadow-sm"
                           : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"} ${

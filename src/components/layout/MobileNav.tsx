@@ -7,8 +7,10 @@ const MobileNav = () => {
   const { itemCount, setIsOpen } = useCart();
   // Product detail uses a sticky add-to-cart bar instead of the tab dock.
   const isProductDetail = /^\/products\/[^/]+$/.test(location.pathname);
+  // Seller dashboard has its own seller navigation dock.
+  const isSellerRoute = location.pathname.startsWith("/seller");
 
-  if (isProductDetail) return null;
+  if (isProductDetail || isSellerRoute) return null;
 
   const navItems = [
     { to: "/", icon: Home, label: "Home", activePaths: ["/"] },

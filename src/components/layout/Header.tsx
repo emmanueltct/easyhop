@@ -276,7 +276,7 @@ const Header = () => {
               />
             )}
           </div>
-          <div className="hidden sm:flex flex-col items-start">
+          <div className="hidden lg:flex flex-col items-start">
             <span className="max-w-[120px] truncate text-xs font-semibold leading-tight text-foreground">{profileName || "User"}</span>
             {role && (
               <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px] capitalize text-primary">{role}</Badge>
@@ -317,6 +317,7 @@ const Header = () => {
 
   // Product listing, product detail and market detail use their own mobile app bars.
   const hideMobileHeader = /^\/products(\/|$)/.test(location.pathname) || /^\/markets\/[^/]+/.test(location.pathname);
+  const isSellerRoute = location.pathname.startsWith("/seller");
 
   return (
     <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/90 backdrop-blur-xl ${hideMobileHeader ? "hidden md:block" : ""}`}>
@@ -375,7 +376,7 @@ const Header = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="hidden lg:block"><InstallAppButton /></span>
+          <InstallAppButton />
           {user && (
             <span className="hidden xl:block">
               <NotificationBell />
@@ -455,7 +456,7 @@ const Header = () => {
         </div>
       </div>
 
-      <div ref={mobileSearchRef} className="relative px-4 pb-3 md:hidden">
+      <div ref={mobileSearchRef} className={isSellerRoute ? "hidden" : "relative px-4 pb-3 md:hidden"}>
         <div className="relative">
           <form
             onSubmit={submitSearch}
@@ -590,6 +591,7 @@ const Header = () => {
                     </motion.div>
                   );
                 })}
+                <InstallAppButton fullWidth className="mt-2" />
               </nav>
 
               {user && (
