@@ -1,5 +1,4 @@
 import Header from "@/components/layout/Header";
-import InstallAppButton from "@/components/layout/InstallAppButton";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
 import Seo from "@/components/seo/Seo";
@@ -247,7 +246,6 @@ const Products = () => {
           <p className="min-w-0 flex-1 truncate text-center text-[17px] font-bold tracking-tight text-foreground">
             {activeCategory ? activeCategory.name : "Fresh Produce"}
           </p>
-          <InstallAppButton compact />
           <button
             type="button"
             onClick={() => {

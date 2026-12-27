@@ -1,6 +1,5 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
-import InstallAppButton from "@/components/layout/InstallAppButton";
 import Footer from "@/components/layout/Footer";
 import Seo from "@/components/seo/Seo";
 import SectionHeading from "@/components/shared/SectionHeading";
@@ -246,14 +245,11 @@ const ProductDetail = () => {
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
-              <div className="absolute right-4 top-4 z-10 md:hidden">
-                <InstallAppButton compact />
-              </div>
               <button
                 type="button"
                 onClick={() => toggleWishlist(product.id)}
                 aria-label={isWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
-                className="absolute right-16 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-soft backdrop-blur md:hidden"
+                className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-soft backdrop-blur md:hidden"
               >
                 <Heart className={`h-5 w-5 ${isWishlisted(product.id) ? "fill-destructive text-destructive" : ""}`} />
               </button>

@@ -427,7 +427,6 @@ const Header = () => {
       <div className="container flex h-16 items-center justify-between gap-3 md:hidden">
         <BrandLogo className="min-w-0 shrink-0" />
         <div className="flex shrink-0 items-center gap-1">
-          <InstallAppButton compact />
           {user && (
             <span className="flex items-center">
               <NotificationBell />
