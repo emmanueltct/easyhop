@@ -1,19 +1,13 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useCategories } from "@/hooks/useProducts";
-import { getCategoryIcon } from "@/lib/categoryIcons";
-import { cn } from "@/lib/utils";
-
-const categoryTones = [
-  "bg-brand-citrus/20 text-brand-ink",
-  "bg-accent text-primary",
-  "bg-secondary/15 text-primary",
-  "bg-muted text-foreground",
-];
+import { useAutoSlide } from "@/hooks/useAutoSlide";
 
 const CategoriesSection = () => {
   const navigate = useNavigate();
   const { categories, loading } = useCategories();
+  const scrollRef = useAutoSlide(categories.length, 3500);
+  const loopedCategories = [...categories, ...categories];
   const goTo = (id: string) => navigate(`/products?category=${encodeURIComponent(id)}`);
 
   if (loading) {
@@ -22,9 +16,12 @@ const CategoriesSection = () => {
         <div className="mb-6 hidden h-8 w-56 animate-pulse rounded-full bg-muted sm:block sm:mb-8" />
         <div className="-mx-4 flex gap-3 overflow-hidden px-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
           {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="flex w-[4.6rem] shrink-0 flex-col items-center gap-2 sm:w-auto">
-              <div className="h-14 w-14 animate-pulse rounded-full bg-muted" />
-              <div className="h-3 w-14 animate-pulse rounded-full bg-muted" />
+            <div
+              key={index}
+              className="flex min-w-[92px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:min-w-0"
+            >
+              <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
+              <div className="h-3 w-16 animate-pulse rounded-full bg-muted" />
             </div>
           ))}
         </div>
@@ -45,37 +42,32 @@ const CategoriesSection = () => {
         Shop by Category
       </motion.h2>
 
-      {/* Mobile: circular icon rail */}
+      {/* Mobile: auto-sliding rail with the same emoji category cards as desktop */}
       <div
+        ref={scrollRef}
         className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-none sm:hidden"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
-        {categories.map((category, index) => {
-          const Icon = getCategoryIcon(category.name);
+        {loopedCategories.map((cat, i) => {
+          const isLoopCopy = i >= categories.length;
           return (
             <button
-              key={category.id}
+              key={`${cat.id}-${isLoopCopy ? "loop" : "original"}`}
               type="button"
-              className="group flex w-[4.6rem] shrink-0 snap-start flex-col items-center gap-2 text-center"
-              onClick={() => goTo(category.id)}
+              tabIndex={isLoopCopy ? -1 : undefined}
+              className="flex min-h-[104px] min-w-[92px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card p-4 shadow-soft transition-all active:scale-95"
+              onClick={() => goTo(cat.id)}
             >
-              <span
-                className={cn(
-                  "flex h-14 w-14 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-105",
-                  categoryTones[index % categoryTones.length],
-                )}
-              >
-                <Icon className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <span className="line-clamp-2 w-full text-[11px] font-semibold leading-tight text-foreground">
-                {category.name}
+              <span className="font-emoji text-3xl" aria-hidden="true">{cat.icon}</span>
+              <span className="line-clamp-2 text-center text-xs font-semibold leading-tight text-card-foreground">
+                {cat.name}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Desktop: classic emoji category cards */}
+      {/* Desktop: emoji category card grid */}
       <div className="hidden grid-cols-4 gap-3 sm:grid lg:grid-cols-8">
         {categories.map((cat, i) => (
           <motion.button
