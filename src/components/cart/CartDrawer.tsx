@@ -101,10 +101,16 @@ const NoteButton = ({ itemId, initial, onSave }: { itemId: string; initial: stri
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          type="button"
           aria-label={initial ? "Edit note" : "Add note"}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted ${initial ? "border-primary/40 text-primary" : "border-border"}`}
+          title={initial ? "Edit note for vendor" : "Add note for vendor"}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-9 sm:w-9 sm:rounded-xl ${
+            initial
+              ? "border-brand-citrus bg-brand-citrus text-brand-ink hover:bg-brand-citrus/85"
+              : "border-brand-citrus/60 bg-brand-citrus/20 text-brand-ink hover:bg-brand-citrus/35"
+          }`}
         >
-          <MessageSquarePlus className="h-4 w-4" />
+          <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-3" align="end">
@@ -1006,17 +1012,19 @@ const CartDrawer = () => {
                             </p>
                             {sellerLockMessage && <p className="text-xs font-medium text-destructive">{sellerLockMessage}</p>}
                             <CartNoteDisplay note={item.note} />
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <div className="flex flex-nowrap items-center gap-1 sm:gap-2">
                               <button
+                                type="button"
                                 onClick={() => {
                                   if (item.quantity <= 1) removeItem(item.id);
                                   else updateQuantity(item.id, item.quantity - 1);
                                 }}
-                                aria-label="Decrease"
+                                aria-label="Decrease quantity"
+                                title="Decrease quantity"
                                 disabled={!!sellerLockMessage || isUpdatingQuantity}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-muted/70 text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted text-foreground/80 transition-colors hover:bg-muted/70 hover:text-foreground disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:w-9 sm:rounded-xl"
                               >
-                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Minus className="h-4 w-4" />}
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Minus className="h-4 w-4" aria-hidden="true" />}
                               </button>
                               <Input
                                 type="number"
@@ -1030,26 +1038,31 @@ const CartDrawer = () => {
                                   const v = parseInt(e.target.value, 10);
                                   if (isNaN(v) || v < 1) updateQuantity(item.id, 1);
                                 }}
-                                className="h-9 w-12 rounded-xl border-border/70 bg-background px-1 text-center text-sm font-semibold sm:w-16"
+                                className="h-8 w-9 shrink-0 rounded-lg border-border/70 bg-card px-0 text-center text-xs font-semibold text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none sm:h-9 sm:w-16 sm:rounded-xl sm:px-1 sm:text-sm"
                                 aria-label="Quantity"
+                                title="Quantity"
                                 disabled={!!sellerLockMessage || isUpdatingQuantity}
                               />
                               <button
+                                type="button"
                                 onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                aria-label="Increase"
+                                aria-label="Increase quantity"
+                                title="Increase quantity"
                                 disabled={!!sellerLockMessage || isUpdatingQuantity}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-muted/70 text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary bg-primary text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 sm:rounded-xl"
                               >
-                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-accent-foreground" /> : <Plus className="h-4 w-4" />}
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-primary-foreground" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
                               </button>
                               <NoteButton itemId={item.id} initial={item.note || ""} onSave={updateNote} />
                               <button
+                                type="button"
                                 onClick={() => removeItem(item.id)}
                                 aria-label="Remove item"
+                                title="Remove item"
                                 disabled={isUpdatingQuantity}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 sm:hidden"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-destructive/30 bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-40 sm:hidden"
                               >
-                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin text-destructive" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
                               </button>
                             </div>
                           </div>
@@ -1060,10 +1073,12 @@ const CartDrawer = () => {
                               RWF {(item.unit_price * item.quantity).toLocaleString()}
                             </p>
                             <button
+                              type="button"
                               onClick={() => removeItem(item.id)}
                               aria-label="Remove item"
+                              title="Remove item"
                               disabled={isUpdatingQuantity}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-destructive/80 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
                             >
                               {isUpdatingQuantity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                             </button>
