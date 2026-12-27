@@ -914,7 +914,7 @@ const CartDrawer = () => {
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent
           side="right"
-          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto rounded-3xl border p-0 flex flex-col gap-0 bg-background shadow-lift sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
+          className="left-[2.5vw] right-auto top-auto bottom-[3dvh] h-[94dvh] w-[95vw] max-w-[95vw] touch-pan-y overscroll-contain overflow-hidden rounded-3xl border p-0 flex flex-col gap-0 bg-background shadow-lift sm:top-0 sm:bottom-0 sm:left-auto sm:right-0 sm:h-[100dvh] sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-x sm:border-b lg:max-w-lg"
         >
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -949,6 +949,7 @@ const CartDrawer = () => {
             </div>
           ) : (
             <>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {/* Items meta + Add more */}
               <div className="shrink-0 flex min-w-0 items-center justify-between gap-3 px-4 pb-1 pt-3">
                 <div>
@@ -1090,8 +1091,7 @@ const CartDrawer = () => {
                 </ul>
               </div>
 
-              {/* Footer */}
-              <div className="mt-auto shrink-0 space-y-2 border-t border-border/70 bg-background/95 px-3 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-soft sm:space-y-3 sm:px-4 sm:pt-4 sm:pb-5">
+                <div className="px-3 pb-4 pt-1 sm:px-4">
                 <div className="min-w-0 space-y-1.5 rounded-2xl border border-border/70 bg-card p-3 text-xs shadow-soft sm:space-y-2 sm:p-4 sm:text-sm">
                   <div className="flex min-w-0 items-center justify-between gap-2 text-muted-foreground">
                     <span className="min-w-0">Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</span>
@@ -1115,27 +1115,39 @@ const CartDrawer = () => {
                   </div>
                 </div>
 
-                <p className="[overflow-wrap:anywhere] text-[11px] leading-snug text-muted-foreground sm:text-xs sm:leading-relaxed">
+                <p className="mt-2 [overflow-wrap:anywhere] text-[11px] leading-snug text-muted-foreground sm:text-xs sm:leading-relaxed">
                   By continuing, you agree to share your cart, profile name and phone number with the
                   business so it can confirm your order and total price, including any tax, fees and
                   discounts
                 </p>
                 {fees.min_order_amount > 0 && total < fees.min_order_amount && (
-                  <p className="text-xs text-destructive">
+                  <p className="mt-1 text-xs text-destructive">
                     Minimum order: {fees.min_order_amount.toLocaleString()} RWF
                   </p>
                 )}
-                <Button
-                  size="lg"
-                  className="h-12 w-full rounded-2xl bg-primary text-sm font-bold shadow-card transition-transform active:scale-[0.99] sm:h-12 sm:text-base"
-                  onClick={handleCheckout}
-                  disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
-                >
-                  Continue to delivery · {cartTotalBeforeDelivery.toLocaleString()} RWF
-                </Button>
-                <Button variant="ghost" className="w-full text-xs h-8" size="sm" onClick={clearCart}>
-                  Clear cart
-                </Button>
+                </div>
+              </div>
+
+              {/* Pinned action bar — always visible */}
+              <div className="shrink-0 border-t border-border/70 bg-background px-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-8px_20px_-14px_rgba(21,40,31,0.35)] sm:px-4 sm:pb-4 sm:pt-3">
+                <div className="flex flex-col gap-3">
+                  <Button
+                    size="lg"
+                    className="h-11 w-full rounded-xl bg-primary text-[13px] font-bold shadow-card transition-transform active:scale-[0.99] sm:text-sm"
+                    onClick={handleCheckout}
+                    disabled={fees.min_order_amount > 0 && total < fees.min_order_amount}
+                  >
+                    Continue to delivery · {cartTotalBeforeDelivery.toLocaleString()} RWF
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mx-auto h-7 rounded-full px-5 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={clearCart}
+                  >
+                    Clear cart
+                  </Button>
+                </div>
               </div>
             </>
           )}
