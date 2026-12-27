@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { Store } from "lucide-react";
+import { ArrowRight, Store } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useMarkets } from "@/hooks/useMarkets";
 import { useProducts } from "@/hooks/useProducts";
 import MarketCard from "./MarketCard";
@@ -9,8 +10,14 @@ import SectionHeading from "@/components/shared/SectionHeading";
 const MarketsSection = () => {
   const { markets, loading } = useMarkets();
   const { products } = useProducts();
-  const mobileMarkets = markets.slice(0, 6);
-  const scrollRef = useAutoSlide(mobileMarkets.length, 1500);
+
+  // Show markets with photography first so the carousel puts its best card forward.
+  const orderedMarkets = useMemo(
+    () => [...markets].sort((a, b) => Number(Boolean(b.image_url)) - Number(Boolean(a.image_url))),
+    [markets],
+  );
+  const mobileMarkets = orderedMarkets.slice(0, 6);
+  const scrollRef = useAutoSlide(mobileMarkets.length, 3800);
 
   const marketCounts = useMemo(() => {
     const counts: Record<string, { products: Set<string>; sellers: Set<string> }> = {};
@@ -27,7 +34,7 @@ const MarketsSection = () => {
   }, [products]);
 
   return (
-    <section className="border-y border-border/70 bg-brand-surface py-8 sm:py-14">
+    <section className="border-y border-border/70 bg-brand-surface py-6 sm:py-14">
       <div className="container">
         <SectionHeading
           kicker="Shop near you"
@@ -35,7 +42,16 @@ const MarketsSection = () => {
           subtitle="Choose your nearest market for the freshest deals from trusted vendors."
           actionLabel="View all markets"
           actionTo="/markets"
+          className="hidden sm:flex"
         />
+
+        {/* Mobile section header */}
+        <div className="mb-4 flex items-end justify-between gap-3 sm:hidden">
+          <h2 className="text-[21px] font-extrabold tracking-tight text-foreground">Local Markets</h2>
+          <Link to="/markets" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-primary">
+            See all <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
 
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
@@ -59,14 +75,14 @@ const MarketsSection = () => {
           </div>
         ) : (
           <>
-            {/* Mobile: horizontal scroll with auto-slide + manual scroll */}
+            {/* Mobile: swipeable rail */}
             <div
               ref={scrollRef}
-              className="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 sm:hidden"
+              className="-mx-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide px-4 pb-2 sm:hidden"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
               {[...mobileMarkets, ...mobileMarkets].map((market, i) => (
-                <div key={`${market.id}-${i < mobileMarkets.length ? "original" : "loop"}`} className="w-[82%] max-w-[300px] shrink-0 snap-start">
+                <div key={`${market.id}-${i < mobileMarkets.length ? "original" : "loop"}`} className="w-[78%] max-w-[280px] shrink-0 snap-start">
                   <MarketCard
                     market={market}
                     index={i}
@@ -79,7 +95,7 @@ const MarketsSection = () => {
 
             {/* Desktop: grid */}
             <div className="hidden sm:grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {markets.slice(0, 6).map((market, i) => (
+              {orderedMarkets.slice(0, 6).map((market, i) => (
                 <MarketCard
                   key={market.id}
                   market={market}
