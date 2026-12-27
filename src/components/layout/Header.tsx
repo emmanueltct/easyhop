@@ -316,34 +316,21 @@ const Header = () => {
 
   return (
     <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/90 backdrop-blur-xl ${hideMobileHeader ? "hidden md:block" : ""}`}>
-      {/* Desktop announcement bar */}
-      <div className="hidden bg-primary text-primary-foreground md:block">
-        <div className="container flex h-9 items-center justify-between gap-4 text-xs">
-          <p className="flex items-center gap-2 font-medium">
-            <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-            Fresher • Cheaper • Closer to you — fresh picks from Rwanda&apos;s local markets, delivered to your door
-          </p>
-          <Link to="/markets" className="inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-90">
-            Explore markets <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
-
       {/* Desktop header row */}
-      <div className="container hidden h-[4.75rem] items-center justify-between gap-3 md:flex xl:gap-4">
+      <div className="container hidden h-16 items-center justify-between gap-3 md:flex xl:gap-4">
         <BrandLogo className="min-w-0 shrink-0" />
 
-        <nav className="flex items-center gap-1 rounded-full border border-border/70 bg-card/80 p-1 shadow-soft" aria-label="Main">
+        <nav className="flex items-center gap-1" aria-label="Main">
           {navLinks.map((link) => {
             const active = link.to === "/" ? location.pathname === "/" : location.pathname.startsWith(link.to);
             return (
               <Link
                 key={link.to}
                 to={link.to}
-                className={`rounded-full px-3 py-2 text-[13px] font-semibold transition-all duration-200 xl:px-4 xl:text-sm ${
+                className={`rounded-full px-4 py-2 text-sm transition-colors ${
                   active
-                    ? "bg-primary text-primary-foreground shadow-soft"
-                    : "text-muted-foreground hover:bg-accent hover:text-primary"
+                    ? "bg-primary/10 font-semibold text-primary"
+                    : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
                 {link.label}
@@ -390,18 +377,20 @@ const Header = () => {
               <NotificationBell />
             </span>
           )}
-          <Link
-            to="/wishlist"
-            aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary"
-          >
-            <Heart className="h-5 w-5" aria-hidden="true" />
-            {wishlistCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-citrus px-1 text-[11px] font-bold text-brand-ink ring-2 ring-background">
-                {wishlistCount}
-              </span>
-            )}
-          </Link>
+          {!user && (
+            <Link
+              to="/wishlist"
+              aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary"
+            >
+              <Heart className="h-5 w-5" aria-hidden="true" />
+              {wishlistCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-citrus px-1 text-[11px] font-bold text-brand-ink ring-2 ring-background">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+          )}
           <Button
             variant="ghost"
             size="icon"
