@@ -225,38 +225,38 @@ const SellerCatalog = ({ sellerId, onChanged }: Props) => {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search all products…" className="pl-10" />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search all products…" className="h-11 rounded-full bg-card pl-10 sm:h-10" />
         </div>
         <p className="text-xs text-muted-foreground">{filtered.length} products in the catalog</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {pageItems.map(p => {
           const mine = listingsByProduct[p.id] || [];
           const recCount = recs.filter(r => r.product_id === p.id).length;
           return (
-            <div key={p.id} className="flex gap-3 rounded-xl border bg-card p-4 shadow-sm">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+            <div key={p.id} className="flex gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft sm:p-4">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
                 {p.image_url
                   ? <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
                   : <div className="flex h-full w-full items-center justify-center text-muted-foreground"><Store className="h-5 w-5" /></div>}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate font-semibold text-foreground">{p.name}</h3>
+                <h3 className="line-clamp-2 text-sm font-bold leading-snug text-foreground sm:truncate sm:text-base">{p.name}</h3>
                 <p className="text-xs text-muted-foreground">{(p as any).categories?.name || "Uncategorized"}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {mine.length > 0 && <Badge variant="secondary" className="text-[10px]">In my shop ({mine.length})</Badge>}
                   {recCount > 0 && <Badge variant="outline" className="text-[10px]">{recCount} suggestions</Badge>}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => openAdd(p)}>
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Add to my shop
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Button size="sm" className="h-9 rounded-xl px-3 text-xs sm:text-sm" onClick={() => openAdd(p)}>
+                    <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Add to my shop
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => openRecs(p)}>
-                    <Sparkles className="mr-1 h-3.5 w-3.5" /> Suggestions
+                  <Button size="sm" variant="outline" className="h-9 rounded-xl px-3 text-xs sm:text-sm" onClick={() => openRecs(p)}>
+                    <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Suggestions
                   </Button>
                 </div>
               </div>

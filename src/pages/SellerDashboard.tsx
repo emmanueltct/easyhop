@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import SellerImageUpload, { deleteReplacedSellerImage, type UploadedImage } from "@/components/seller/SellerImageUpload";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save, Trash2 } from "lucide-react";
+import { Store, Package, DollarSign, Truck, Eye, EyeOff, Lock, Unlock, Search, ChevronLeft, ChevronRight, Edit, Save, Trash2, ClipboardList, Wallet, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -334,49 +334,127 @@ const SellerDashboard = () => {
     );
   }
 
+  const sellerTabs = [
+    { key: "orders" as const, label: "Orders", icon: ClipboardList, hint: "Track and manage incoming orders" },
+    { key: "products" as const, label: "Products", icon: Package, hint: "Your shop listings and payment settings" },
+    { key: "catalog" as const, label: "Catalog", icon: Store, hint: "Add products from the catalog to your shop" },
+    { key: "transactions" as const, label: "Transactions", shortLabel: "Payouts", icon: Wallet, hint: "Your payment records and payouts" },
+    { key: "analytics" as const, label: "Analytics", icon: BarChart3, hint: "Revenue and performance overview" },
+  ];
+  const activeTab = sellerTabs.find((t) => t.key === tab) ?? sellerTabs[0];
+  const selectTab = (next: typeof tab) => {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
-      <main className="container flex-1 py-8">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary/30">
-            <Store className="h-6 w-6 text-secondary-foreground" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Seller Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Manage your products & orders</p>
+      <main className="container flex-1 px-3 pb-28 pt-4 sm:px-4 sm:py-8 md:pb-8">
+        <div className="mb-5 overflow-hidden rounded-3xl border border-border/70 bg-gradient-to-br from-accent via-background to-brand-citrus/15 p-4 shadow-soft sm:mb-8 sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft sm:h-14 sm:w-14">
+              <Store className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/80">Seller hub</p>
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">Seller Dashboard</h1>
+              <p className="text-xs text-muted-foreground sm:text-sm">Manage your products &amp; orders</p>
+            </div>
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <div className="mb-5 grid grid-cols-2 gap-2.5 sm:mb-8 sm:gap-4 lg:grid-cols-4">
           {statCards.map((stat, i) => (
-            <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-xl border bg-card p-5 shadow-sm">
-              <div className="mb-1 flex items-center gap-2 text-muted-foreground">
-                <stat.icon className="h-4 w-4" />
-                <span className="text-xs">{stat.label}</span>
+            <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft sm:p-5">
+              <div className="mb-2 flex items-center gap-2 text-muted-foreground">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                  <stat.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span className="text-[10px] font-semibold uppercase leading-tight tracking-wide sm:text-xs">{stat.label}</span>
               </div>
-              <p className="text-xl font-bold text-foreground">{stat.value}</p>
+              <p className="break-words text-base font-extrabold leading-tight text-foreground sm:text-xl">{stat.value}</p>
             </motion.div>
           ))}
         </div>
 
-        <div className="flex gap-2 mb-6 border-b pb-2 overflow-x-auto">
-          {(["orders", "products", "catalog", "transactions", "analytics"] as const).map(t => (
-            <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)} className="rounded-xl capitalize whitespace-nowrap">
-              {t}
-            </Button>
-          ))}
+        {/* Desktop tabs */}
+        <div className="mb-6 hidden gap-1.5 overflow-x-auto rounded-2xl border border-border/70 bg-card p-1.5 shadow-soft md:flex">
+          {sellerTabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => selectTab(t.key)}
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
+                  active ? "bg-primary text-primary-foreground shadow-soft" : "text-muted-foreground hover:bg-accent hover:text-primary"
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Mobile active tab heading */}
+        <div className="mb-4 flex items-center justify-between gap-3 md:hidden">
+          <div className="min-w-0">
+            <h2 className="text-lg font-extrabold tracking-tight text-foreground">{activeTab.label}</h2>
+            <p className="text-xs text-muted-foreground">{activeTab.hint}</p>
+          </div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-primary">
+            <activeTab.icon className="h-5 w-5" aria-hidden="true" />
+          </span>
         </div>
 
         {tab === "orders" && (
           <div>
-            <div className="mb-4 flex flex-wrap gap-3 items-center">
-              <div className="relative flex-1 min-w-[200px] max-w-sm">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search orders..." className="pl-10" />
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <div className="relative w-full max-w-none sm:max-w-sm">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search orders..." className="h-11 rounded-full bg-card pl-10 sm:h-10" />
               </div>
             </div>
-            <div className="overflow-x-auto rounded-xl border">
+
+            {/* Mobile order cards */}
+            <div className="space-y-2.5 md:hidden">
+              {paginated.map(o => (
+                <article key={o.id} className="rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[11px] text-muted-foreground">#{o.id.slice(0, 8)}</p>
+                      <p className="mt-0.5 truncate text-sm font-bold text-foreground">{o.buyer_name}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${statusColors[o.status] || "bg-muted text-muted-foreground"}`}>
+                      {statusLabels[o.status] || o.status}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Total</p>
+                      <p className="text-sm font-extrabold text-foreground">{o.total?.toLocaleString()} RWF</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-[11px] text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</span>
+                      <Button size="sm" variant="outline" className="h-8 rounded-full border-primary/20 px-3 text-xs text-primary shadow-soft" onClick={() => setDetailOrder(o)}>
+                        <Eye className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> View
+                      </Button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {paginated.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
+                  No orders found
+                </div>
+              )}
+            </div>
+
+            {/* Desktop orders table */}
+            <div className="hidden overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-soft md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50">
@@ -427,8 +505,8 @@ const SellerDashboard = () => {
 
         {tab === "products" && (
           <div>
-            <div className="mb-5 rounded-xl border bg-card p-5 shadow-sm">
-              <div className="mb-1 flex items-center gap-2">
+            <div className="mb-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:mb-5 sm:p-5">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
                 <DollarSign className="h-4 w-4 text-primary" />
                 <h3 className="font-semibold text-foreground">My Mobile Money account</h3>
                 {payAccount.approved
@@ -449,18 +527,18 @@ const SellerDashboard = () => {
                   <Input value={payAccount.momo_name || ""} onChange={e => setPayAccount({ ...payAccount, momo_name: e.target.value })} placeholder="Name on the MoMo account" className="mt-1" />
                 </div>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Switch checked={!!payAccount.direct_payment_enabled} onCheckedChange={v => setPayAccount({ ...payAccount, direct_payment_enabled: v })} />
                   <Label className="text-xs">Accept direct payments from buyers</Label>
                 </div>
-                <Button size="sm" onClick={savePaymentAccount} disabled={savingPay}>
+                <Button size="sm" className="h-9 rounded-xl" onClick={savePaymentAccount} disabled={savingPay}>
                   <Save className="mr-1 h-3.5 w-3.5" /> Save
                 </Button>
               </div>
             </div>
             {listings.length > 0 && (
-              <div className="mb-4 rounded-xl border bg-card p-4 shadow-sm">
+              <div className="mb-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="font-semibold text-foreground">Shop controls</h3>
@@ -485,12 +563,12 @@ const SellerDashboard = () => {
                 </div>
               </div>
             )}
-             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
 
               {listings.map(l => {
                 const productImage = l.seller_image_url || l.products?.image_url;
                 return (
-                <div key={l.id} className="rounded-xl border bg-card p-5 shadow-sm">
+                <div key={l.id} className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       {productImage ? (
@@ -600,7 +678,7 @@ const SellerDashboard = () => {
         )}
         {tab === "catalog" && user && (
           <div>
-            <div className="mb-4">
+            <div className="mb-4 hidden md:block">
               <h3 className="font-semibold text-foreground">All products in the system</h3>
               <p className="text-xs text-muted-foreground">
                 Add any product to your shop, set your own price options, and suggest products that go well with it.
@@ -620,7 +698,41 @@ const SellerDashboard = () => {
           />
         )}
       </main>
-      <Footer />
+
+      {/* Seller mobile navigation */}
+      <nav aria-label="Seller navigation" className="fixed inset-x-3 bottom-3 z-40 md:hidden">
+        <div className="flex items-center justify-around gap-0.5 rounded-2xl border border-border/70 bg-background/95 px-1.5 pb-[max(6px,env(safe-area-inset-bottom))] pt-2 shadow-lift backdrop-blur-xl">
+          {sellerTabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => selectTab(t.key)}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold leading-none transition-colors ${
+                  active ? "bg-accent text-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span className="relative">
+                  <Icon className={`h-[18px] w-[18px] ${active ? "text-primary" : ""}`} aria-hidden="true" />
+                  {t.key === "orders" && stats.ordersToday > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-[1rem] place-items-center rounded-full bg-primary px-1 text-[8px] font-bold text-primary-foreground ring-2 ring-background">
+                      {stats.ordersToday}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full whitespace-nowrap">{"shortLabel" in t && t.shortLabel ? t.shortLabel : t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="hidden md:block">
+        <Footer />
+      </div>
 
       {/* Order Detail */}
       <Dialog open={!!detailOrder} onOpenChange={() => setDetailOrder(null)}>
