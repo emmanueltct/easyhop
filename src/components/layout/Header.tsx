@@ -46,6 +46,7 @@ const Header = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Lock body scroll while mobile menu open
@@ -91,10 +92,13 @@ const Header = () => {
     return () => clearTimeout(t);
   }, [searchQuery]);
 
-  // Click outside to close search
+  // Click outside to close search (desktop or mobile)
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideSearch =
+        searchRef.current?.contains(target) || mobileSearchRef.current?.contains(target);
+      if (!insideSearch) {
         setSearchOpen(false);
       }
     };
@@ -451,23 +455,27 @@ const Header = () => {
         </div>
       </div>
 
-      <div className="px-4 pb-3 md:hidden">
-        <form
-          onSubmit={submitSearch}
-          className="flex h-11 items-center gap-2 rounded-full border border-border bg-muted/60 pl-3.5 pr-1.5 transition-colors focus-within:border-primary/40 focus-within:bg-card"
-        >
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search for fresh fruits, vegetables..."
-            aria-label="Search products"
-            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/80"
-          />
-          <button type="submit" aria-label="Search" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </form>
+      <div ref={mobileSearchRef} className="relative px-4 pb-3 md:hidden">
+        <div className="relative">
+          <form
+            onSubmit={submitSearch}
+            className="flex h-11 items-center gap-2 rounded-full border border-border bg-muted/60 pl-3.5 pr-1.5 transition-colors focus-within:border-primary/40 focus-within:bg-card"
+          >
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+              onFocus={() => setSearchOpen(true)}
+              placeholder="Search for fresh fruits, vegetables..."
+              aria-label="Search products"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/80"
+            />
+            <button type="submit" aria-label="Search" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+          {renderSearchResults()}
+        </div>
       </div>
 
       {/* Mobile menu */}
