@@ -40,11 +40,11 @@ const FeaturedProducts = () => {
   const visibleProducts = sortedProducts.slice(0, 12);
 
   return (
-    <section className="container py-10 sm:py-12" id="deals">
-      <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
+    <section className="container pb-6 pt-3 sm:py-10 md:py-12" id="deals">
+      <div className="mb-4 flex items-end justify-between gap-3 sm:mb-8 sm:gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Popular Products</h2>
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">Best-selling items from local markets</p>
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block sm:text-base">Best-selling items from local markets</p>
         </div>
         <Link
           to="/products"
@@ -71,7 +71,9 @@ const FeaturedProducts = () => {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-6">
           {visibleProducts.map((product, index) => (
-            <ProductCard key={product.id} product={product} index={index} />
+            <div key={product.id} className={index >= 8 ? "hidden sm:block" : undefined}>
+              <ProductCard product={product} index={index} />
+            </div>
           ))}
         </div>
       )}

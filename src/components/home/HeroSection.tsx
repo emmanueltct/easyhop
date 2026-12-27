@@ -3,6 +3,7 @@ import { ArrowRight, Clock, AlertOctagon, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import heroImage from "@/assets/hero-market.jpg";
+import heroProduce from "@/assets/hero-produce.jpg";
 import VillageShopCTA from "./VillageShopCTA";
 import { useShopStatus } from "@/hooks/useShopStatus";
 
@@ -18,7 +19,8 @@ const HeroSection = () => {
     : "";
 
   return (
-    <section className="relative overflow-hidden">
+    <>
+    <section className="relative hidden overflow-hidden lg:block">
       {/* Background image */}
       <div className="absolute inset-0">
         <img src={heroImage} alt="Vibrant local market" className="h-full w-full object-cover" />
@@ -97,6 +99,54 @@ const HeroSection = () => {
         </div>
       </div>
     </section>
+
+    {/* Mobile / tablet hero — compact promo card with produce photography */}
+    <section className="bg-background pt-3 sm:pt-5 lg:hidden">
+      <div className="container">
+        <motion.div
+          className="relative overflow-hidden rounded-[26px] border border-border/70 bg-gradient-to-br from-accent via-background to-accent shadow-soft"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="grid min-h-[186px] grid-cols-[1.08fr_.92fr] items-stretch sm:min-h-[236px]">
+            <div className="flex flex-col justify-center p-4 pr-2 sm:p-6">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-primary shadow-soft">
+                <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" /> 100% Fresh
+              </span>
+              <h1 className="mt-2 text-balance text-[23px] font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-[2rem]">
+                Farm fresh
+                <span className="block text-primary">groceries</span>
+              </h1>
+              <p className="mt-1.5 max-w-[185px] text-[11px] leading-snug text-muted-foreground sm:max-w-xs sm:text-sm">
+                Straight from local markets to your door.
+              </p>
+              <Link
+                to="/products"
+                className="mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-primary px-4 text-[11px] font-bold text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 sm:h-11 sm:px-5 sm:text-sm"
+              >
+                Shop now <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="relative p-2.5 pl-0 sm:p-4 sm:pl-0">
+              <div className="relative h-full min-h-[160px] overflow-hidden rounded-[20px] bg-muted sm:min-h-[200px] sm:rounded-[24px]">
+                <img
+                  src={heroProduce}
+                  alt="Fresh produce at a local market"
+                  loading="eager"
+                  {...({ fetchpriority: "high" } as Record<string, string>)}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[9px] font-bold text-primary backdrop-blur">
+                  Fresh today
+                </span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+    </>
   );
 };
 
