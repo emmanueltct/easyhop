@@ -294,6 +294,11 @@ const ProductCard = ({ product, marketId, index }: ProductCardProps) => {
               <Banknote className="h-3 w-3" /> Pay by amount
             </div>
           )}
+          {!discountInfo.hasDiscount && !promoReason && !product.allowAmountRequest && (
+            <div className="absolute left-3 top-3 max-w-[55%] truncate rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-soft">
+              {product.category}
+            </div>
+          )}
 
           {selectedVariation && (
             <span className="absolute bottom-3 left-3 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-soft backdrop-blur">

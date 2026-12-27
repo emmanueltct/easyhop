@@ -7,19 +7,17 @@ import EmptyState from "@/components/shared/EmptyState";
 import FilterSidebar, { emptyCatalogFilters, type CatalogFilters } from "@/components/products/FilterSidebar";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
-import { useCart } from "@/contexts/CartContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getCategoryIcon } from "@/lib/categoryIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Heart, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { itemCount, setIsOpen } = useCart();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastUrlCategory = useRef(searchParams.get("category") || "");
 
@@ -29,6 +27,7 @@ const Products = () => {
     categories: initialCategory ? [initialCategory] : [],
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(searchParams.get("focus") === "search" || !!searchParams.get("q"));
   const [query, setQuery] = useState(searchParams.get("q") || "");
   const [sortBy, setSortBy] = useState<string>(searchParams.get("sort") || "name-asc");
   const [promotedIds, setPromotedIds] = useState<string[]>([]);
@@ -68,6 +67,7 @@ const Products = () => {
     const sortUrl = searchParams.get("sort") || "name-asc";
     setSortBy((prev) => (prev === sortUrl ? prev : sortUrl));
     if (searchParams.get("focus") === "search") {
+      setSearchOpen(true);
       const timer = window.setTimeout(() => searchInputRef.current?.focus(), 60);
       return () => window.clearTimeout(timer);
     }
@@ -234,36 +234,78 @@ const Products = () => {
         <h1 className="sr-only">Product listing</h1>
 
         {/* Mobile app bar */}
-        <div className="mb-4 flex items-center gap-3 md:hidden">
+        <div className="mb-3 flex items-center gap-1 md:hidden">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Go back"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-extrabold tracking-tight text-foreground">
-              {activeCategory ? activeCategory.name : "Fresh products"}
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {filtered.length} {filtered.length === 1 ? "item" : "items"} · {markets.length} local {markets.length === 1 ? "market" : "markets"}
-            </p>
-          </div>
+          <p className="min-w-0 flex-1 truncate text-center text-[17px] font-bold tracking-tight text-foreground">
+            {activeCategory ? activeCategory.name : "Fresh Produce"}
+          </p>
           <button
             type="button"
-            onClick={() => setIsOpen(true)}
-            aria-label={itemCount > 0 ? `Open cart, ${itemCount} items` : "Open cart"}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
+            onClick={() => {
+              if (searchOpen && !query) {
+                setSearchOpen(false);
+              } else {
+                setSearchOpen(true);
+                window.setTimeout(() => searchInputRef.current?.focus(), 50);
+              }
+            }}
+            aria-label="Search products"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
           >
-            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-            {itemCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-background">
-                {itemCount}
+            <Search className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Open filters"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
+          >
+            <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+            {chips.length > 0 && (
+              <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                {chips.length}
               </span>
             )}
           </button>
+        </div>
+
+        {/* Mobile category chips */}
+        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none lg:hidden" role="group" aria-label="Browse categories">
+          <button
+            type="button"
+            onClick={() => applyFilters({ ...filters, categories: [] })}
+            className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+              filters.categories.length === 0
+                ? "bg-primary text-primary-foreground shadow-soft"
+                : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            All
+          </button>
+          {categories.map((cat) => {
+            const active = filters.categories.length === 1 && filters.categories[0] === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => applyFilters({ ...filters, categories: [cat.id] })}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-primary text-primary-foreground shadow-soft"
+                    : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:gap-7">
@@ -276,7 +318,7 @@ const Products = () => {
 
           <div className="min-w-0 flex-1">
             {/* Search */}
-            <div className="relative">
+            <div className={`${searchOpen ? "block" : "hidden sm:block"} relative`}>
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
                 ref={searchInputRef}
@@ -285,7 +327,7 @@ const Products = () => {
                 onChange={(e) => updateQuery(e.target.value)}
                 placeholder="Search groceries, markets or categories..."
                 aria-label="Search products"
-                className="h-12 w-full rounded-full border border-border bg-card pl-11 pr-11 text-sm shadow-soft outline-none transition-colors placeholder:text-muted-foreground/80 focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                className="h-11 w-full rounded-full border border-border bg-card pl-11 pr-11 text-sm shadow-soft outline-none transition-colors placeholder:text-muted-foreground/80 focus:border-primary/40 focus:ring-4 focus:ring-primary/10 sm:h-12"
               />
               {query && (
                 <button
@@ -299,8 +341,8 @@ const Products = () => {
               )}
             </div>
 
-            {/* Chips + controls */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+            {/* Chips + controls (desktop / tablet) */}
+            <div className="mt-4 hidden flex-wrap items-center justify-between gap-2.5 sm:flex">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 {chips.length === 0 ? (
                   <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -363,22 +405,13 @@ const Products = () => {
               </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between text-xs sm:hidden">
-              <span className="text-muted-foreground">
-                <b className="text-foreground">{filtered.length}</b> {filtered.length === 1 ? "product" : "products"}
-              </span>
-              <Link to="/wishlist" className="inline-flex items-center gap-1 font-semibold text-primary">
-                <Heart className="h-3.5 w-3.5" aria-hidden="true" /> Wishlist
-              </Link>
-            </div>
-
             {/* Product grid */}
             {productsLoading ? (
-              <div className="mt-4">
+              <div className="mt-3 sm:mt-4">
                 <ProductGridSkeleton count={9} className="sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3" />
               </div>
             ) : filtered.length === 0 ? (
-              <div className="mt-4">
+              <div className="mt-3 sm:mt-4">
                 <EmptyState
                   icon={Search}
                   title="No products match your filters"
@@ -391,7 +424,7 @@ const Products = () => {
                 />
               </div>
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-3">
                 {filtered.map((product, i) => (
                   <ProductCard key={product.id} product={product} index={i} />
                 ))}
@@ -407,6 +440,22 @@ const Products = () => {
         <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.25rem)] max-w-sm overflow-x-hidden overflow-y-auto rounded-3xl p-3 sm:p-4">
           <DialogTitle className="sr-only">Filter products</DialogTitle>
           <DialogDescription className="sr-only">Choose categories, markets, price range and availability, then apply filters.</DialogDescription>
+          <div className="mb-2 flex items-center justify-between gap-3 px-2">
+            <span className="text-xs font-semibold text-muted-foreground">Sort by</span>
+            <select
+              value={sortBy}
+              onChange={(e) => updateSort(e.target.value)}
+              aria-label="Sort products"
+              className="h-9 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground outline-none"
+            >
+              <option value="name-asc">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+              <option value="price-asc">Price (Low to High)</option>
+              <option value="price-desc">Price (High to Low)</option>
+              <option value="category">Category</option>
+              <option value="market">Market</option>
+            </select>
+          </div>
           <FilterSidebar {...sidebarProps} className="border-0 p-2 shadow-none" />
         </DialogContent>
       </Dialog>

@@ -269,11 +269,15 @@ const Header = () => {
           aria-label={`Account menu for ${profileName || "your account"}`}
           className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
-          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent ring-2 ring-card">
-            {profileAvatar ? (
-              <img src={profileAvatar} alt={profileName || "User"} className="h-full w-full object-cover" />
-            ) : (
-              <span className="text-xs font-bold text-primary">{userInitials}</span>
+          <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent ring-2 ring-card">
+            <span className="text-xs font-bold text-primary">{userInitials}</span>
+            {profileAvatar && (
+              <img
+                src={profileAvatar}
+                alt={profileName || "User"}
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = "none"; }}
+              />
             )}
           </div>
           <div className="hidden sm:flex flex-col items-start">
@@ -331,8 +335,11 @@ const Header = () => {
     { key: "tracking", label: "Order tracking", icon: Truck, to: "/my-orders", active: location.pathname.startsWith("/my-orders") },
   ];
 
+  // Product listing, product detail and market detail use their own mobile app bars.
+  const hideMobileHeader = /^\/products(\/|$)/.test(location.pathname) || /^\/markets\/[^/]+/.test(location.pathname);
+
   return (
-    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/90 backdrop-blur-xl`}>
+    <header className={`sticky top-0 ${mobileOpen ? "z-[110]" : "z-50"} border-b border-border/70 bg-background/90 backdrop-blur-xl ${hideMobileHeader ? "hidden md:block" : ""}`}>
       <div className="container flex h-16 items-center justify-between gap-3 sm:gap-4 md:h-[4.75rem]">
         <BrandLogo className="min-w-0 shrink-0" />
 
@@ -391,7 +398,7 @@ const Header = () => {
           <Link
             to="/wishlist"
             aria-label={wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary max-md:hidden"
           >
             <Heart className="h-5 w-5" aria-hidden="true" />
             {wishlistCount > 0 && (
@@ -408,7 +415,7 @@ const Header = () => {
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-10 shrink-0 rounded-full p-0 text-foreground/80 hover:bg-accent hover:text-primary"
+            className="relative size-10 shrink-0 rounded-full p-0 text-foreground/80 hover:bg-accent hover:text-primary max-md:hidden"
             onClick={() => setIsOpen(true)}
             aria-label={itemCount > 0 ? `Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}` : "Open cart"}
           >
@@ -421,7 +428,7 @@ const Header = () => {
           </Button>
 
           {user ? (
-            <div className="hidden sm:block">{userMenu}</div>
+            <div className="hidden md:block">{userMenu}</div>
           ) : (
             <Link to="/login" className="hidden md:block" aria-label="Sign in to your account">
               <Button variant="outline" size="sm" className="h-10 rounded-full border-primary/25 px-3 text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground xl:px-4">
@@ -431,50 +438,36 @@ const Header = () => {
             </Link>
           )}
 
-          {/* Animated hamburger */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative size-10 shrink-0 rounded-full p-0 md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label="Toggle menu"
+          {/* Mobile: notification bell + avatar that opens the menu drawer */}
+          {user && (
+            <span className="flex items-center md:hidden">
+              <NotificationBell />
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label={user ? "Open account menu" : "Open menu"}
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-card text-foreground shadow-soft md:hidden"
           >
-            <motion.div
-              className="relative h-5 w-5"
-              animate={mobileOpen ? "open" : "closed"}
-            >
-              <motion.span
-                className="absolute left-0 top-1 h-0.5 w-5 rounded bg-foreground"
-                variants={{ closed: { rotate: 0, y: 0 }, open: { rotate: 45, y: 6 } }}
-                transition={{ duration: 0.25 }}
+            {user ? (
+              <span className="text-xs font-extrabold text-primary">{userInitials}</span>
+            ) : (
+              <User className="h-5 w-5 text-foreground/75" aria-hidden="true" />
+            )}
+            {user && profileAvatar && (
+              <img
+                src={profileAvatar}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = "none"; }}
               />
-              <motion.span
-                className="absolute left-0 top-[10px] h-0.5 w-5 rounded bg-foreground"
-                variants={{ closed: { opacity: 1, x: 0 }, open: { opacity: 0, x: -10 } }}
-                transition={{ duration: 0.2 }}
-              />
-              <motion.span
-                className="absolute left-0 top-[18px] h-0.5 w-5 rounded bg-foreground"
-                variants={{ closed: { rotate: 0, y: 0 }, open: { rotate: -45, y: -6 } }}
-                transition={{ duration: 0.25 }}
-              />
-            </motion.div>
-          </Button>
+            )}
+          </button>
         </div>
       </div>
 
       <div className="px-4 pb-3 md:hidden">
-        <Link
-          to="/markets"
-          className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card py-1.5 pl-2.5 pr-3 shadow-soft"
-        >
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span className="flex flex-col leading-tight">
-            <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Deliver to</span>
-            <span className="text-xs font-bold text-foreground">Kigali · Kimironko</span>
-          </span>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </Link>
         <form
           onSubmit={submitSearch}
           className="flex h-11 items-center gap-2 rounded-full border border-border bg-muted/60 pl-3.5 pr-1.5 transition-colors focus-within:border-primary/40 focus-within:bg-card"
@@ -483,7 +476,7 @@ const Header = () => {
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search fresh groceries..."
+            placeholder="Search for fresh fruits, vegetables..."
             aria-label="Search products"
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/80"
           />
@@ -530,11 +523,15 @@ const Header = () => {
                     onClick={() => { setMobileOpen(false); navigate("/profile"); }}
                     className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-soft transition-colors hover:bg-card/80"
                   >
-                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-accent">
-                      {profileAvatar ? (
-                        <img src={profileAvatar} alt={profileName || "User"} className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="text-base font-bold text-primary">{userInitials}</span>
+                    <div className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-accent">
+                      <span className="text-base font-bold text-primary">{userInitials}</span>
+                      {profileAvatar && (
+                        <img
+                          src={profileAvatar}
+                          alt={profileName || "User"}
+                          className="absolute inset-0 h-full w-full object-cover"
+                          onError={(e) => { e.currentTarget.style.display = "none"; }}
+                        />
                       )}
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col">

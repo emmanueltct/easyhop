@@ -1,7 +1,6 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import HeroSection from "@/components/home/HeroSection";
-import TrustStrip from "@/components/home/TrustStrip";
 import CategoriesSection from "@/components/home/CategoriesSection";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import PromoBento from "@/components/home/PromoBento";
@@ -22,7 +21,6 @@ const Index = () => (
     <Header />
     <main>
       <HeroSection />
-      <TrustStrip />
       <CategoriesSection />
       <FeaturedProducts />
       <PromoBento />
