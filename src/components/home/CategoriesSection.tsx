@@ -18,10 +18,10 @@ const CategoriesSection = () => {
           {Array.from({ length: 8 }).map((_, index) => (
             <div
               key={index}
-              className="flex min-w-[92px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:min-w-0"
+              className="flex min-h-[88px] min-w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card p-3 sm:min-h-0 sm:min-w-0 sm:rounded-2xl sm:p-4"
             >
-              <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
-              <div className="h-3 w-16 animate-pulse rounded-full bg-muted" />
+              <div className="h-6 w-6 animate-pulse rounded-full bg-muted sm:h-8 sm:w-8" />
+              <div className="h-3 w-12 animate-pulse rounded-full bg-muted sm:w-16" />
             </div>
           ))}
         </div>
@@ -45,7 +45,7 @@ const CategoriesSection = () => {
       {/* Mobile: auto-sliding rail with the same emoji category cards as desktop */}
       <div
         ref={scrollRef}
-        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-none sm:hidden"
+        className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-2 scrollbar-none sm:hidden"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         {loopedCategories.map((cat, i) => {
@@ -55,11 +55,11 @@ const CategoriesSection = () => {
               key={`${cat.id}-${isLoopCopy ? "loop" : "original"}`}
               type="button"
               tabIndex={isLoopCopy ? -1 : undefined}
-              className="flex min-h-[104px] min-w-[92px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card p-4 shadow-soft transition-all active:scale-95"
+              className="flex min-h-[88px] min-w-[80px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card p-3 shadow-soft transition-all active:scale-95"
               onClick={() => goTo(cat.id)}
             >
-              <span className="font-emoji text-3xl" aria-hidden="true">{cat.icon}</span>
-              <span className="line-clamp-2 text-center text-xs font-semibold leading-tight text-card-foreground">
+              <span className="font-emoji text-2xl" aria-hidden="true">{cat.icon}</span>
+              <span className="line-clamp-2 text-center text-[11px] font-semibold leading-tight text-card-foreground">
                 {cat.name}
               </span>
             </button>

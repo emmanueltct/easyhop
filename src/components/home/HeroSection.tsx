@@ -3,7 +3,6 @@ import { ArrowRight, Clock, AlertOctagon, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import heroImage from "@/assets/hero-market.jpg";
-import heroProduce from "@/assets/hero-produce.jpg";
 import VillageShopCTA from "./VillageShopCTA";
 import { useShopStatus } from "@/hooks/useShopStatus";
 
@@ -109,37 +108,59 @@ const HeroSection = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="grid min-h-[186px] grid-cols-[1.08fr_.92fr] items-stretch sm:min-h-[236px]">
+          <div className="grid grid-cols-[1.12fr_.88fr] items-stretch">
             <div className="flex flex-col justify-center p-4 pr-2 sm:p-6">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-primary shadow-soft">
-                <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" /> 100% Fresh
-              </span>
-              <h1 className="mt-2 text-balance text-[23px] font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-[2rem]">
-                Farm fresh
-                <span className="block text-primary">groceries</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[9px] font-semibold text-primary shadow-soft sm:text-[11px]">
+                  <MapPin className="h-3 w-3" aria-hidden="true" /> Fresh from local markets
+                </span>
+                {hoursLabel && (
+                  <span
+                    className={`inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-semibold shadow-soft sm:text-[11px] ${
+                      status.open ? "bg-secondary/20 text-primary" : "bg-destructive/15 text-destructive"
+                    }`}
+                  >
+                    {status.open ? (
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <AlertOctagon className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{status.open ? `Open · ${hoursLabel}` : `Closed · ${hoursLabel}`}</span>
+                  </span>
+                )}
+              </div>
+              <h1 className="mt-2 text-balance text-[21px] font-extrabold leading-[1.05] tracking-tight text-foreground sm:text-[2rem]">
+                Your Local Markets,
+                <span className="block text-primary">Delivered Fresh</span>
               </h1>
-              <p className="mt-1.5 max-w-[185px] text-[11px] leading-snug text-muted-foreground sm:max-w-xs sm:text-sm">
-                Straight from local markets to your door.
+              <p className="mt-1.5 text-[10.5px] leading-snug text-muted-foreground sm:text-sm">
+                Shop from Kigali&apos;s best markets — fresh produce, great prices, delivered to your door.
               </p>
-              <Link
-                to="/products"
-                className="mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-primary px-4 text-[11px] font-bold text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 sm:h-11 sm:px-5 sm:text-sm"
-              >
-                Shop now <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Link
+                  to="/markets"
+                  className="inline-flex h-8 w-fit items-center gap-1 rounded-full bg-primary px-3 text-[11px] font-bold text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 sm:h-10 sm:px-4 sm:text-sm"
+                >
+                  Browse Markets <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/products"
+                  className="inline-flex h-8 w-fit items-center rounded-full border border-primary/20 bg-card px-3 text-[11px] font-bold text-primary shadow-soft transition-colors hover:bg-primary hover:text-primary-foreground sm:h-10 sm:px-4 sm:text-sm"
+                >
+                  View Products
+                </Link>
+                <VillageShopCTA />
+              </div>
             </div>
             <div className="relative p-2.5 pl-0 sm:p-4 sm:pl-0">
-              <div className="relative h-full min-h-[160px] overflow-hidden rounded-[20px] bg-muted sm:min-h-[200px] sm:rounded-[24px]">
+              <div className="relative h-full min-h-[180px] overflow-hidden rounded-[20px] bg-muted sm:min-h-[220px] sm:rounded-[24px]">
                 <img
-                  src={heroProduce}
-                  alt="Fresh produce at a local market"
+                  src={heroImage}
+                  alt="Vibrant local market"
                   loading="eager"
                   {...({ fetchpriority: "high" } as Record<string, string>)}
                   className="h-full w-full object-cover"
                 />
-                <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[9px] font-bold text-primary backdrop-blur">
-                  Fresh today
-                </span>
               </div>
             </div>
           </div>
