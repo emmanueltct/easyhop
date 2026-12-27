@@ -11,7 +11,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus, UserRound, UserRoundPlus, Store, Truck, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, CreditCard, CheckCircle2, Smartphone, MapPin, Navigation, BookmarkPlus, Star, AlertCircle, MessageSquarePlus, UserRound, UserRoundPlus, Store, Truck, Package, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -447,7 +447,8 @@ const CartDrawer = () => {
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [pickupNote, setPickupNote] = useState("");
-  const [checkoutStage, setCheckoutStage] = useState<"order" | "method" | "address" | "payment">("order");
+  const [checkoutStage, setCheckoutStage] = useState<"order" | "method" | "address" | "delivery" | "payment">("order");
+  const [lastOrderShort, setLastOrderShort] = useState("");
   const checkoutScrollRef = useRef<HTMLDivElement>(null);
   const [cartItemsPage, setCartItemsPage] = useState(1);
   const cartItemsPerPage = 4;
@@ -590,12 +591,28 @@ const CartDrawer = () => {
     setAddrVillage("");
     setAddrStreet("");
     setCheckoutStage("order");
+    setLastOrderShort("");
     setCheckoutOpen(true);
     setPaymentTxId("");
     setPaymentAmount("");
   };
 
-  /** Validates step 1 (delivery details). Returns an error message or null. */
+  /** Validates only the address fields before moving on to delivery choices. */
+  const validateAddressStep = (): string | null => {
+    const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
+    if (!requiresAddress) return null;
+    if (needsStructuredAddress) {
+      if (!addrDistrict.trim()) return "Please enter your District";
+      if (!addrSector.trim()) return "Please enter your Sector";
+      if (!addrStreet.trim()) return "Please enter your street address or nearest landmark";
+      if (!deliveryDescription.trim()) return "Please describe the location to help the driver find you";
+    } else if (!deliveryAddress.trim()) {
+      return "Please set your delivery address";
+    }
+    return null;
+  };
+
+  /** Validates delivery details including the chosen delivery option. Returns an error message or null. */
   const validateDelivery = (): string | null => {
     const transportPaidOnDelivery = selectedTransportOption?.delivery_mode === "negotiable";
     const requiresAddress = fulfillmentType === "deliver_self" || fulfillmentType === "deliver_other";
@@ -632,21 +649,23 @@ const CartDrawer = () => {
     return null;
   };
 
+  const addressValidationError = validateAddressStep();
   const deliveryValidationError = validateDelivery();
   const methodValidationError =
     fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())
       ? "Please provide the recipient's name and phone"
       : null;
 
-  const stageOrder: Array<"order" | "method" | "address" | "payment"> =
+  const stageOrder: Array<"order" | "method" | "address" | "delivery" | "payment"> =
     fulfillmentType === "self_pickup"
       ? ["order", "method", "payment"]
-      : ["order", "method", "address", "payment"];
+      : ["order", "method", "address", "delivery", "payment"];
   const currentStageIndex = Math.max(0, stageOrder.indexOf(checkoutStage));
-  const stageMeta: Record<"order" | "method" | "address" | "payment", { short: string; hint: string; icon: typeof ShoppingBag }> = {
+  const stageMeta: Record<"order" | "method" | "address" | "delivery" | "payment", { short: string; hint: string; icon: typeof ShoppingBag }> = {
     order: { short: "Order", hint: "Review your order", icon: ShoppingBag },
     method: { short: "Method", hint: "Choose how to receive it", icon: Truck },
-    address: { short: "Address", hint: "Delivery address & options", icon: MapPin },
+    address: { short: "Address", hint: "Delivery address", icon: MapPin },
+    delivery: { short: "Deliver", hint: "Choose delivery options", icon: Package },
     payment: { short: "Pay", hint: "Review summary & pay", icon: CreditCard },
   };
 
@@ -668,6 +687,14 @@ const CartDrawer = () => {
       return;
     }
     if (checkoutStage === "address") {
+      if (addressValidationError) {
+        toast.error(addressValidationError);
+        return;
+      }
+      setCheckoutStage("delivery");
+      return;
+    }
+    if (checkoutStage === "delivery") {
       const err = validateDelivery();
       if (err) {
         toast.error(err);
@@ -683,7 +710,11 @@ const CartDrawer = () => {
       return;
     }
     if (checkoutStage === "payment") {
-      setCheckoutStage(fulfillmentType === "self_pickup" ? "method" : "address");
+      setCheckoutStage(fulfillmentType === "self_pickup" ? "method" : "delivery");
+      return;
+    }
+    if (checkoutStage === "delivery") {
+      setCheckoutStage("address");
       return;
     }
     if (checkoutStage === "address") {
@@ -703,7 +734,13 @@ const CartDrawer = () => {
     }
     const deliveryError = validateDelivery();
     if (deliveryError) {
-      setCheckoutStage(fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim()) ? "method" : "address");
+      setCheckoutStage(
+        fulfillmentType === "deliver_other" && (!recipientName.trim() || !recipientPhone.trim())
+          ? "method"
+          : fulfillmentType === "self_pickup"
+            ? "method"
+            : "delivery",
+      );
       toast.error(deliveryError);
       return;
     }
@@ -900,6 +937,7 @@ const CartDrawer = () => {
       }
 
       await clearCart();
+      setLastOrderShort(orderShort);
       setCheckoutOpen(false);
       setSuccessOpen(true);
     } catch {
@@ -1404,21 +1442,10 @@ const CartDrawer = () => {
               <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"><MapPin className="h-5 w-5" aria-hidden="true" /></span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-foreground">Delivery address &amp; options</h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Set your drop-off point and choose how the order should be transported.</p>
+                  <h3 className="text-sm font-bold text-foreground">Delivery address</h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Tell us where the driver should bring your order. Delivery options come next.</p>
                 </div>
               </div>
-              {selectedTransportOption?.delivery_mode === "negotiable" && (
-                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900">
-                  <div className="flex items-start gap-2.5">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                    <div>
-                      <p className="font-semibold">Transport is paid on delivery</p>
-                      <p className="mt-0.5 text-xs leading-relaxed">We still need to know where to bring your order. Pick a saved address, use your current location, or describe a new one; the driver agrees the transport price with you on arrival.</p>
-                    </div>
-                  </div>
-                </div>
-              )}
             <div className="space-y-4">
               <div className="space-y-2">
                 <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -1518,7 +1545,40 @@ const CartDrawer = () => {
                   )}
                 </div>
               )}
+            </div>
+            </div>
+            )}
 
+            {checkoutStage === "delivery" && fulfillmentType !== "self_pickup" && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-foreground">Delivery choices</h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Pick how your order travels from {marketName || "the market"} to your door.</p>
+                </div>
+              </div>
+              <div className="flex items-start justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3.5">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Delivering to</p>
+                    <p className="mt-0.5 text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{finalDeliveryAddress || deliveryAddress || structuredAddress || "Your selected location"}</p>
+                  </div>
+                </div>
+                <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 rounded-full px-3 text-xs text-primary hover:bg-accent" onClick={() => setCheckoutStage("address")}>Edit</Button>
+              </div>
+              {selectedTransportOption?.delivery_mode === "negotiable" && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">Transport is paid on delivery</p>
+                      <p className="mt-0.5 text-xs leading-relaxed">The driver agrees the transport price with you on arrival. Delivery choices below show the available modes for your order.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
               {String(fulfillmentType) !== "self_pickup" && (
                 deliveryLat != null && (calculatingDistance || transportOptionsLoading || updatingTransportGroup) ? (
                   <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-accent via-background to-primary/5 p-4 shadow-soft" role="status" aria-live="polite">
@@ -1673,7 +1733,6 @@ const CartDrawer = () => {
                 )
               )}
             </div>
-            </div>
             )}
 
             {checkoutStage === "payment" && (
@@ -1732,7 +1791,7 @@ const CartDrawer = () => {
                 <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <MapPin className="h-4 w-4 text-primary" aria-hidden="true" /> Delivery details
                 </h4>
-                <Button variant="ghost" size="sm" className="h-7 rounded-full px-3 text-xs text-primary hover:bg-accent" onClick={() => setCheckoutStage("method")}>Edit</Button>
+                <Button variant="ghost" size="sm" className="h-7 rounded-full px-3 text-xs text-primary hover:bg-accent" onClick={() => setCheckoutStage(fulfillmentType === "self_pickup" ? "method" : "delivery")}>Edit</Button>
               </div>
               <p className="text-xs text-muted-foreground">
                 {fulfillmentType === "deliver_self" ? "Deliver to me"
@@ -1740,6 +1799,14 @@ const CartDrawer = () => {
                   : "Self pickup from the market"}
               </p>
               {finalDeliveryAddress && <p className="text-xs text-foreground">{finalDeliveryAddress}</p>}
+              {fulfillmentType !== "self_pickup" && selectedTransportOption && (
+                <p className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground">
+                  <span className="font-medium">{selectedTransportOption.mode_name || "Delivery option"}</span>
+                  <span className="text-muted-foreground">
+                    {selectedTransportOption.delivery_mode === "negotiable" ? "Fee to be agreed" : `${transportFee.toLocaleString()} RWF`}
+                  </span>
+                </p>
+              )}
               {deliveryDescription.trim() && <p className="text-xs text-muted-foreground italic">{deliveryDescription.trim()}</p>}
               {additionalDeliveryInstructions.trim() && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Additional instructions: </span>{additionalDeliveryInstructions.trim()}</p>}
             </div>
@@ -1812,9 +1879,16 @@ const CartDrawer = () => {
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout
               </span>
             </div>
-            {(checkoutStage === "method" && methodValidationError) || (checkoutStage === "address" && deliveryValidationError) ? (
+            {((checkoutStage === "method" && methodValidationError) ||
+              (checkoutStage === "address" && addressValidationError) ||
+              (checkoutStage === "delivery" && deliveryValidationError)) ? (
               <p role="status" className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-                To continue: {checkoutStage === "method" ? methodValidationError : deliveryValidationError}
+                To continue:{" "}
+                {checkoutStage === "method"
+                  ? methodValidationError
+                  : checkoutStage === "address"
+                    ? addressValidationError
+                    : deliveryValidationError}
               </p>
             ) : null}
             <Button
@@ -1839,15 +1913,22 @@ const CartDrawer = () => {
                 onClick={advanceCheckout}
                 disabled={
                   checkoutStage === "method" ? !!methodValidationError
-                    : checkoutStage === "address" ? !!deliveryValidationError
+                    : checkoutStage === "address" ? !!addressValidationError
+                    : checkoutStage === "delivery" ? !!deliveryValidationError
                     : false
                 }
               >
-                {checkoutStage === "address" && (calculatingDistance || transportOptionsLoading || updatingTransportGroup) ? (
+                {checkoutStage === "delivery" && (calculatingDistance || transportOptionsLoading || updatingTransportGroup) ? (
                   <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Loading options...</>
                 ) : (
                   <>
-                    {checkoutStage === "order" ? "Delivery method" : checkoutStage === "method" ? (fulfillmentType === "self_pickup" ? "Review & pay" : "Delivery address") : "Continue to payment"}
+                    {checkoutStage === "order"
+                      ? "Delivery method"
+                      : checkoutStage === "method"
+                        ? (fulfillmentType === "self_pickup" ? "Review & pay" : "Delivery address")
+                        : checkoutStage === "address"
+                          ? "Delivery choices"
+                          : "Continue to payment"}
                     <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
                   </>
                 )}
@@ -1857,25 +1938,79 @@ const CartDrawer = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Success Dialog */}
+      {/* Success screen after payment */}
       <Dialog open={successOpen} onOpenChange={setSuccessOpen}>
-        <DialogContent className="max-w-sm text-center">
-          <DialogTitle className="sr-only">Order Placed</DialogTitle>
+        <DialogContent className="max-w-sm overflow-hidden rounded-3xl border-primary/20 p-0 text-center">
+          <DialogTitle className="sr-only">Order placed successfully</DialogTitle>
           <DialogDescription className="sr-only">Your order was placed and is awaiting payment confirmation.</DialogDescription>
-          <div className="flex flex-col items-center gap-4 py-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent">
-              <CheckCircle2 className="h-8 w-8 text-primary" />
+          <div className="relative overflow-hidden bg-gradient-to-br from-accent via-background to-brand-citrus/20 px-5 pb-5 pt-7">
+            <div className="pointer-events-none absolute -left-10 -top-12 h-32 w-32 rounded-full bg-primary/10 blur-2xl" aria-hidden="true" />
+            <div className="pointer-events-none absolute -right-8 top-4 h-24 w-24 rounded-full bg-brand-citrus/20 blur-2xl" aria-hidden="true" />
+            <motion.div
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 260, damping: 18 }}
+              className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift"
+            >
+              <motion.span
+                className="absolute inset-0 rounded-full bg-primary/25"
+                animate={{ scale: [1, 1.55], opacity: [0.45, 0] }}
+                transition={{ duration: 1.7, repeat: Infinity, ease: "easeOut" }}
+                aria-hidden="true"
+              />
+              <CheckCircle2 className="relative h-10 w-10" aria-hidden="true" />
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.12, duration: 0.35 }}
+            >
+              <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-foreground">Order placed!</h3>
+              <p className="mt-1.5 text-pretty text-sm leading-relaxed text-muted-foreground">
+                Payment submitted successfully. We&apos;re verifying it now — you&apos;ll be notified as soon as it&apos;s confirmed.
+              </p>
+              {lastOrderShort && (
+                <span className="mt-3 inline-flex items-center rounded-full border border-primary/15 bg-card px-3 py-1 text-[11px] font-bold text-primary shadow-soft">
+                  Order #{lastOrderShort}
+                </span>
+              )}
+            </motion.div>
+          </div>
+          <div className="space-y-3 px-5 pb-5 pt-4">
+            <div className="space-y-2 text-left">
+              <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><CreditCard className="h-4 w-4" aria-hidden="true" /></span>
+                <div>
+                  <p className="text-xs font-bold text-foreground">Payment verification</p>
+                  <p className="text-[11px] text-muted-foreground">Our team confirms your Mobile Money payment.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><Truck className="h-4 w-4" aria-hidden="true" /></span>
+                <div>
+                  <p className="text-xs font-bold text-foreground">Order updates</p>
+                  <p className="text-[11px] text-muted-foreground">Track your order as it&apos;s packed and delivered.</p>
+                </div>
+              </div>
             </div>
-            <h3 className="text-xl font-bold text-foreground">Order Placed!</h3>
-            <p className="text-sm text-muted-foreground">
-              Your order is awaiting payment confirmation by our admin. You'll be notified once your payment is verified.
-            </p>
             {shopStatus.settings?.delivery_time_message && (
-              <div className="w-full rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs font-medium text-primary">
                 {shopStatus.settings.delivery_time_message}
               </div>
             )}
-            <Button className="w-full rounded-xl" onClick={() => setSuccessOpen(false)}>Done</Button>
+            <Button
+              className="h-11 w-full rounded-xl text-sm font-bold"
+              onClick={() => { setSuccessOpen(false); navigate("/my-orders"); }}
+            >
+              View my orders
+            </Button>
+            <Button
+              variant="ghost"
+              className="h-9 w-full rounded-full text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => { setSuccessOpen(false); navigate("/products"); }}
+            >
+              Continue shopping
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
