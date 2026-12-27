@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import Header from "@/components/layout/Header";
+import InstallAppButton from "@/components/layout/InstallAppButton";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
 import ProductGridSkeleton from "@/components/shared/ProductGridSkeleton";
@@ -107,6 +108,7 @@ const MarketDetail = () => {
               {products.length} {products.length === 1 ? "product" : "products"} · {sellerIds.size} {sellerIds.size === 1 ? "seller" : "sellers"}
             </p>
           </div>
+          <InstallAppButton compact />
           <button
             type="button"
             onClick={() => setIsOpen(true)}
