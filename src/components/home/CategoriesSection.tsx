@@ -52,7 +52,7 @@ const CategoriesSection = () => {
             className="flex min-w-[90px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border/70 bg-card p-4 shadow-soft transition-all hover:-translate-y-1 hover:border-primary/30 hover:shadow-card"
             onClick={() => goTo(cat.id)}
           >
-            <span className="text-3xl" aria-hidden="true">{cat.icon}</span>
+            <span className="font-emoji text-3xl" aria-hidden="true">{cat.icon}</span>
             <span className="whitespace-nowrap text-xs font-semibold text-card-foreground">{cat.name}</span>
           </button>
         ))}
@@ -71,7 +71,7 @@ const CategoriesSection = () => {
             transition={{ duration: 0.3, delay: i * 0.04 }}
             onClick={() => goTo(cat.id)}
           >
-            <span className="text-3xl" aria-hidden="true">{cat.icon}</span>
+            <span className="font-emoji text-3xl" aria-hidden="true">{cat.icon}</span>
             <span className="text-center text-xs font-semibold text-card-foreground">{cat.name}</span>
           </motion.button>
         ))}
