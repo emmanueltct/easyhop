@@ -4,13 +4,30 @@ import { useRef, useEffect, useCallback, useState } from "react";
  * Auto-slide hook for a strip whose first `itemCount` cards are repeated once.
  * It cycles seamlessly by moving from the original cards into their copies,
  * then resetting by exactly one set width while the same cards are visible.
- * Only slides when content overflows. Pauses on hover/touch/drag/wheel,
- * resumes after `resumeDelay` ms of inactivity. Continues from the current position.
+ * Only slides when content overflows. Pauses on hover/touch/drag/wheel, pauses
+ * while the strip is off-screen, resumes after `resumeDelay` ms of inactivity.
+ * Continues from the current position.
  */
 export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay = 3000) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
   const pauseTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [itemCount]);
 
   const pauseAutoSlide = useCallback(() => {
     setPaused(true);
@@ -31,7 +48,7 @@ export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay =
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || itemCount <= 1 || paused) return;
+    if (!el || itemCount <= 1 || paused || !isVisible) return;
     const timer = setInterval(() => {
       const maxScroll = el.scrollWidth - el.clientWidth;
       if (maxScroll <= 4) return; // nothing to scroll
@@ -59,7 +76,7 @@ export function useAutoSlide(itemCount: number, intervalMs = 1500, resumeDelay =
       el.scrollTo({ left: targets[currentIndex + 1], behavior: "smooth" });
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [itemCount, paused, intervalMs]);
+  }, [itemCount, paused, isVisible, intervalMs]);
 
   return scrollRef;
 }
