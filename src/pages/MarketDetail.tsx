@@ -1,20 +1,21 @@
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/home/ProductCard";
-import Seo from "@/components/seo/Seo";
 import ProductGridSkeleton from "@/components/shared/ProductGridSkeleton";
-import EmptyState from "@/components/shared/EmptyState";
-import CategoryIcon from "@/components/shared/CategoryIcon";
+import Seo from "@/components/seo/Seo";
 import { useProducts, useCategories } from "@/hooks/useProducts";
 import { useMarkets } from "@/hooks/useMarkets";
+import { useCart } from "@/contexts/CartContext";
+import { getCategoryIcon } from "@/lib/categoryIcons";
 import { motion } from "framer-motion";
-import { ArrowLeft, MapPin, Package, Search, Store, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, Search, ShoppingBag, X } from "lucide-react";
 
 const MarketDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { itemCount, setIsOpen } = useCart();
   const { markets, loading: marketsLoading } = useMarkets();
   const market = markets.find((m) => m.id === id);
   const { products, loading: productsLoading } = useProducts(id);
@@ -25,33 +26,20 @@ const MarketDetail = () => {
 
   if (marketsLoading) {
     return (
-      <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <div className="min-h-screen bg-background">
         <Header />
-        <main className="container py-8">
-          <div className="h-56 animate-pulse rounded-3xl bg-muted sm:h-72" aria-hidden="true" />
-          <p className="sr-only">Loading market…</p>
-        </main>
+        <div className="container py-20 text-center text-muted-foreground">Loading...</div>
       </div>
     );
   }
 
   if (!market) {
     return (
-      <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <div className="min-h-screen bg-background">
         <Header />
-        <main className="container py-10">
-          <EmptyState
-            icon={Store}
-            title="Market not found"
-            description="This market may have moved or is no longer available. Explore other markets near you."
-            action={
-              <Button asChild className="rounded-xl">
-                <Link to="/markets">Browse markets</Link>
-              </Button>
-            }
-          />
-        </main>
-        <Footer />
+        <div className="container py-20 text-center">
+          <h1 className="text-2xl font-bold">Market not found</h1>
+        </div>
       </div>
     );
   }
@@ -80,10 +68,9 @@ const MarketDetail = () => {
 
   // Get unique sellers count
   const sellerIds = new Set(products.flatMap(p => p.marketPrices.map(mp => mp.sellerId)));
-  const marketCategories = categories.filter((c) => products.some((p) => p.categoryId === c.id));
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
+    <div className="min-h-screen bg-background pb-24 md:pb-0">
       <Seo
         title={market.name}
         description={
@@ -104,157 +91,140 @@ const MarketDetail = () => {
       />
       <Header />
       <main>
-        {/* Hero */}
-        <section className="relative h-[300px] overflow-hidden sm:h-[360px]">
+        {/* Mobile app bar */}
+        <div className="container flex items-center gap-3 pt-3 md:hidden">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-foreground">{market.name}</h1>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {products.length} {products.length === 1 ? "product" : "products"} · {sellerIds.size} {sellerIds.size === 1 ? "seller" : "sellers"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            aria-label={itemCount > 0 ? `Open cart, ${itemCount} items` : "Open cart"}
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground shadow-soft"
+          >
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+            {itemCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-background">
+                {itemCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Hero (desktop) */}
+        <div className="relative hidden h-64 md:block md:h-80 overflow-hidden">
           {market.image_url ? (
             <img src={market.image_url} alt={market.name} className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-accent">
-              <Store className="h-16 w-16 text-primary/40" aria-hidden="true" />
-            </div>
+            <div className="flex h-full w-full items-center justify-center bg-muted text-8xl">🏪</div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-ink/90 via-brand-ink/40 to-brand-ink/10" aria-hidden="true" />
-          <div className="absolute inset-x-0 bottom-0">
-            <div className="container pb-6 sm:pb-8">
-              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-                <Link
-                  to="/markets"
-                  className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold text-primary shadow-soft backdrop-blur transition-colors hover:bg-background"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All markets
-                </Link>
-                <h1 className="text-balance text-3xl font-extrabold tracking-tight text-primary-foreground sm:text-4xl lg:text-5xl">
-                  {market.name}
-                </h1>
-                {market.description && (
-                  <p className="mt-2 line-clamp-2 max-w-2xl text-pretty text-sm text-primary-foreground/85 sm:text-base">
-                    {market.description}
-                  </p>
-                )}
-                <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-primary-foreground">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1.5 backdrop-blur">
-                    <Package className="h-3.5 w-3.5" aria-hidden="true" /> {products.length} {products.length === 1 ? "product" : "products"}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1.5 backdrop-blur">
-                    <Store className="h-3.5 w-3.5" aria-hidden="true" /> {sellerIds.size} {sellerIds.size === 1 ? "seller" : "sellers"}
-                  </span>
-                  {(market.nearest_street || market.address) && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1.5 backdrop-blur">
-                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {market.nearest_street || market.address}
-                    </span>
-                  )}
-                </div>
-              </motion.div>
-            </div>
+          <div className="absolute inset-0 bg-gradient-to-t from-foreground/80 to-foreground/20" />
+          <div className="absolute bottom-0 left-0 right-0 container pb-6">
+            <motion.h1
+              className="text-3xl font-bold text-primary-foreground md:text-4xl"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              {market.name}
+            </motion.h1>
           </div>
-        </section>
+        </div>
 
-        <div className="container py-5 sm:py-8">
+        <div className="container py-4 sm:py-8">
           {/* Search and product sorting */}
-          <div className="rounded-2xl border border-border/70 bg-card p-3 shadow-soft sm:p-4">
-            <div className="flex min-w-0 gap-2 sm:gap-3">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search products"
-                  aria-label={`Search products at ${market.name}`}
-                  className="h-11 w-full rounded-xl border border-border bg-muted/50 pl-10 pr-9 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/80 focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear product search"
-                    className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <select
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
-                aria-label="Sort products"
-                className="h-11 w-[6.75rem] shrink-0 rounded-xl border border-border bg-muted/50 px-2.5 text-xs font-medium text-foreground outline-none focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10 sm:w-52 sm:px-3 sm:text-sm"
-              >
-                <option value="name-asc">Name A–Z</option>
-                <option value="name-desc">Name Z–A</option>
-                <option value="price-asc">Price low</option>
-                <option value="price-desc">Price high</option>
-              </select>
-            </div>
-
-            {marketCategories.length > 0 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <div className="mb-4 flex min-w-0 gap-2 sm:mb-6 sm:gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search products"
+                aria-label={`Search products at ${market.name}`}
+                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-9 text-sm shadow-soft outline-none transition focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory("all")}
-                  aria-pressed={selectedCategory === "all"}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                    selectedCategory === "all"
-                      ? "bg-primary text-primary-foreground shadow-soft"
-                      : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                  }`}
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear product search"
+                  className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
                 >
-                  All Products
+                  <X className="h-4 w-4" />
                 </button>
-                {marketCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    aria-pressed={selectedCategory === cat.id}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
-                      selectedCategory === cat.id
-                        ? "bg-primary text-primary-foreground shadow-soft"
-                        : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                    }`}
-                  >
-                    <CategoryIcon name={cat.name} className="h-4 w-4" />
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
-            )}
+              )}
+            </div>
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+              aria-label="Sort products"
+              className="h-11 w-[6.75rem] shrink-0 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground shadow-soft outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10 sm:w-52 sm:px-4 sm:text-sm"
+            >
+              <option value="name-asc">Name A–Z</option>
+              <option value="name-desc">Name Z–A</option>
+              <option value="price-asc">Price low</option>
+              <option value="price-desc">Price high</option>
+            </select>
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-bold text-foreground">{sortedProducts.length}</span>{" "}
-              {sortedProducts.length === 1 ? "product" : "products"} at {market.name}
-            </p>
+          {/* Category filters */}
+          <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:mb-6 sm:px-0">
+            <button
+              onClick={() => setSelectedCategory("all")}
+              className={`whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                selectedCategory === "all"
+                  ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/30"
+              }`}
+            >
+              All Products
+            </button>
+            {categories
+              .filter((c) => products.some((p) => p.categoryId === c.id))
+              .map((cat) => {
+                const Icon = getCategoryIcon(cat.name);
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                      selectedCategory === cat.id
+                        ? "border-primary bg-primary text-primary-foreground shadow-soft"
+                        : "border-border bg-card text-muted-foreground hover:border-primary/30"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {cat.name}
+                  </button>
+                );
+              })}
           </div>
 
           {/* Products grid */}
           {productsLoading ? (
-            <ProductGridSkeleton count={8} className="mt-4" />
-          ) : sortedProducts.length > 0 ? (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4">
+            <ProductGridSkeleton count={8} className="md:grid-cols-3 lg:grid-cols-4" />
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               {sortedProducts.map((product, i) => (
                 <ProductCard key={product.id} product={product} marketId={market.id} index={i} />
               ))}
             </div>
-          ) : (
-            <EmptyState
-              className="mt-4"
-              icon={Search}
-              title="No products found"
-              description={query ? `No products match “${searchQuery.trim()}”. Try another search or category.` : "No products found in this category."}
-              action={
-                (query || selectedCategory !== "all") ? (
-                  <Button
-                    variant="outline"
-                    className="rounded-xl"
-                    onClick={() => { setSearchQuery(""); setSelectedCategory("all"); }}
-                  >
-                    Clear filters
-                  </Button>
-                ) : undefined
-              }
-            />
+          )}
+
+          {!productsLoading && sortedProducts.length === 0 && (
+            <div className="py-16 text-center text-muted-foreground">
+              {query ? `No products match “${searchQuery.trim()}”. Try another search or category.` : "No products found in this category."}
+            </div>
           )}
         </div>
       </main>

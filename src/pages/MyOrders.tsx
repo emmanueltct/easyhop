@@ -6,7 +6,7 @@ import EmptyState from "@/components/shared/EmptyState";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store, Loader2, FileSpreadsheet } from "lucide-react";
+import { ShoppingBag, Eye, CheckCircle, ChevronLeft, ChevronRight, MapPin, XCircle, Phone, Store, Loader2, FileSpreadsheet, Truck, Home } from "lucide-react";
 import OrderActivityTimeline from "@/components/orders/OrderActivityTimeline";
 import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,13 @@ const statusColors: Record<string, string> = {
   buyer_confirmed: "bg-primary text-primary-foreground",
   cancelled: "bg-destructive/10 text-destructive",
 };
+
+const trackingStages = [
+  { label: "Confirmed", icon: CheckCircle, done: (s: string) => ["payment_confirmed", "assigned_to_agent", "shopping", "packed", "in_delivery", "delivered", "buyer_confirmed"].includes(s) },
+  { label: "Shopping", icon: Store, done: (s: string) => ["shopping", "packed", "in_delivery", "delivered", "buyer_confirmed"].includes(s) },
+  { label: "On the way", icon: Truck, done: (s: string) => ["in_delivery", "delivered", "buyer_confirmed"].includes(s) },
+  { label: "Delivered", icon: Home, done: (s: string) => ["delivered", "buyer_confirmed"].includes(s) },
+];
 
 const MyOrders = () => {
   const { user } = useAuth();
@@ -354,6 +361,46 @@ const MyOrders = () => {
 
             return (
               <div className="min-w-0 space-y-4">
+                <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-brand-ink p-4 text-primary-foreground shadow-soft">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary-foreground/70">
+                        Order #{detailOrder.id.slice(0, 8)}
+                      </p>
+                      <p className="mt-1 text-lg font-extrabold leading-tight">
+                        {statusLabels[detailOrder.status] || detailOrder.status}
+                      </p>
+                      <p className="mt-0.5 text-xs text-primary-foreground/75">
+                        From {detailOrder.transport_mode_name || "local market"} · Placed {new Date(detailOrder.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-background/95 px-3 py-1 text-[11px] font-bold text-primary">
+                      {statusLabels[detailOrder.status] || detailOrder.status}
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-start">
+                    {trackingStages.map((stage, index) => {
+                      const done = stage.done(detailOrder.status);
+                      const nextDone = index < trackingStages.length - 1 ? trackingStages[index + 1].done(detailOrder.status) : false;
+                      const StageIcon = stage.icon;
+                      return (
+                        <div key={stage.label} className="flex flex-1 flex-col items-center gap-1.5 text-center">
+                          <div className="flex w-full items-center">
+                            <span className={`h-0.5 flex-1 rounded ${index === 0 ? "bg-transparent" : done ? "bg-background/60" : "bg-background/20"}`} aria-hidden="true" />
+                            <span className={`flex h-8 w-8 items-center justify-center rounded-full border ${done ? "border-background bg-background text-primary" : "border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground/60"}`}>
+                              <StageIcon className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <span className={`h-0.5 flex-1 rounded ${index === trackingStages.length - 1 ? "bg-transparent" : done && nextDone ? "bg-background/60" : "bg-background/20"}`} aria-hidden="true" />
+                          </div>
+                          <span className={`text-[9.5px] font-semibold leading-tight ${done ? "text-primary-foreground" : "text-primary-foreground/60"}`}>
+                            {stage.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3 text-sm sm:grid-cols-2 sm:p-4">
                   <div><span className="text-muted-foreground">Total:</span> <span className="ml-1 font-bold text-foreground">{detailOrder.total?.toLocaleString()} RWF</span></div>
                   <div><span className="text-muted-foreground">Status:</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${statusColors[detailOrder.status]}`}>{statusLabels[detailOrder.status]}</span></div>

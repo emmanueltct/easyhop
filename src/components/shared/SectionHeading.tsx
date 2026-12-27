@@ -8,6 +8,7 @@ interface SectionHeadingProps {
   subtitle?: string;
   actionLabel?: string;
   actionTo?: string;
+  actionClassName?: string;
   align?: "left" | "center";
   className?: string;
 }
@@ -18,6 +19,7 @@ const SectionHeading = ({
   subtitle,
   actionLabel,
   actionTo,
+  actionClassName,
   align = "left",
   className,
 }: SectionHeadingProps) => (
@@ -47,7 +49,10 @@ const SectionHeading = ({
     {actionLabel && actionTo && (
       <Link
         to={actionTo}
-        className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-primary shadow-soft transition-all duration-200 hover:border-primary hover:bg-primary hover:text-primary-foreground"
+        className={cn(
+          "group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-primary shadow-soft transition-all duration-200 hover:border-primary hover:bg-primary hover:text-primary-foreground",
+          actionClassName,
+        )}
       >
         {actionLabel}
         <ArrowRight

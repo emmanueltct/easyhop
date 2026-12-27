@@ -12,7 +12,7 @@ const steps = [
 const HowItWorks = () => (
   <section
     id="how"
-    className="border-y border-border/70 bg-brand-surface py-12 sm:py-16"
+    className="border-y border-border/70 bg-brand-surface py-10 sm:py-16"
   >
     <div className="container">
       <SectionHeading

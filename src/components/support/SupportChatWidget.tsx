@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { MessageCircle, X, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,6 +24,9 @@ const bottomInset = (width: number) => (width < 768 ? 96 : 20);
 const SupportChatWidget = () => {
   const { user } = useAuth();
   const { isOpen: cartOpen } = useCart();
+  const location = useLocation();
+  // Keep the mobile shopping screens (and the profile hub) clear of the floating button; show it on orders.
+  const hideOnMobileChat = !location.pathname.startsWith("/my-orders");
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window === "undefined") return { x: 20, y: 100 };
     const defaultY = window.innerHeight - BTN_SIZE - bottomInset(window.innerWidth);
@@ -184,7 +188,7 @@ const SupportChatWidget = () => {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         style={{ left: pos.x, top: pos.y, width: BTN_SIZE, height: BTN_SIZE, touchAction: "none" }}
-        className="fixed z-[90] flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl hover:scale-105 transition-transform select-none"
+        className={`fixed ${open ? "z-[96]" : "z-40"} ${hideOnMobileChat ? "hidden md:flex" : "flex"} items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl hover:scale-105 transition-transform select-none`}
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
         {!open && unread > 0 && (
